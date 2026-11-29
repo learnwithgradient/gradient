@@ -236,8 +236,10 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
   const widest = Math.max(...model.sizes);
   const spacing = Math.min(26, 96 / Math.max(1, widest - 1));
   const radius = Math.min(8, spacing * 0.36);
-  // Input squares are a little bigger than the neurons' circles.
+  // Input squares are a little bigger than the neurons' circles, and the
+  // output neuron (ŷ) is as wide as an input square.
   const inputHalf = radius * 1.2;
+  const outputRadius = inputHalf;
   const xOf = (column) => (column * span) / (columns - 1);
   const yOf = (index, count) => (index - (count - 1) / 2) * spacing;
   const pad = 1.5;
@@ -246,7 +248,7 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
   const viewBox = [
     -inputHalf - pad,
     -nodeExtent,
-    span + inputHalf + radius + 2 * pad,
+    span + inputHalf + outputRadius + 2 * pad,
     nodeExtent + labelY + 3,
   ].join(" ");
 
@@ -323,15 +325,15 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
         Array.from({ length: layer.fanOut }, (_, j) => {
           const isSelected = selected.layer === l && selected.index === j;
           const isOff = offNeurons.has(`${l}:${j}`);
-          const label =
-            l === model.layers.length - 1 ? "Output" : `Layer ${l + 1}, neuron ${j + 1}`;
+          const isOutput = l === model.layers.length - 1;
+          const label = isOutput ? "Output" : `Layer ${l + 1}, neuron ${j + 1}`;
           return (
             <circle
               key={`${l}-${j}`}
               className={`fold-sandbox-diagram-node${isOff ? " is-off" : ""}`}
               cx={xOf(l + 1)}
               cy={yOf(j, layer.fanOut)}
-              r={radius}
+              r={isOutput ? outputRadius : radius}
               // An off neuron fades by mixing its colors toward the paper,
               // not by turning see-through, so the lines under it stay hidden.
               style={{
@@ -359,7 +361,8 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
           hat placed the way LaTeX skews accents over italic letters, the two
           centered together by their ink. */}
       {(() => {
-        const size = radius * 1.35;
+        // The same size as the x in the input squares.
+        const size = inputHalf * 1.3;
         const yOriginX = xOf(columns - 1) - Y_HAT.inkCenterX * size;
         const baseline = Y_HAT.inkCenterAboveBaseline * size;
         return (
