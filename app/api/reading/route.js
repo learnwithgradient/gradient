@@ -1,0 +1,97 @@
+// Serves a lesson's reading inside the card. The page is fetched from its own
+// site and passed through as it is, with two additions: a <base> so its
+// links, images, styles and scripts still load from that site, and a small
+// script that tells the card how much of the part to read has been scrolled
+// through (a page from another site can't be read from outside). Only the
+// readings listed in lessonContent.js can be served, and the response is
+// sandboxed, so the page's scripts never run as this site, even opened on
+// its own.
+
+import { findReading } from "../../../src/engine/lessonContent";
+
+const SANDBOX = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox";
+
+// Runs inside the reading. Reports, as 0 to 1, how far the bottom of the
+// window has come through the part to read (from one anchor to the next, or
+// the page's start and end), and keeps in-page links (#…) in the page.
+function reporterScript(from, to) {
+  return `<script>
+(function () {
+  var from = ${JSON.stringify(from ?? null)};
+  var to = ${JSON.stringify(to ?? null)};
+  var last = -1;
+  function topOf(id) {
+    var element = id && document.getElementById(id);
+    return element ? element.getBoundingClientRect().top + window.scrollY : null;
+  }
+  function report() {
+    var page = document.documentElement.scrollHeight;
+    var start = topOf(from);
+    var end = topOf(to);
+    if (start === null) start = 0;
+    if (end === null) end = page;
+    end = Math.min(end, page);
+    var seen = window.scrollY + window.innerHeight;
+    var progress = end > start ? (seen - start) / (end - start) : 1;
+    progress = Math.max(0, Math.min(1, progress));
+    if (Math.abs(progress - last) < 0.001) return;
+    last = progress;
+    window.parent.postMessage({ type: "gradient:reading-progress", progress: progress }, "*");
+  }
+  var queued = false;
+  function queue() {
+    if (queued) return;
+    queued = true;
+    window.requestAnimationFrame(function () { queued = false; report(); });
+  }
+  window.addEventListener("scroll", queue, { passive: true });
+  window.addEventListener("resize", queue);
+  window.addEventListener("load", queue);
+  // Images and typeset math can move things after load.
+  var checks = 0;
+  var timer = window.setInterval(function () { queue(); if (++checks > 20) window.clearInterval(timer); }, 500);
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest && event.target.closest('a[href^="#"]');
+    if (!link) return;
+    var target = document.getElementById(decodeURIComponent(link.getAttribute("href").slice(1)));
+    if (!target) return;
+    event.preventDefault();
+    target.scrollIntoView({ behavior: "smooth" });
+  });
+  queue();
+})();
+</script>`;
+}
+
+export async function GET(request) {
+  const id = new URL(request.url).searchParams.get("id");
+  const reading = id ? findReading(id) : null;
+  if (!reading) {
+    return new Response("No such reading.", { status: 404 });
+  }
+
+  let html;
+  try {
+    const response = await fetch(reading.page, {
+      headers: { Accept: "text/html", "User-Agent": "Mozilla/5.0 (compatible; Gradient reader)" },
+      next: { revalidate: 86400 },
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    html = await response.text();
+  } catch {
+    return new Response("The reading couldn't be loaded.", { status: 502 });
+  }
+
+  const base = `<base href="${reading.page}">`;
+  html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (head) => `${head}${base}`) : `${base}${html}`;
+  const script = reporterScript(reading.from, reading.to);
+  html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${script}</body>`) : `${html}${script}`;
+
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": `${SANDBOX}; frame-ancestors 'self'`,
+      "Cache-Control": "s-maxage=86400, stale-while-revalidate=604800",
+    },
+  });
+}

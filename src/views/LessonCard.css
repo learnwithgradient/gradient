@@ -450,6 +450,40 @@
   opacity: 1;
 }
 
+/* How much of the part to read has been read: a bar along the card's bottom
+   edge, on a faint track as long as the edge. In fullscreen the card runs a
+   little past the screen's bottom, so it lifts by that much to stay seen. */
+.lesson-card-reading-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--lesson-card-reading-bar-lift, 0px);
+  height: 4px;
+  background: rgba(31, 28, 24, 0.12);
+  pointer-events: none;
+}
+
+.info-card-screen.is-card-fullscreen .lesson-card-reading-progress {
+  --lesson-card-reading-bar-lift: max(
+    0px,
+    calc(var(--info-card-fullscreen-bleed) / var(--info-card-content-scale, 1) - var(--lesson-card-frame-width))
+  );
+}
+
+.lesson-card-reading-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 999px 999px 0;
+  background: var(--line);
+  transition:
+    width 240ms ease,
+    border-radius 240ms ease;
+}
+
+.lesson-card-reading-progress.is-done .lesson-card-reading-progress-fill {
+  border-radius: 0;
+}
+
 /* Lectures: a black screen that fills the content area. The video takes the
    full width and is letterboxed, always leaving a bottom bar for the label. */
 .lesson-card-video-screen {

@@ -388,26 +388,77 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
 }
 
 // A reading is the page itself, filling the card right out to its edges,
-// opened at the section to read (the anchor in its URL). It fades in once
-// it has loaded. The page runs sandboxed: it can't steer the lesson away.
+// opened at the part to read. It fades in once it has loaded. The page runs
+// sandboxed (it can't steer the lesson away or act as this site), and tells
+// the card how far through the part to read it's been scrolled. A bar along
+// the card's bottom edge shows the furthest it has got, remembered in this
+// browser, and fills once the part has been read.
 const READING_LOAD_FALLBACK_MS = 2500;
+
+function readReadingProgress(storageKey) {
+  try {
+    const saved = Number(window.localStorage.getItem(storageKey));
+    return Number.isFinite(saved) ? Math.min(1, Math.max(0, saved)) : 0;
+  } catch {
+    return 0;
+  }
+}
 
 function LessonReading({ entry }) {
   const [isLoaded, setIsLoaded] = useState(false);
+  const frameRef = useRef(null);
+  const storageKey = `gradient.reading.${entry.id}`;
+  const [progress, setProgress] = useState(() => readReadingProgress(storageKey));
+
   useEffect(() => {
     const timer = window.setTimeout(() => setIsLoaded(true), READING_LOAD_FALLBACK_MS);
     return () => window.clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    const handleMessage = (event) => {
+      if (event.source !== frameRef.current?.contentWindow) return;
+      if (event.data?.type !== "gradient:reading-progress") return;
+      const reported = Number(event.data.progress);
+      if (!Number.isFinite(reported)) return;
+      setProgress((current) => {
+        const next = Math.max(current, Math.min(1, Math.max(0, reported)));
+        if (next !== current) {
+          try {
+            window.localStorage.setItem(storageKey, String(next));
+          } catch {
+            // Remembering is a nicety; without storage the bar starts over.
+          }
+        }
+        return next;
+      });
+    };
+    window.addEventListener("message", handleMessage);
+    return () => window.removeEventListener("message", handleMessage);
+  }, [storageKey]);
+
+  const anchor = entry.from ? `#${encodeURIComponent(entry.from)}` : "";
   return (
     <div className="lesson-card-reading">
       <iframe
+        ref={frameRef}
         className={`lesson-card-reading-frame${isLoaded ? " is-loaded" : ""}`}
-        src={entry.url}
+        src={`/api/reading?id=${encodeURIComponent(entry.id)}${anchor}`}
         title={entry.title}
-        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
         referrerPolicy="strict-origin-when-cross-origin"
         onLoad={() => setIsLoaded(true)}
       />
+      <div
+        className={`lesson-card-reading-progress${progress >= 1 ? " is-done" : ""}`}
+        role="progressbar"
+        aria-label="How much of the reading you've read"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress * 100)}
+      >
+        <span className="lesson-card-reading-progress-fill" style={{ width: `${progress * 100}%` }} />
+      </div>
     </div>
   );
 }

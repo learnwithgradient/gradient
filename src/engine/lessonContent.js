@@ -14,10 +14,12 @@ function youtubeLecture(id, label, startSeconds = 0) {
   };
 }
 
-// A reading: the page itself, embedded in the card and opened at `section`
-// (an anchor on the page), the part to read.
-function reading(id, label, title, url, section) {
-  return { id: `reading-${id}`, kind: "reading", label, title, url: `${url}#${section}` };
+// A reading: the page itself, embedded in the card (served through
+// app/api/reading, which reports how far it's been read), opened at the part
+// to read. That part runs from the anchor `from` to the anchor `to` on the
+// page; leave either out for the page's start or end.
+function reading(id, label, title, page, { from = null, to = null } = {}) {
+  return { id: `reading-${id}`, kind: "reading", label, title, page, from, to };
 }
 
 const LESSON_CONTENT = {
@@ -31,16 +33,17 @@ const LESSON_CONTENT = {
       "Reading 1",
       "CS231n, Neural Networks Part 1: Commonly used activation functions",
       "https://cs231n.github.io/neural-networks-1/",
-      "commonly-used-activation-functions"
+      { from: "commonly-used-activation-functions", to: "neural-network-architectures" }
     ),
     // Chris Olah, "Neural Networks, Manifolds, and Topology": how each layer
-    // bends the data until a line can split it.
+    // bends the data until a line can split it (up to the manifold
+    // hypothesis, where it moves past this lesson).
     reading(
       "olah-manifolds",
       "Reading 2",
       "Chris Olah, Neural Networks, Manifolds, and Topology",
       "https://colah.github.io/posts/2014-03-NN-Manifolds-Topology/",
-      "a-simple-example"
+      { from: "a-simple-example", to: "the-manifold-hypothesis" }
     ),
     // Welch Labs, "Why Deep Learning Works Unreasonably Well".
     youtubeLecture("qx7hirqgfuU", "Lecture 2"),
@@ -78,6 +81,15 @@ const LESSON_CONTENT = {
     },
   ],
 };
+
+// A reading in any lesson, by its entry id (for app/api/reading).
+export function findReading(id) {
+  for (const entries of Object.values(LESSON_CONTENT)) {
+    const found = entries.find((entry) => entry.kind === "reading" && entry.id === id);
+    if (found) return found;
+  }
+  return null;
+}
 
 export function getLessonKey(lesson) {
   return [lesson.section, lesson.topic, lesson.subtopic].map(toKebabCase).join("/");
