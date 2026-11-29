@@ -55,8 +55,11 @@
   column-gap: 0;
 }
 
+/* It runs down past the card's padding to the card's bottom edge, so the
+   list scrolls on into the edge instead of stopping short of it. */
 .lesson-card-plan-pane {
-  height: 100%;
+  align-self: stretch;
+  margin-bottom: calc(-1 * (var(--info-card-padding-resolved) + var(--info-card-extra-y, 0px)));
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -105,7 +108,13 @@
   display: grid;
   align-content: start;
   gap: clamp(0.12rem, 3.2cqi, 0.22rem);
-  padding: clamp(0.22rem, 5cqi, 0.36rem) 0;
+  /* At the bottom, room for the part of the pane past the card's padding, so
+     the last item comes to rest where the list used to end. */
+  padding: clamp(0.22rem, 5cqi, 0.36rem) 0
+    calc(
+      clamp(0.22rem, 5cqi, 0.36rem) + var(--info-card-padding-resolved) +
+        var(--info-card-extra-y, 0px)
+    );
   scrollbar-width: none;
   -ms-overflow-style: none;
   -webkit-mask-image: linear-gradient(#000, #000);
@@ -132,38 +141,6 @@
     transparent 0,
     #000 var(--lesson-card-plan-fade-size),
     #000 100%
-  );
-}
-
-.lesson-card-plan-scroll-shell.has-bottom-fade .lesson-card-plan-scroller {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0,
-    #000 calc(100% - var(--lesson-card-plan-fade-size)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0,
-    #000 calc(100% - var(--lesson-card-plan-fade-size)),
-    transparent 100%
-  );
-}
-
-.lesson-card-plan-scroll-shell.has-top-fade.has-bottom-fade .lesson-card-plan-scroller {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--lesson-card-plan-fade-size),
-    #000 calc(100% - var(--lesson-card-plan-fade-size)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--lesson-card-plan-fade-size),
-    #000 calc(100% - var(--lesson-card-plan-fade-size)),
-    transparent 100%
   );
 }
 
@@ -624,7 +601,8 @@
   position: absolute;
   top: 0;
   right: 0;
-  bottom: 0;
+  /* Down to the card's bottom edge, like the plan. */
+  bottom: calc(-1 * (var(--info-card-padding-resolved) + var(--info-card-extra-y, 0px)));
   z-index: 4;
   /* Opens like the plan: its width grows in from the card's edge (its
      contents stay put at full width, revealed as it grows), the divider
@@ -660,8 +638,8 @@
   gap: 0.75rem;
   /* Starts below the top-right corner, which the projector rope owns (as the
      plan toggle owns the top-left). */
-  padding: calc(var(--lesson-card-toggle-edge-gap) + var(--lesson-card-toggle-size)) 0
-    var(--lesson-card-divider-y-inset) calc(var(--lesson-card-toggle-edge-gap) + 1px);
+  padding: calc(var(--lesson-card-toggle-edge-gap) + var(--lesson-card-toggle-size)) 0 0
+    calc(var(--lesson-card-toggle-edge-gap) + 1px);
 }
 
 /* Its divider, like the plan's. */
@@ -670,7 +648,10 @@
   position: absolute;
   left: 0;
   top: var(--lesson-card-divider-y-inset);
-  bottom: var(--lesson-card-divider-y-inset);
+  bottom: calc(
+    var(--lesson-card-divider-y-inset) + var(--info-card-padding-resolved) +
+      var(--info-card-extra-y, 0px)
+  );
   width: 2px;
   border-radius: 999px;
   background: var(--line);
@@ -687,15 +668,19 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The items scroll when they outrun the pane, without a scrollbar, their
-   edges fading where there's more (like the plan). The list sits half an
-   item-padding out to the left, so the boxes line up just inside the label. */
+/* The items scroll when they outrun the pane, without a scrollbar, fading
+   at the top where they slide under the label and running on into the
+   card's edge at the bottom (like the plan). The list sits out to the left
+   by the items' padding, so the boxes line up with the label. */
 .lesson-card-checklist {
   --fade-top: 0px;
-  --fade-bottom: 0px;
   min-height: 0;
   margin: 0 0 0 -0.3rem;
-  padding: 0;
+  padding: 0 0
+    calc(
+      var(--lesson-card-divider-y-inset) + var(--info-card-padding-resolved) +
+        var(--info-card-extra-y, 0px)
+    );
   list-style: none;
   display: grid;
   align-content: start;
@@ -703,20 +688,8 @@
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--fade-top),
-    #000 calc(100% - var(--fade-bottom)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--fade-top),
-    #000 calc(100% - var(--fade-bottom)),
-    transparent 100%
-  );
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top));
 }
 
 .lesson-card-checklist::-webkit-scrollbar {
@@ -727,9 +700,6 @@
   --fade-top: 1.35rem;
 }
 
-.lesson-card-checklist.has-bottom-fade {
-  --fade-bottom: 1.35rem;
-}
 
 .lesson-card-checklist-item {
   appearance: none;

@@ -376,9 +376,11 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
   );
 }
 
-// Whether a scroller has more to show above or below, so its edges can fade.
-function useScrollFades(scrollerRef, deps) {
-  const [fades, setFades] = useState({ top: false, bottom: false });
+// Whether a scroller has been scrolled down from its top, so its top edge
+// can fade where items slide under what's above them. (At the bottom the
+// items simply run on into the card's edge.)
+function useIsScrolled(scrollerRef, deps) {
+  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -389,48 +391,23 @@ function useScrollFades(scrollerRef, deps) {
 
     let frameId = 0;
 
-    const syncFadeState = () => {
+    const sync = () => {
       cancelAnimationFrame(frameId);
       frameId = requestAnimationFrame(() => {
-        const { scrollTop, clientHeight, scrollHeight } = scroller;
-        const remainingScroll = scrollHeight - clientHeight - scrollTop;
-        const hasOverflow = scrollHeight - clientHeight > SCROLL_FADE_EDGE_TOLERANCE_PX;
-        const nextFadeState = {
-          top: hasOverflow && scrollTop > SCROLL_FADE_EDGE_TOLERANCE_PX,
-          bottom: hasOverflow && remainingScroll > SCROLL_FADE_EDGE_TOLERANCE_PX,
-        };
-
-        setFades((currentFadeState) =>
-          currentFadeState.top === nextFadeState.top &&
-          currentFadeState.bottom === nextFadeState.bottom
-            ? currentFadeState
-            : nextFadeState
-        );
+        setIsScrolled(scroller.scrollTop > SCROLL_FADE_EDGE_TOLERANCE_PX);
       });
     };
 
-    syncFadeState();
-
-    scroller.addEventListener("scroll", syncFadeState, { passive: true });
-
-    const resizeObserver =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(syncFadeState);
-    resizeObserver?.observe(scroller);
-    if (scroller.parentElement) {
-      resizeObserver?.observe(scroller.parentElement);
-    }
-
-    window.addEventListener("resize", syncFadeState);
+    sync();
+    scroller.addEventListener("scroll", sync, { passive: true });
 
     return () => {
       cancelAnimationFrame(frameId);
-      scroller.removeEventListener("scroll", syncFadeState);
-      resizeObserver?.disconnect();
-      window.removeEventListener("resize", syncFadeState);
+      scroller.removeEventListener("scroll", sync);
     };
   }, deps);
 
-  return fades;
+  return isScrolled;
 }
 
 // The checklist of things to try in a sandbox, on the card's right. Checked
@@ -445,7 +422,7 @@ const LessonChecklist = React.forwardRef(function LessonChecklist({ items, stora
     }
   });
   const listRef = useRef(null);
-  const fades = useScrollFades(listRef, [items]);
+  const isScrolled = useIsScrolled(listRef, [items]);
   const toggle = (index) => {
     setChecked((current) => {
       const next = current.includes(index)
@@ -476,9 +453,7 @@ const LessonChecklist = React.forwardRef(function LessonChecklist({ items, stora
       </div>
       <ul
         ref={listRef}
-        className={`lesson-card-checklist${fades.top ? " has-top-fade" : ""}${
-          fades.bottom ? " has-bottom-fade" : ""
-        }`}
+        className={`lesson-card-checklist${isScrolled ? " has-top-fade" : ""}`}
       >
         {items.map((item, index) => {
           const isDone = checked.includes(index);
@@ -631,7 +606,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     };
   }, [playlist, metadataByWatchUrl]);
 
-  const planFadeState = useScrollFades(planScrollerRef, [playlist, metadataByWatchUrl]);
+  const isPlanScrolled = useIsScrolled(planScrollerRef, [playlist, metadataByWatchUrl]);
 
   const selectedEntry =
     playlist.find((video) => video.id === selectedVideoId) ?? playlist[0] ?? null;
@@ -801,9 +776,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
           aria-label="Lesson plan"
         >
           <div
-            className={`lesson-card-plan-scroll-shell${
-              planFadeState.top ? " has-top-fade" : ""
-            }${planFadeState.bottom ? " has-bottom-fade" : ""}`}
+            className={`lesson-card-plan-scroll-shell${isPlanScrolled ? " has-top-fade" : ""}`}
           >
             <div className="lesson-card-plan-scroller" ref={planScrollerRef}>
               {playlist.map((video, index) => {
