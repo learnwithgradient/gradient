@@ -34,7 +34,7 @@
     kind: "sandbox",
     label: "Hands-On 1",
     sandbox: "folding-line",           // key in SANDBOXES (LessonCard.jsx)
-    checklist: ["…", "…"],             // optional: the right-side drawer
+    checklist: FOLD_TASKS["line"],     // optional: the right-side drawer (tasks that tick themselves)
   },
   { id: "folding-build", kind: "sandbox", label: "Hands-On 2", sandbox: "folding-build", checklist: [/* … */] },
   { id: "folding-sandbox", kind: "sandbox", label: "Hands-On 3", sandbox: "folding-space", checklist: [/* … */] },
@@ -53,10 +53,24 @@
   gives video links, order the lectures as he lists them.
 - A new sandbox is a component in `src/sandboxes/`, registered in
   `SANDBOXES`, and referenced by `sandbox:`. See `sandboxes.md`.
-- A checklist is a list of plain-language things to try or notice. Each
-  item is a short sentence a learner can act on. Keep the items in the
-  lesson's scope, explain rather than coach (see `writing.md`), and decide
-  the exercises with Aryan if he hasn't given them.
+- A checklist is a list of tasks the learner can't tick: each is
+  `{ id, text, test }`, and it ticks itself once its `test` has passed on
+  the sandbox's report for 3 seconds straight (`TASK_HOLD_MS` in
+  `src/engine/lessonTasks.js`). A sandbox takes an `onTaskState` prop and
+  calls it with its state (dataset, activation, accuracy, layer widths, off
+  neurons, picked neuron, and the hand-set weights where there are any)
+  whenever that changes. Folding Space's tasks are in
+  `src/sandboxes/foldTasks.js`.
+- Order the tasks easy first (a dataset to 99% with a given activation),
+  then the ones that take thought (a neuron that's off everywhere, the
+  fewest neurons that still work). Hand-check that every task is possible
+  before adding it: run the real training headless for a sandbox that
+  trains (the default seed, or a rerun or two), or build the solution
+  within the sandbox's limits for one built by hand. A task nobody can
+  finish is worse than no task. Simpler hands-ons get two to six tasks,
+  hands-ons built by hand get more. Keep each task's `id` once it ships,
+  since done tasks are saved by id. Decide new exercises with Aryan if he
+  hasn't given them.
 
 ## How the lesson card behaves
 
@@ -99,10 +113,11 @@ keep them as they are.
   top-right corner when closed (pointing left) and just left of the
   checklist when open (pointing right). Opened by the toggle, it stays open
   until the toggle closes it.
-- Checks are saved in `localStorage` per lesson entry, with every access
-  wrapped in try/catch. The header shows "Checklist" and "N of M", and each
-  item is a checkbox that fills with ink while its check draws itself in.
-  Done items fade to `--text-fade`.
+- Done tasks are saved in `localStorage` per lesson entry (by task id),
+  with every access wrapped in try/catch. The header shows "Checklist" and
+  "N of M", and each item's box fills with ink while its check draws itself
+  in when the task ticks. Done items fade to `--text-fade`. Items aren't
+  buttons: there's nothing to click.
 
 **Scrolling lists (plan and checklist).** They scroll with no scrollbar. The
 top edge fades once scrolled, where items slide under the label or toggle.

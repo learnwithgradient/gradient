@@ -200,7 +200,8 @@ const BUILD_PLANE_DATASET_TIPS = {
     "{Class 1} sits in the middle with {Class 2} in a ring around it, so the answer has to be above zero in the middle and below zero all the way around.",
 };
 
-function BuildSandbox({ space = "line" }) {
+// `onTaskState` hears what the lesson's checklist checks (foldTasks.js).
+function BuildSandbox({ space = "line", onTaskState }) {
   const isPlane = space === "plane";
   const inputCount = isPlane ? 2 : 1;
   const [datasetId, setDatasetId] = useState(isPlane ? "xor" : "middle");
@@ -267,6 +268,19 @@ function BuildSandbox({ space = "line" }) {
   const bias = net[safe.layer].b[safe.index];
   const zValues = isPlane ? null : XS.map((_, k) => line.pre[safe.layer][k * fanOut + safe.index]);
   const spots = isPlane ? [] : dotSpots(inputs);
+
+  // What the lesson's checklist checks.
+  useEffect(() => {
+    onTaskState?.({
+      datasetId,
+      activationId,
+      accuracy,
+      widths: handWidths(net),
+      offNeurons: offKey ? offKey.split(",") : [],
+      picked: { layer: safe.layer, index: safe.index },
+      net,
+    });
+  }, [onTaskState, datasetId, activationId, accuracy, net, offKey, safe.layer, safe.index]);
 
   // ── Changing the network ──
 
@@ -885,8 +899,8 @@ function BuildSandbox({ space = "line" }) {
 
 // Hands-On 4: the same, with two inputs, so each neuron is a sheet over the
 // grid.
-export function BuildSpaceSandbox() {
-  return <BuildSandbox space="plane" />;
+export function BuildSpaceSandbox(props) {
+  return <BuildSandbox {...props} space="plane" />;
 }
 
 export default BuildSandbox;

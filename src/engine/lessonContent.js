@@ -1,3 +1,4 @@
+import { FOLD_TASKS } from "../sandboxes/foldTasks";
 import { toKebabCase } from "./lessonRouting";
 
 // Lessons with real content, keyed by "section/topic/subtopic" slugs. Lessons
@@ -25,59 +26,32 @@ const LESSON_CONTENT = {
       kind: "sandbox",
       label: "Hands-On 1",
       sandbox: "folding-line",
-      // Things to try before the sandbox is done (filler for now).
-      checklist: [
-        "Filler exercise one. Something to try with the graph.",
-        "Filler exercise two. Something to try with the number line.",
-        "Filler exercise three. Something to try with the activations.",
-        "Filler exercise four. Something to try with layers and neurons.",
-        "Filler exercise five. Something to try with the data.",
-      ],
+      // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
+      checklist: FOLD_TASKS["line"],
     },
     {
       id: "folding-build",
       kind: "sandbox",
       label: "Hands-On 2",
       sandbox: "folding-build",
-      // Things to try before the sandbox is done (filler for now).
-      checklist: [
-        "Filler exercise one. Something to build on the graph.",
-        "Filler exercise two. Something to try with the number line.",
-        "Filler exercise three. Something to try with the activations.",
-        "Filler exercise four. Something to try with the data.",
-      ],
+      // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
+      checklist: FOLD_TASKS["build-line"],
     },
     {
       id: "folding-sandbox",
       kind: "sandbox",
       label: "Hands-On 3",
       sandbox: "folding-space",
-      // Things to try before the sandbox is done (filler for now).
-      checklist: [
-        "Filler exercise one. Something to try with the sheet.",
-        "Filler exercise two. Something to try with the grid.",
-        "Filler exercise three. Something to try with the activations.",
-        "Filler exercise four. Something to try with layers and neurons.",
-        "Filler exercise five. Something to try with the data.",
-        "Filler exercise six. Something to try with the sheet.",
-        "Filler exercise seven. Something to try with the grid.",
-        "Filler exercise eight. Something to try with the activations.",
-        "Filler exercise nine. Something to try with layers and neurons.",
-        "Filler exercise ten. Something to try with the data.",
-      ],
+      // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
+      checklist: FOLD_TASKS["plane"],
     },
     {
       id: "folding-build-space",
       kind: "sandbox",
       label: "Hands-On 4",
       sandbox: "folding-build-space",
-      // Things to try before the sandbox is done (filler for now).
-      checklist: [
-        "Filler exercise one. Something to build on the sheet.",
-        "Filler exercise two. Something to try with the grid.",
-        "Filler exercise three. Something to try with the activations.",
-        "Filler exercise four. Something to try with the data.",
-      ],
+      // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
+      checklist: FOLD_TASKS["build-plane"],
     },
   ],
 };

@@ -752,14 +752,7 @@
   line-height: 1.35;
   text-align: left;
   color: var(--text);
-  cursor: pointer;
-  transition:
-    background-color 180ms ease,
-    color 220ms ease;
-}
-
-.lesson-card-checklist-item:hover {
-  background: rgba(0, 0, 0, 0.04);
+  transition: color 220ms ease;
 }
 
 .lesson-card-checklist-item.is-done {

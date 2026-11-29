@@ -56,7 +56,8 @@ const SANDBOX_HEIGHT = 540;
 // `space` is what the network's inputs are: "plane" (two inputs, x₁ and x₂:
 // each neuron is a sheet over the grid) or "line" (one input, x₁: each neuron
 // is a graph over the number line). Everything else works the same way.
-function FoldingSandbox({ space = "plane" }) {
+// `onTaskState` hears what the lesson's checklist checks (foldTasks.js).
+function FoldingSandbox({ space = "plane", onTaskState }) {
   const isLine = space === "line";
   const datasets = isLine ? LINE_DATASETS : DATASETS;
   const datasetIds = isLine ? LINE_DATASET_IDS : DATASET_IDS;
@@ -244,6 +245,18 @@ function FoldingSandbox({ space = "plane" }) {
     drawPlane();
     drawSurface();
   });
+
+  // What the lesson's checklist checks.
+  useEffect(() => {
+    onTaskState?.({
+      datasetId,
+      activationId,
+      accuracy,
+      widths: Array.from({ length: depth }, () => width),
+      offNeurons: offKey ? offKey.split(",") : [],
+      picked: { layer: safeSelected.layer, index: safeSelected.index },
+    });
+  }, [onTaskState, datasetId, activationId, accuracy, depth, width, offKey, safeSelected.layer, safeSelected.index]);
 
   // Any change of setup retrains from fresh weights on its own. Clicking the
   // option that's already selected reruns the same setup with new weights.
@@ -623,8 +636,8 @@ function FoldingSandbox({ space = "plane" }) {
 
 // Hands-On 1: the same sandbox with one input, so each neuron is a line
 // that its activation bends, over a number line.
-export function FoldingLineSandbox() {
-  return <FoldingSandbox space="line" />;
+export function FoldingLineSandbox(props) {
+  return <FoldingSandbox {...props} space="line" />;
 }
 
 export { NetworkDiagram };

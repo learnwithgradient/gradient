@@ -4,6 +4,7 @@ import InfoCard from "../components/InfoCard";
 import { getLessonEntries } from "../engine/lessonContent";
 import { findNextLesson } from "../engine/lessonRouting";
 import BuildSandbox, { BuildSpaceSandbox } from "../sandboxes/BuildSandbox";
+import { createTaskReporter, useTaskProgress } from "../engine/lessonTasks";
 import FoldingSandbox, { FoldingLineSandbox } from "../sandboxes/FoldingSandbox";
 
 const SANDBOXES = {
@@ -245,7 +246,7 @@ function useYouTubeEnded(frameRef, entryKey, onEnded) {
   }, [frameRef, entryKey]);
 }
 
-function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, onVideoEnded }) {
+function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, onVideoEnded, onTaskState }) {
   const videoLoadFrameRef = useRef(0);
   const videoLoadFallbackRef = useRef(0);
   const lectureFrameRef = useRef(null);
@@ -338,7 +339,7 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
 
   if (entry.kind === "sandbox") {
     const Sandbox = SANDBOXES[entry.sandbox];
-    return Sandbox ? <Sandbox /> : null;
+    return Sandbox ? <Sandbox onTaskState={onTaskState} /> : null;
   }
 
   const selectedVideoTitle = getVideoDisplayTitle(entry, metadataByWatchUrl, lesson);
@@ -414,32 +415,15 @@ function useIsScrolled(scrollerRef, deps) {
   return isScrolled;
 }
 
-// The checklist of things to try in a sandbox, on the card's right. Checked
-// items are remembered in this browser.
-const LessonChecklist = React.forwardRef(function LessonChecklist({ items, storageKey, isOpen }, ref) {
-  const [checked, setChecked] = useState(() => {
-    try {
-      const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]");
-      return Array.isArray(saved) ? saved : [];
-    } catch {
-      return [];
-    }
-  });
+// The checklist of things to try in a sandbox, on the card's right. The
+// learner doesn't tick anything: each task ticks itself once the sandbox has
+// shown it done for a few seconds (see src/engine/lessonTasks.js), and done
+// tasks are remembered in this browser.
+const LessonChecklist = React.forwardRef(function LessonChecklist({ tasks, reporter, storageKey, isOpen }, ref) {
+  const done = useTaskProgress(tasks, reporter, storageKey);
   const listRef = useRef(null);
-  const isScrolled = useIsScrolled(listRef, [items]);
-  const toggle = (index) => {
-    setChecked((current) => {
-      const next = current.includes(index)
-        ? current.filter((value) => value !== index)
-        : [...current, index];
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(next));
-      } catch {
-        // Remembering is a nicety; without storage the checks just don't stick.
-      }
-      return next;
-    });
-  };
+  const isScrolled = useIsScrolled(listRef, [tasks]);
+  const doneCount = tasks.filter((task) => done.has(task.id)).length;
   return (
     <aside
       ref={ref}
@@ -452,30 +436,23 @@ const LessonChecklist = React.forwardRef(function LessonChecklist({ items, stora
       <div className="lesson-card-checklist-header">
         <p className="lesson-card-pane-label">Checklist</p>
         <p className="lesson-card-pane-label lesson-card-checklist-progress">
-          {checked.length} of {items.length}
+          {doneCount} of {tasks.length}
         </p>
       </div>
       <ul
         ref={listRef}
         className={`lesson-card-checklist${isScrolled ? " has-top-fade" : ""}`}
       >
-        {items.map((item, index) => {
-          const isDone = checked.includes(index);
+        {tasks.map((task) => {
+          const isDone = done.has(task.id);
           return (
-            <li key={item}>
-              <button
-                type="button"
-                className={`lesson-card-checklist-item${isDone ? " is-done" : ""}`}
-                aria-pressed={isDone}
-                onClick={() => toggle(index)}
-              >
-                <span className="lesson-card-checklist-box" aria-hidden="true">
-                  <svg viewBox="0 0 12 12">
-                    <path d="M2.5 6.4 L5 8.8 L9.6 3.4" />
-                  </svg>
-                </span>
-                <span className="lesson-card-checklist-text">{item}</span>
-              </button>
+            <li key={task.id} className={`lesson-card-checklist-item${isDone ? " is-done" : ""}`}>
+              <span className="lesson-card-checklist-box" aria-hidden="true">
+                <svg viewBox="0 0 12 12">
+                  <path d="M2.5 6.4 L5 8.8 L9.6 3.4" />
+                </svg>
+              </span>
+              <span className="lesson-card-checklist-text">{task.text}</span>
             </li>
           );
         })}
@@ -627,6 +604,8 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   // at all (not just through the plan) never leaves the content making room
   // for a checklist that isn't there.
   const hasChecklist = Boolean(selectedEntry?.checklist?.length);
+  // Carries the sandbox's state to its checklist, fresh for each entry.
+  const taskReporter = useMemo(() => createTaskReporter(), [selectedEntry?.id]);
   const isChecklistShown = isChecklistOpen && hasChecklist;
 
   const toggleClassName = [
@@ -886,6 +865,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
             lesson={lesson}
             onLessonNavigate={onLessonNavigate}
             onVideoEnded={handleVideoEnded}
+            onTaskState={taskReporter.report}
           />
         </section>
 
@@ -904,7 +884,8 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
             <LessonChecklist
               key={selectedEntry.id}
               ref={checklistPaneRef}
-              items={selectedEntry.checklist}
+              tasks={selectedEntry.checklist}
+              reporter={taskReporter}
               storageKey={`gradient.checklist.${lesson.section}.${lesson.topic}.${lesson.subtopic}.${selectedEntry.id}`}
               isOpen={isChecklistShown}
             />
