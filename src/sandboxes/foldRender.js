@@ -695,8 +695,11 @@ export function drawNeuronSurface(
   const [ccx, ccy] = project(0, 0, 0);
   const [zx, zy] = project(1, 1, 0);
   const zLength = Math.hypot(zx - ccx, zy - ccy) || 1;
-  const zeroX = zx + ((zx - ccx) / zLength) * ZERO_LABEL_GAP;
-  const zeroY = zy + ((zy - ccy) / zLength) * ZERO_LABEL_GAP;
+  // Kept inside the canvas so it's never cut off.
+  const zeroSize = layoutMathLabel({ base: "0" });
+  const clampTo = (value, half, limit) => Math.min(limit - half - 2, Math.max(half + 2, value));
+  const zeroX = clampTo(zx + ((zx - ccx) / zLength) * ZERO_LABEL_GAP, zeroSize.halfWidth, width);
+  const zeroY = clampTo(zy + ((zy - ccy) / zLength) * ZERO_LABEL_GAP, zeroSize.halfHeight, height);
   ctx.fillStyle = AXIS_INK;
   const zeroLayout = drawMathLabel(ctx, { base: "0", upright: true }, zeroX, zeroY);
   const zeroHalfWidth = zeroLayout.halfWidth + 6;
