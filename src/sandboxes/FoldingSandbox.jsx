@@ -782,7 +782,7 @@ function FoldingSandbox() {
                 }
               }}
             />
-            <canvas ref={planeFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
+            <canvas ref={surfaceFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
           </div>
         </figure>
 
@@ -799,7 +799,7 @@ function FoldingSandbox() {
               aria-label="Input space with the network's creases, decision boundary, and data points"
               data-tip="input-space"
             />
-            <canvas ref={surfaceFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
+            <canvas ref={planeFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
           </div>
         </figure>
       </div>

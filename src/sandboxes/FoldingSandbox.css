@@ -119,6 +119,12 @@
   height: 100%;
 }
 
+/* Holds the previous picture for a crossfade; never takes the pointer. */
+.fold-sandbox-canvas.is-fade-layer {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .fold-sandbox-canvas.is-draggable {
   cursor: grab;
   touch-action: none;
