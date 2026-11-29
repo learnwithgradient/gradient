@@ -841,7 +841,7 @@ function FoldingSandbox() {
     <div ref={sandboxRef} className="fold-sandbox">
       <div className="fold-sandbox-stage">
         <figure className="fold-sandbox-panel">
-          <div className="fold-sandbox-canvas-shell">
+          <div className="fold-sandbox-canvas-shell is-surface">
             <canvas
               ref={surfaceCanvasRef}
               className="fold-sandbox-canvas is-draggable"

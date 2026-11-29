@@ -135,6 +135,17 @@
   height: 100%;
 }
 
+/* The 3D view keeps one scale at every angle, so its canvas leaves room for
+   the sheet turned to its widest. It reaches a little past its panel, into
+   the gap before the arrow, so the sheet isn't drawn smaller than it needs to
+   be. */
+.fold-sandbox-canvas-shell.is-surface .fold-sandbox-canvas {
+  /* Explicit sizes: a canvas sized "auto" grows with its own pixel buffer. */
+  inset: -6% auto auto -6%;
+  width: 112%;
+  height: 112%;
+}
+
 /* Holds the previous picture for a crossfade; never takes the pointer. */
 .fold-sandbox-canvas.is-fade-layer {
   opacity: 0;

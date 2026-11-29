@@ -229,9 +229,11 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
 const SHEET_MAX_HEIGHT = 0.7;
 
 // Camera: yaw spins around the vertical axis, elevation tilts toward a top-down
-// view. The scale fits the box the sheet can occupy (the unit square with
-// heights up to ±SHEET_MAX_HEIGHT) to the canvas for the current angle, so the
-// sheet fills its view about as fully as the input space fills its own.
+// view. The scale never changes with the angle, so turning the sheet never
+// makes it grow or shrink: it's set once so the box the sheet can occupy (the
+// unit square with heights up to ±SHEET_MAX_HEIGHT) fits the canvas at every
+// angle. Seen from any yaw the square spans at most ±√2 across, and from any
+// elevation the box spans at most ±√(2 + SHEET_MAX_HEIGHT²) up and down.
 function makeProjector(yaw, elevation, width, height) {
   const cosYaw = Math.cos(yaw);
   const sinYaw = Math.sin(yaw);
@@ -243,24 +245,12 @@ function makeProjector(yaw, elevation, width, height) {
     return { rx, up: ry * sinElev + h * cosElev, depth: ry * cosElev - h * sinElev };
   };
 
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minUp = Infinity;
-  let maxUp = -Infinity;
-  [-1, 1].forEach((x) =>
-    [-1, 1].forEach((y) =>
-      [-SHEET_MAX_HEIGHT, SHEET_MAX_HEIGHT].forEach((h) => {
-        const { rx, up } = view(x, y, h);
-        minX = Math.min(minX, rx);
-        maxX = Math.max(maxX, rx);
-        minUp = Math.min(minUp, up);
-        maxUp = Math.max(maxUp, up);
-      })
-    )
-  );
-  const scale = Math.min((width * 0.96) / (maxX - minX), (height * 0.96) / (maxUp - minUp));
-  const cx = width / 2 - ((minX + maxX) / 2) * scale;
-  const cy = height / 2 + ((minUp + maxUp) / 2) * scale;
+  const halfAcross = Math.SQRT2;
+  const halfUp = Math.hypot(Math.SQRT2, SHEET_MAX_HEIGHT);
+  const scale = Math.min((width * 0.98) / (2 * halfAcross), (height * 0.98) / (2 * halfUp));
+  // The box is symmetric around its center, so its picture is centered too.
+  const cx = width / 2;
+  const cy = height / 2;
 
   const project = (x, y, h) => {
     const { rx, up, depth } = view(x, y, h);
