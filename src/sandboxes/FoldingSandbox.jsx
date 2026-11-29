@@ -634,7 +634,7 @@ function FoldingSandbox({ space = "plane", onTaskState }) {
   );
 }
 
-// Hands-On 1: the same sandbox with one input, so each neuron is a line
+// Hands-On 2: the same sandbox with one input, so each neuron is a line
 // that its activation bends, over a number line.
 export function FoldingLineSandbox(props) {
   return <FoldingSandbox {...props} space="line" />;

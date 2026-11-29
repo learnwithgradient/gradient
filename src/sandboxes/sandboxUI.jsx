@@ -188,7 +188,7 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect, endScale
   const radius = Math.min(8, spacing * 0.36);
   // Input squares are a little bigger than the neurons' circles, and the
   // output neuron (ŷ) is as wide as an input square.
-  // (`endScale` makes both bigger where the map has room, like Hands-On 2's.)
+  // (`endScale` makes both bigger where the map has room, like Hands-On 3's.)
   const inputHalf = radius * 1.2 * endScale;
   const outputRadius = inputHalf;
   // Bigger input squares spread apart as they grow, so the gap between them
@@ -636,7 +636,7 @@ export function useSandboxScale(viewportRef, width, height, redraw) {
 
 // ── A neuron's view: its gestures ──
 // Shared by the sandboxes that show one neuron at a time, as a sheet over
-// the grid (Hands-On 3 and 4) or a graph over the number line (Hands-On 1).
+// the grid (Hands-On 4 and 5) or a graph over the number line (Hands-On 2).
 // Double-clicking the sheet or graph folds or unfolds it. A sheet
 // (`canTurn`) also turns when dragged, turns to a bird's-eye view (looking
 // straight down, x₁ to the right and x₂ up, lined up with the grid) while

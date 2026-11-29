@@ -136,7 +136,13 @@ with as few moving parts as possible.
   simplified stand-in: every neuron adds up its inputs, each times its
   weight, plus its bias, then passes the total through the activation, and
   the layers are fully connected.
-- Hands-On 2 (building a classifier) is laid out in three columns, cause to
+- Hands-On 1 (`SlopeSandbox`) is an activation and its slope, side by side,
+  sharing z: drag along either graph to move a point, with the tangent line
+  on the activation (green going up, red going down) and the slope's value
+  on the slope graph; where the slope is nearly zero, both are shaded.
+  Switching activations morphs each curve into the next (values, ranges,
+  levels and all), and everything is clipped inside each graph's frame.
+- Hands-On 3 (building a classifier) is laid out in three columns, cause to
   effect: the network (click a neuron to pick it), the picked neuron, and
   the answer on the number line. The picked neuron's graph shows each input
   times its weight (green or red) and its bias (orange) as thin lines, each
@@ -149,10 +155,10 @@ with as few moving parts as possible.
   later layers start as identity, and the output starts by adding up the
   last layer. So what you build reaches the answer right away, and adding a
   layer changes nothing until you change it.
-- Hands-On 4 is the same with two inputs (one `BuildSandbox` with
+- Hands-On 5 is the same with two inputs (one `BuildSandbox` with
   `space="plane"`, like Folding Space's two versions). The picked neuron is
   a sheet over the grid, drawn as big as the grid, with every gesture
-  Hands-On 3's sheet has (drag to turn, press and hold for the bird's-eye
+  Hands-On 4's sheet has (drag to turn, press and hold for the bird's-eye
   view, double-click to fold), and its weights and bias are set by dragging
   the formula's numbers. Its datasets are the grid's, minus Spiral, which
   takes far more neurons than anyone sets by hand.

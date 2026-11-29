@@ -314,7 +314,7 @@
   bottom: calc(100% + 7px);
 }
 
-/* ── Hands-On 2: building a network by hand ──
+/* ── Hands-On 3: building a network by hand ──
    Three columns, cause to effect: the network (pick a neuron), the picked
    neuron (its graph and its formula), and the answer on the number line,
    which is as wide as the graph and sits level with its zero line. */
@@ -367,11 +367,11 @@
   grid-row: 2;
 }
 
-/* Hands-On 4, on the grid: two rows, the map, the picked neuron's sheet and
+/* Hands-On 5, on the grid: two rows, the map, the picked neuron's sheet and
    the grid side by side, then the formula. The row is as tall as the grid.
    The sheet is drawn exactly as big as the grid (so seen from above they
    line up), and its view is centered on the grid's row, with room all
-   around to turn the sheet to its widest, like Hands-On 3's. That room is
+   around to turn the sheet to its widest, like Hands-On 4's. That room is
    empty canvas, so it reaches past the row and its column, under the map,
    the grid's x₂ label and the formula, which stay on top. */
 .fold-sandbox-stage.is-build.is-plane {
@@ -390,6 +390,90 @@
   grid-row: 1;
   position: relative;
   z-index: 1;
+}
+
+/* ── An activation and its slope (Hands-On 1) ──
+   Two graphs side by side, cause to effect, sharing z: the activation (the
+   neuron's color), then its slope (ink). A row above each for its height
+   label and one below for its z label, so the graphs sit centered with
+   their labels. */
+.fold-sandbox-stage.is-build.is-slope {
+  --fold-panel-size: 220px;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 34px auto 34px;
+}
+
+.fold-slope-graph {
+  grid-row: 2;
+  position: relative;
+  width: var(--fold-panel-size);
+  height: var(--fold-panel-size);
+}
+
+.fold-slope-graph.is-value {
+  grid-column: 1;
+}
+
+.fold-slope-graph.is-slope {
+  grid-column: 2;
+}
+
+.fold-slope-graph > svg {
+  display: block;
+  overflow: visible;
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+/* The levels (0, and 1 for the slope), left of the frame at their height. */
+.fold-slope-level {
+  right: calc(100% + 9px);
+  top: var(--level-y);
+  translate: 0 -50%;
+}
+
+.fold-slope-curve {
+  fill: none;
+  stroke: var(--highlight);
+  stroke-width: 2.6;
+}
+
+.fold-slope-curve.is-slope {
+  stroke: var(--line);
+  stroke-width: 2.2;
+}
+
+/* The tangent at the dot: green going up, red going down. */
+.fold-slope-tangent {
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.fold-slope-stem {
+  stroke: rgba(31, 28, 24, 0.45);
+  stroke-width: 1.2;
+}
+
+.fold-slope-one {
+  stroke: rgba(31, 28, 24, 0.3);
+  stroke-width: 1;
+}
+
+.fold-slope-dot {
+  fill: var(--line);
+  stroke: var(--surface);
+  stroke-width: 1.6;
+}
+
+/* Where the slope is nearly zero. */
+.fold-slope-flat {
+  fill: rgba(31, 28, 24, 0.07);
+}
+
+.fold-slope-readout {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .fold-build-sheet {

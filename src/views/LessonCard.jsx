@@ -17,8 +17,10 @@ import {
   videoShare,
 } from "../engine/lessonProgress";
 import FoldingSandbox, { FoldingLineSandbox } from "../sandboxes/FoldingSandbox";
+import SlopeSandbox from "../sandboxes/SlopeSandbox";
 
 const SANDBOXES = {
+  "activation-slope": SlopeSandbox,
   "folding-line": FoldingLineSandbox,
   "folding-build": BuildSandbox,
   "folding-space": FoldingSandbox,

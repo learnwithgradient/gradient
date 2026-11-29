@@ -54,9 +54,17 @@ const LESSON_CONTENT = {
     // Welch Labs, "Why Deep Learning Works Unreasonably Well".
     youtubeLecture("qx7hirqgfuU", "Lecture 2"),
     {
-      id: "folding-line",
+      id: "activation-slope",
       kind: "sandbox",
       label: "Hands-On 1",
+      sandbox: "activation-slope",
+      // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
+      checklist: FOLD_TASKS["slope"],
+    },
+    {
+      id: "folding-line",
+      kind: "sandbox",
+      label: "Hands-On 2",
       sandbox: "folding-line",
       // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
       checklist: FOLD_TASKS["line"],
@@ -64,7 +72,7 @@ const LESSON_CONTENT = {
     {
       id: "folding-build",
       kind: "sandbox",
-      label: "Hands-On 2",
+      label: "Hands-On 3",
       sandbox: "folding-build",
       // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
       checklist: FOLD_TASKS["build-line"],
@@ -72,7 +80,7 @@ const LESSON_CONTENT = {
     {
       id: "folding-sandbox",
       kind: "sandbox",
-      label: "Hands-On 3",
+      label: "Hands-On 4",
       sandbox: "folding-space",
       // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
       checklist: FOLD_TASKS["plane"],
@@ -80,7 +88,7 @@ const LESSON_CONTENT = {
     {
       id: "folding-build-space",
       kind: "sandbox",
-      label: "Hands-On 4",
+      label: "Hands-On 5",
       sandbox: "folding-build-space",
       // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
       checklist: FOLD_TASKS["build-plane"],

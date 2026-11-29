@@ -42,7 +42,37 @@ const hasUprightCrease = (report) =>
   );
 
 export const FOLD_TASKS = {
-  // Hands-On 1: one input, trains itself.
+  // Hands-On 1: an activation and its slope (SlopeSandbox reports the
+  // activation, the dot's z, and the slope there).
+  slope: [
+    {
+      id: "sigmoid-steepest",
+      text: "Find the steepest spot on Sigmoid",
+      test: (report) => report.activationId === "sigmoid" && report.slope >= 0.245,
+    },
+    {
+      id: "sigmoid-flat",
+      text: "Find a spot where Sigmoid is almost flat",
+      test: (report) => report.activationId === "sigmoid" && report.slope < 0.02,
+    },
+    {
+      id: "tanh-one",
+      text: "Find where Tanh's slope is 1",
+      test: (report) => report.activationId === "tanh" && report.slope >= 0.99,
+    },
+    {
+      id: "relu-zero",
+      text: "Find a spot where ReLU's slope is 0",
+      test: (report) => report.activationId === "relu" && report.slope === 0,
+    },
+    {
+      id: "negative-slope",
+      text: "Find an activation with a negative slope",
+      test: (report) => report.slope < -0.01,
+    },
+  ],
+
+  // Hands-On 2: one input, trains itself.
   line: [
     { id: "split-none", text: "Get Split to 99% with no activation function", test: solves("split", "none") },
     { id: "middle-relu", text: "Get Middle to 99% with ReLU", test: solves("middle", "relu") },
@@ -55,7 +85,7 @@ export const FOLD_TASKS = {
     },
   ],
 
-  // Hands-On 2: one input, built by hand.
+  // Hands-On 3: one input, built by hand.
   "build-line": [
     { id: "split-none", text: "Get Split to 99% with no activation function", test: solves("split", "none") },
     { id: "middle-relu", text: "Get Middle to 99% with ReLU", test: solves("middle", "relu") },
@@ -78,7 +108,7 @@ export const FOLD_TASKS = {
     },
   ],
 
-  // Hands-On 3: two inputs, trains itself.
+  // Hands-On 4: two inputs, trains itself.
   plane: [
     { id: "split-none", text: "Get Split to 99% with no activation function", test: solves("split", "none") },
     { id: "xor-relu", text: "Get XOR to 99% with ReLU", test: solves("xor", "relu") },
@@ -91,7 +121,7 @@ export const FOLD_TASKS = {
     },
   ],
 
-  // Hands-On 4: two inputs, built by hand.
+  // Hands-On 5: two inputs, built by hand.
   "build-plane": [
     { id: "split-none", text: "Get Split to 99% with no activation function", test: solves("split", "none") },
     { id: "split-relu", text: "Get Split to 99% with ReLU", test: solves("split", "relu") },

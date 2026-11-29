@@ -207,7 +207,7 @@ export const LINE_DATASET_IDS = ["split", "middle", "stripes"];
 
 // ── A network whose weights are set by hand ──
 //
-// Hands-On 2 and 4: a real, fully connected network the learner sets weight
+// Hands-On 3 and 5: a real, fully connected network the learner sets weight
 // by weight, with one input (x₁) or two (x₁ and x₂). net[l] is { W, b } for
 // each hidden layer and then the output, with W[i][j] neuron i's weight on
 // input j. Parts nobody has touched pass things

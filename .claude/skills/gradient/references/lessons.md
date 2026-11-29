@@ -29,16 +29,17 @@
   { id: "intro", kind: "intro", label: "Intro" },
   youtubeLecture("e5xKayCBOeU", "Lecture 1"),
   youtubeLecture("qx7hirqgfuU", "Lecture 2"),
+  { id: "activation-slope", kind: "sandbox", label: "Hands-On 1", sandbox: "activation-slope", checklist: [/* … */] },
   {
     id: "folding-line",
     kind: "sandbox",
-    label: "Hands-On 1",
+    label: "Hands-On 2",
     sandbox: "folding-line",           // key in SANDBOXES (LessonCard.jsx)
     checklist: FOLD_TASKS["line"],     // optional: the right-side drawer (tasks that tick themselves)
   },
-  { id: "folding-build", kind: "sandbox", label: "Hands-On 2", sandbox: "folding-build", checklist: [/* … */] },
-  { id: "folding-sandbox", kind: "sandbox", label: "Hands-On 3", sandbox: "folding-space", checklist: [/* … */] },
-  { id: "folding-build-space", kind: "sandbox", label: "Hands-On 4", sandbox: "folding-build-space", checklist: [/* … */] },
+  { id: "folding-build", kind: "sandbox", label: "Hands-On 3", sandbox: "folding-build", checklist: [/* … */] },
+  { id: "folding-sandbox", kind: "sandbox", label: "Hands-On 4", sandbox: "folding-space", checklist: [/* … */] },
+  { id: "folding-build-space", kind: "sandbox", label: "Hands-On 5", sandbox: "folding-build-space", checklist: [/* … */] },
 ],
 ```
 

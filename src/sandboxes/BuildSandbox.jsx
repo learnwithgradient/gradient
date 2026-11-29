@@ -1,17 +1,17 @@
 "use client";
 
-// Hands-On 2 and 4: build a classifier by hand, on a real network. Nothing
+// Hands-On 3 and 5: build a classifier by hand, on a real network. Nothing
 // trains: the learner sets every weight and bias. Each neuron adds up its
 // inputs, each times its weight, plus its bias, then passes the total
 // through the activation, exactly as in a real network. Three columns, cause
 // to effect: the network (pick a neuron), the picked neuron, and the
 // network's answer. Rules follow README.md.
 //
-// `space` is what the inputs are, as in FoldingSandbox: "line" (Hands-On 2,
+// `space` is what the inputs are, as in FoldingSandbox: "line" (Hands-On 3,
 // one input x₁: the picked neuron is a graph with a dot on each part to
-// drag, and the answer is the number line) or "plane" (Hands-On 4, two
+// drag, and the answer is the number line) or "plane" (Hands-On 5, two
 // inputs x₁ and x₂: the picked neuron is a sheet over the grid, like
-// Hands-On 3's, and the answer is the grid). Either way, the numbers in the
+// Hands-On 4's, and the answer is the grid). Either way, the numbers in the
 // picked neuron's formula drag sideways.
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -229,7 +229,7 @@ function BuildSandbox({ space = "line", onTaskState }) {
 
   const activation = ACTIVATIONS[activationId];
   const act = activation.fn;
-  // The same points as the sandbox that trains (Hands-On 1 or 3).
+  // The same points as the sandbox that trains (Hands-On 2 or 4).
   const datasets = isPlane ? DATASETS : LINE_DATASETS;
   const datasetIds = isPlane ? DATASET_IDS : LINE_DATASET_IDS;
   const points = useMemo(
@@ -341,10 +341,10 @@ function BuildSandbox({ space = "line", onTaskState }) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  // ── The canvases: the answer (like Hands-On 1's or 3's) and the sheet ──
+  // ── The canvases: the answer (like Hands-On 2's or 4's) and the sheet ──
 
   // Turning the sheet, its bird's-eye view, folding, and the level planes,
-  // as in Hands-On 3.
+  // as in Hands-On 4.
   const neuronView = useNeuronView({ draw: () => drawSheet(), hitRef: sheetHitRef, canFold });
   const latestRef = useRef({});
   latestRef.current = { model, points, selected: safe, foldT: neuronView.foldT, planes: neuronView.planes };
@@ -825,8 +825,8 @@ function BuildSandbox({ space = "line", onTaskState }) {
               dangerouslySetInnerHTML={{ __html: katex.renderToString(formula, KATEX_TRUST) }}
             />
 
-          {/* The answer: the grid, like Hands-On 3's, or the number line, like
-              Hands-On 1's. */}
+          {/* The answer: the grid, like Hands-On 4's, or the number line, like
+              Hands-On 2's. */}
           <figure className="fold-sandbox-panel fold-build-answer">
             <div className={`fold-sandbox-canvas-shell${isPlane ? "" : " is-line"}`}>
               <canvas
@@ -897,7 +897,7 @@ function BuildSandbox({ space = "line", onTaskState }) {
   );
 }
 
-// Hands-On 4: the same, with two inputs, so each neuron is a sheet over the
+// Hands-On 5: the same, with two inputs, so each neuron is a sheet over the
 // grid.
 export function BuildSpaceSandbox(props) {
   return <BuildSandbox {...props} space="plane" />;

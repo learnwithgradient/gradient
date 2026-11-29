@@ -6,17 +6,22 @@ the reference sandbox (Folding Space: `src/sandboxes/FoldingSandbox.jsx`,
 same pieces and avoids bugs that have already been fixed once.
 
 Folding Space comes in two versions from one component, chosen by its
-`space` prop. `"line"` (Hands-On 1, `FoldingLineSandbox`) has one input, so
+`space` prop. `"line"` (Hands-On 2, `FoldingLineSandbox`) has one input, so
 each neuron is a graph (`drawNeuronGraph`) over the number line
-(`drawNumberLine`). `"plane"` (Hands-On 3) has two inputs, so each neuron is
+(`drawNumberLine`). `"plane"` (Hands-On 4) has two inputs, so each neuron is
 a sheet over the grid. A simpler or harder variant of an existing sandbox
 should be a mode of it like this, not a copy: it keeps one set of controls,
 one tooltip system, one training loop and one map.
 
+Hands-On 1, `SlopeSandbox.jsx`, is the smallest example of a sandbox of its
+own: one activation and its slope, in SVG, with a morph between activations
+(blend the old shape, as shown at that moment, into the new one). It was
+picked on `/dev/gradient-flow`.
+
 A sandbox that works differently (no training) gets its own component but
 reuses the shared pieces in `src/sandboxes/sandboxUI.jsx` (controls, map,
 readout, tooltip and its `useSandboxTooltip` hook, `useSandboxScale`,
-canvas helpers) and the copy in `foldCopy.js`. Hands-On 2,
+canvas helpers) and the copy in `foldCopy.js`. Hands-On 3,
 `BuildSandbox.jsx`, does this: the learner sets a real network's weights
 and biases by hand. The network is plain arrays (`handNet`, `withWeight`,
 `withNeuron`, `withDepth` in `foldNet.js`), turned into a model by
@@ -24,12 +29,12 @@ and biases by hand. The network is plain arrays (`handNet`, `withWeight`,
 graph is SVG (dots to drag), and its formula is KaTeX with `\htmlData`
 markers on the numbers so dragging one finds which weight it is. The
 weight-setting and layout choices were made on `/dev/build-ux` and
-`/dev/build-layout`. Hands-On 4 (`BuildSpaceSandbox`) is the same component
+`/dev/build-layout`. Hands-On 5 (`BuildSpaceSandbox`) is the same component
 with `space="plane"`: two inputs, the picked neuron drawn as a sheet with
 `drawNeuronSurface` (passing `minRange` so the sheet keeps one height scale
 while weights change), the grid as its answer. The sheet's gestures (turn,
 hold for bird's-eye, double-click to fold, level planes) live in the shared
-`useNeuronView` hook, which Hands-On 1 and 3 use too; reuse it for any new
+`useNeuronView` hook, which Hands-On 2 and 4 use too; reuse it for any new
 neuron view instead of copying the handlers.
 
 ## Contents
