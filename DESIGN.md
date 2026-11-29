@@ -43,8 +43,13 @@ consistent everywhere, and use as few moving parts as possible.
   on the object (drag, double-click), explained in its hover tooltip, beats a
   separate button or slider. Don't add buttons for things that already
   happen on their own.
-- Selection pills slide between options with a slight rubber-band; hover
+- Never change anything instantly. Every visible change animates: colors
+  transition, things fade or slide in and out, numbers slide to their new
+  value, and a canvas crossfades from its old picture to its new one.
+  Selection pills slide between options with a slight rubber-band; hover
   highlights grow and fade in and out. Nothing just blinks on or off.
+- Gestures and tooltips belong to the drawn object, not the box around it:
+  hit-test what's actually drawn (e.g. the sheet, not its canvas).
 - Text inside pills and buttons is exactly centered (all-caps labels are
   trimmed to their capital height).
 - Never show the browser's own blue-and-white focus ring. Keyboard focus
