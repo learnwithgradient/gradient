@@ -194,9 +194,9 @@ function AccuracyReadout({ value }) {
     <span
       className={`fold-sandbox-accuracy${value === null ? " is-waiting" : ""}`}
       data-tip="accuracy"
-      aria-label={value === null ? undefined : `Training accuracy ${Math.round(value * 100)} percent`}
+      aria-label={value === null ? undefined : `Training accuracy ${Math.floor(value * 100 + 1e-6)} percent`}
     >
-      {Math.round(shown * 100)}%
+      {Math.floor(shown * 100 + 1e-6)}%
     </span>
   );
 }
