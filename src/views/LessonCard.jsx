@@ -308,7 +308,7 @@ function LessonContent({
     lastTimeRef.current = info.currentTime;
     if (last === null || info.currentTime <= last || info.currentTime - last > 2) return;
     markWatched(watch, last, info.currentTime);
-    onEntryProgress?.(entry.id, videoShare(watch));
+    onEntryProgress?.(entry.id, videoShare(watch, entry));
     const now = performance.now();
     if (now - lastSaveRef.current > VIDEO_SAVE_EVERY_MS) {
       lastSaveRef.current = now;

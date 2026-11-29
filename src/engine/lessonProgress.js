@@ -2,8 +2,9 @@
 
 // How far through each lesson entry the learner is, 0 to 1, from what each
 // kind of entry remembers in this browser:
-// - a lecture: the share of the video actually played (seconds watched, so
-//   skipping ahead doesn't count), with VIDEO_DONE_SHARE counting as all of
+// - a lecture: the share of the part to watch actually played (seconds
+//   watched, so skipping ahead doesn't count; the whole video unless the
+//   lecture has a start and end), with VIDEO_DONE_SHARE counting as all of
 //   it, since videos end on credits;
 // - a reading: how far through its part to read it's been scrolled;
 // - a hands-on: the share of its checklist that's done.
@@ -69,18 +70,23 @@ export function markWatched(watch, from, to) {
   }
 }
 
-export function videoShare(watch) {
+// The share of the lecture's part to watch (from its start to its end, or
+// the whole video) that's been played.
+export function videoShare(watch, entry) {
   if (!watch.duration) return 0;
+  const from = Math.max(0, Math.floor(entry?.start ?? 0));
+  const to = Math.min(watch.seconds.length, Math.ceil(entry?.end ?? watch.seconds.length));
+  if (to <= from) return 0;
   let watched = 0;
-  watch.seconds.forEach((second) => (watched += second));
-  return clampShare(watched / watch.seconds.length / VIDEO_DONE_SHARE);
+  for (let k = from; k < to; k += 1) watched += watch.seconds[k];
+  return clampShare(watched / (to - from) / VIDEO_DONE_SHARE);
 }
 
 // ── Any entry ──
 
 export function loadEntryProgress(lesson, entry) {
   if (!isTrackedEntry(entry)) return 0;
-  if (entry.kind === "video") return videoShare(loadVideoWatch(entry));
+  if (entry.kind === "video") return videoShare(loadVideoWatch(entry), entry);
   if (entry.kind === "reading") return clampShare(Number(readStorage(readingStorageKey(entry))));
   try {
     const done = JSON.parse(readStorage(checklistStorageKey(lesson, entry)) ?? "[]");

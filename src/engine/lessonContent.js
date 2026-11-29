@@ -4,13 +4,18 @@ import { toKebabCase } from "./lessonRouting";
 // Lessons with real content, keyed by "section/topic/subtopic" slugs. Lessons
 // that aren't listed here show the "Coming soon" card.
 
-function youtubeLecture(id, label, startSeconds = 0) {
+// A lecture: a YouTube video. With `start` and `end` (in seconds) it plays
+// just that part, and only that part counts toward its progress; leave them
+// out to watch the whole video.
+function youtubeLecture(id, label, { start = 0, end = null } = {}) {
   return {
     id: `lecture-${id}`,
     kind: "video",
     label,
-    watchUrl: `https://www.youtube.com/watch?v=${id}`,
-    embedSrc: `https://www.youtube.com/embed/${id}?modestbranding=1&rel=0&start=${startSeconds}`,
+    start,
+    end,
+    watchUrl: `https://www.youtube.com/watch?v=${id}${start ? `&t=${start}s` : ""}`,
+    embedSrc: `https://www.youtube.com/embed/${id}?modestbranding=1&rel=0&start=${start}${end ? `&end=${end}` : ""}`,
   };
 }
 
