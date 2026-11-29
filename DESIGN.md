@@ -59,8 +59,8 @@ consistent everywhere, and use as few moving parts as possible.
   hit-test what's actually drawn (e.g. the sheet, not its canvas).
 - Text inside pills and buttons is exactly centered (all-caps labels are
   trimmed to their capital height).
-- Never show the browser's own blue-and-white focus ring. Keyboard focus
-  gets the site's ink ring.
+- Never show a focus outline on anything, anywhere on the site: not the
+  browser's blue-and-white ring and not a ring of our own.
 
 ## Lesson plan sidebar
 

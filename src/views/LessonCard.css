@@ -366,11 +366,6 @@
   transform: translate(-50%, -50%) rotate(180deg);
 }
 
-.lesson-card-plan-toggle:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 0.16rem;
-}
-
 .lesson-card-content-pane {
   position: relative;
   min-height: 0;
@@ -459,11 +454,6 @@
 .lesson-card-next-up:hover .lesson-card-intro-main,
 .lesson-card-next-up:focus-visible .lesson-card-intro-main {
   color: var(--muted);
-}
-
-.lesson-card-next-up:focus-visible {
-  outline: 3px solid var(--line);
-  outline-offset: 0.35rem;
 }
 
 .lesson-card-intro-title {

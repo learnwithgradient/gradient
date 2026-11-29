@@ -1329,12 +1329,12 @@ button, input { font-family: inherit; }
 .resume-card:nth-child(even) { transform: rotate(0.6deg); }
 .resume-card h4 { margin: 0; font-size: 1rem; }
 
-/* Never show the browser's own blue-and-white focus ring (or the blue tap
-   flash on touch) anywhere on the site. Keyboard focus gets the site's ink
-   ring below instead; mouse focus shows nothing. */
+/* No focus outline of any kind, on any element, anywhere on the site: not
+   the browser's blue-and-white ring, not an ink ring, and not the blue tap
+   flash on touch. */
 * { -webkit-tap-highlight-color: transparent; }
-:focus { outline: none; }
-:focus-visible { outline: 3px solid var(--line); outline-offset: 2px; }
+*:focus,
+*:focus-visible { outline: none !important; }
 
 /* ── Keyframes ── */
 
