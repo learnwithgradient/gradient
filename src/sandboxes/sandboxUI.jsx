@@ -630,3 +630,218 @@ export function useSandboxScale(viewportRef, width, height, redraw) {
     };
   }, [viewportRef, width, height]);
 }
+
+// ── A neuron's view: its gestures ──
+// Shared by the sandboxes that show one neuron at a time, as a sheet over
+// the grid (Hands-On 3 and 4) or a graph over the number line (Hands-On 1).
+// Double-clicking the sheet or graph folds or unfolds it. A sheet
+// (`canTurn`) also turns when dragged, turns to a bird's-eye view (looking
+// straight down, x₁ to the right and x₂ up, lined up with the grid) while
+// pressed and held, and shows or hides a level (0, or 1 and −1) as a flat
+// plane when that level's label is double-clicked. `draw` redraws the view
+// from `viewRef`, `foldT` and `planes`; `hitRef` holds what its last draw
+// returned (where the sheet and its labels are).
+const VIEW_HOLD_MS = 320;
+const VIEW_HOLD_SLOP_PX = 5;
+const VIEW_TURN_MS = 520;
+const VIEW_FOLD_MS = 1100;
+const VIEW_PLANE_FADE_MS = 420;
+const easeInOut = (progress) => (progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2);
+
+export function useNeuronView({ draw, hitRef, canFold, canTurn = true }) {
+  // Starts nearly square-on so the sheet lines up with the grid beside it.
+  const viewRef = useRef({ yaw: -0.22, elevation: 0.62 });
+  const [foldT, setFoldT] = useState(1);
+  // How solid each level's plane is, by value (0, and 1 or −1 where the
+  // activation has them): 0 = not shown, 1 = shown.
+  const [planes, setPlanes] = useState({ 0: 0, 1: 0, "-1": 0 });
+  const dragRef = useRef(null);
+  // Pressing and holding: the pending timer, and (while held) the view to
+  // return to on release.
+  const holdTimerRef = useRef(0);
+  const heldFromRef = useRef(null);
+  const viewAnimationRef = useRef(0);
+  const foldAnimationRef = useRef(0);
+  const planeAnimationsRef = useRef({});
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
+
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(foldAnimationRef.current);
+      Object.values(planeAnimationsRef.current).forEach((frame) => cancelAnimationFrame(frame.current));
+      cancelAnimationFrame(viewAnimationRef.current);
+      window.clearTimeout(holdTimerRef.current);
+    },
+    []
+  );
+
+  // The view's axis labels use KaTeX's fonts, which load on demand: load
+  // them, then redraw so the labels never stay in a fallback font.
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.fonts) return undefined;
+    let isCurrent = true;
+    Promise.all([document.fonts.load("italic 15px KaTeX_Math"), document.fonts.load("15px KaTeX_Main")]).then(() => {
+      if (isCurrent) drawRef.current();
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  const animate = (duration, onStep, frameRef) => {
+    const start = performance.now();
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / duration);
+      onStep(easeInOut(progress));
+      if (progress < 1) frameRef.current = requestAnimationFrame(step);
+    };
+    frameRef.current = requestAnimationFrame(step);
+  };
+
+  const animateFold = () => {
+    cancelAnimationFrame(foldAnimationRef.current);
+    const from = foldT;
+    const to = foldT > 0.5 ? 0 : 1;
+    animate(VIEW_FOLD_MS, (eased) => setFoldT(from + (to - from) * eased), foldAnimationRef);
+  };
+
+  const togglePlane = (value) => {
+    if (!canTurn) return;
+    const key = String(value);
+    const frames = planeAnimationsRef.current;
+    cancelAnimationFrame(frames[key]?.current);
+    frames[key] = { current: 0 };
+    const from = planes[key] ?? 0;
+    const to = from > 0.5 ? 0 : 1;
+    animate(VIEW_PLANE_FADE_MS, (eased) => setPlanes((current) => ({ ...current, [key]: from + (to - from) * eased })), frames[key]);
+  };
+
+  // Turns the camera smoothly to a view.
+  const animateViewTo = (target) => {
+    cancelAnimationFrame(viewAnimationRef.current);
+    const from = { ...viewRef.current };
+    animate(
+      VIEW_TURN_MS,
+      (eased) => {
+        viewRef.current = {
+          yaw: from.yaw + (target.yaw - from.yaw) * eased,
+          elevation: from.elevation + (target.elevation - from.elevation) * eased,
+        };
+        drawRef.current();
+      },
+      viewAnimationRef
+    );
+  };
+
+  const showBirdsEye = () => {
+    holdTimerRef.current = 0;
+    heldFromRef.current = { ...viewRef.current };
+    const turns = Math.round(viewRef.current.yaw / (2 * Math.PI));
+    animateViewTo({ yaw: turns * 2 * Math.PI, elevation: Math.PI / 2 });
+  };
+
+  // The canvas is larger than the sheet drawn on it: turning works anywhere
+  // in it, while folding and the sheet's tooltip only apply on the sheet.
+  const pointOf = (event) => toCanvasLayoutPoint(event.currentTarget, event.clientX, event.clientY);
+  const isOnSheet = (event) => Boolean(hitRef.current?.isOverSheet(...pointOf(event)));
+  // The level label (0, 1 or −1) under the pointer, or null.
+  const levelAt = (event) => hitRef.current?.levelLabelAt(...pointOf(event)) ?? null;
+  const cursorFor = (event) => (levelAt(event) !== null ? "pointer" : "grab");
+
+  const onPointerDown = (event) => {
+    if (!canTurn) return;
+    cancelAnimationFrame(viewAnimationRef.current);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.style.cursor = "grabbing";
+    dragRef.current = { x: event.clientX, y: event.clientY, ...viewRef.current };
+    window.clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = window.setTimeout(showBirdsEye, VIEW_HOLD_MS);
+  };
+
+  const onPointerMove = (event) => {
+    if (!canTurn) return;
+    const drag = dragRef.current;
+    if (!drag) {
+      event.currentTarget.style.cursor = cursorFor(event);
+      return;
+    }
+    // While held in the bird's-eye view, the sheet stays put.
+    if (heldFromRef.current) return;
+    // Moving before the hold kicks in makes it a drag instead.
+    if (holdTimerRef.current) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < VIEW_HOLD_SLOP_PX) return;
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = 0;
+    }
+    viewRef.current = {
+      yaw: drag.yaw + (event.clientX - drag.x) * 0.01,
+      elevation: Math.min(1.5, Math.max(0.12, drag.elevation + (event.clientY - drag.y) * 0.008)),
+    };
+    drawRef.current();
+  };
+
+  const onPointerUp = (event) => {
+    if (!canTurn) return;
+    dragRef.current = null;
+    window.clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = 0;
+    if (heldFromRef.current) {
+      animateViewTo(heldFromRef.current);
+      heldFromRef.current = null;
+    }
+    event.currentTarget.style.cursor = cursorFor(event);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  // Over the canvas, only the sheet itself and its labels show a tooltip.
+  const resolveTip = (id, target, event) => {
+    if (id !== "surface") return id;
+    const [x, y] = toCanvasLayoutPoint(target, event.clientX, event.clientY);
+    const hit = hitRef.current;
+    const level = hit?.levelLabelAt(x, y);
+    if (level !== null && level !== undefined) return `level:${level}`;
+    if (hit?.isOverHeightLabel(x, y)) return "height";
+    if (hit?.inputLabelAt(x, y) != null) return `input:${hit.inputLabelAt(x, y)}`;
+    return hit?.isOverSheet(x, y) ? id : null;
+  };
+
+  return {
+    viewRef,
+    foldT,
+    planes,
+    resolveTip,
+    isBusy: () => Boolean(dragRef.current),
+    canvasProps: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp,
+      onPointerCancel: onPointerUp,
+      onContextMenu: (event) => event.preventDefault(),
+      onMouseDown: (event) => {
+        // Keep a double-click on the sheet or a level label from also
+        // toggling fullscreen.
+        if (event.detail >= 2 && (isOnSheet(event) || levelAt(event) !== null)) event.stopPropagation();
+      },
+      onDoubleClick: (event) => {
+        const level = levelAt(event);
+        if (level !== null) {
+          event.stopPropagation();
+          togglePlane(level);
+          return;
+        }
+        if (!isOnSheet(event)) return;
+        event.stopPropagation();
+        if (canFold) animateFold();
+      },
+      onKeyDown: (event) => {
+        if (canFold && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          animateFold();
+        }
+      },
+    },
+  };
+}

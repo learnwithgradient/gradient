@@ -25,6 +25,7 @@ import {
   mapRectOnCanvas,
   neuronFormula,
   toCanvasLayoutPoint,
+  useNeuronView,
   useSandboxScale,
   useSandboxTooltip,
 } from "./sandboxUI";
@@ -46,20 +47,11 @@ const MAX_STEPS = 6000;
 const FIT_LOSS = 0.01;
 // While training, the map re-renders this often so its weight lines follow along.
 const MAP_REFRESH_FRAMES = 6;
-const FOLD_ANIMATION_MS = 1100;
 // The sandbox's fixed layout size, in CSS pixels before scaling. Keep in sync
 // with .fold-sandbox in FoldingSandbox.css.
 const SANDBOX_WIDTH = 740;
 const SANDBOX_HEIGHT = 540;
 
-
-const ZERO_PLANE_FADE_MS = 420;
-
-// Press and hold on the sheet: how long before the bird's-eye view, how far
-// the pointer may drift first (more is a drag), and how long the turn takes.
-const HOLD_MS = 320;
-const HOLD_SLOP_PX = 5;
-const VIEW_TURN_MS = 520;
 
 // `space` is what the network's inputs are: "plane" (two inputs, x₁ and x₂:
 // each neuron is a sheet over the grid) or "line" (one input, x₁: each neuron
@@ -76,10 +68,6 @@ function FoldingSandbox({ space = "plane" }) {
   const [seed, setSeed] = useState(1);
   const [isTraining, setIsTraining] = useState(true);
   const [selected, setSelected] = useState({ layer: 0, index: 0 });
-  const [foldT, setFoldT] = useState(1);
-  // How solid each level's plane in the 3D view is, by value (0, and 1 or −1
-  // where the activation has them): 0 = not shown, 1 = shown.
-  const [planes, setPlanes] = useState({ 0: 0, 1: 0, "-1": 0 });
   // Bumped while training so the network map redraws with the new weights.
   const [, setTrainingFrame] = useState(0);
   // Training accuracy: the share of the points (the same ones it trains on)
@@ -98,16 +86,6 @@ function FoldingSandbox({ space = "plane" }) {
   const fieldCanvasRef = useRef(null);
   const viewportRef = useRef(null);
   const sandboxRef = useRef(null);
-  // Starts nearly square-on so the sheet lines up with the input space.
-  const viewRef = useRef({ yaw: -0.22, elevation: 0.62 });
-  const dragRef = useRef(null);
-  // Press and hold on the sheet: the pending timer, and (while held) the view
-  // to return to on release.
-  const holdTimerRef = useRef(0);
-  const heldFromRef = useRef(null);
-  const viewAnimationRef = useRef(0);
-  const foldAnimationRef = useRef(0);
-  const planeAnimationsRef = useRef({});
   const lossHistoryRef = useRef([]);
   const surfaceHitRef = useRef(null);
   const mapRef = useRef(null);
@@ -128,6 +106,14 @@ function FoldingSandbox({ space = "plane" }) {
     selected.layer <= outputLayer && selected.index < model.layers[selected.layer].fanOut
       ? selected
       : { layer: 0, index: 0 };
+  const isOutputSelected = safeSelected.layer === outputLayer;
+  const activation = ACTIVATIONS[activationId];
+  // Only a hidden neuron with an activation has a fold to show.
+  const canFold = !isOutputSelected && !activation.isLinear;
+
+  // Turning the sheet, its bird's-eye view, folding, and the level planes.
+  const neuronView = useNeuronView({ draw: () => drawSurface(), hitRef: surfaceHitRef, canFold, canTurn: !isLine });
+  const { viewRef, foldT, planes } = neuronView;
 
   const latestRef = useRef({});
   latestRef.current = { model, points, selected: safeSelected, foldT, planes };
@@ -245,22 +231,6 @@ function FoldingSandbox({ space = "plane" }) {
     return () => cancelAnimationFrame(frameId);
   }, [isTraining, model, drawPlane, drawSurface]);
 
-  // The 3D view's axis labels use KaTeX's fonts, which load on demand: load
-  // them, then redraw so the labels never stay in a fallback font.
-  useEffect(() => {
-    if (typeof document === "undefined" || !document.fonts) return undefined;
-    let isCurrent = true;
-    Promise.all([
-      document.fonts.load("italic 15px KaTeX_Math"),
-      document.fonts.load("15px KaTeX_Main"),
-    ]).then(() => {
-      if (isCurrent) drawSurface();
-    });
-    return () => {
-      isCurrent = false;
-    };
-  }, [drawSurface]);
-
   // Redraw for anything that changes the picture while training is stopped.
   useEffect(() => {
     if (isTraining) return;
@@ -275,168 +245,17 @@ function FoldingSandbox({ space = "plane" }) {
     drawSurface();
   });
 
-  useEffect(
-    () => () => {
-      cancelAnimationFrame(foldAnimationRef.current);
-      Object.values(planeAnimationsRef.current).forEach(cancelAnimationFrame);
-      cancelAnimationFrame(viewAnimationRef.current);
-      window.clearTimeout(holdTimerRef.current);
-    },
-    []
-  );
-
   // Any change of setup retrains from fresh weights on its own. Clicking the
   // option that's already selected reruns the same setup with new weights.
   const rerun = () => setSeed((current) => current + 1);
 
-  const animateFold = () => {
-    cancelAnimationFrame(foldAnimationRef.current);
-    const from = foldT;
-    const to = foldT > 0.5 ? 0 : 1;
-    const start = performance.now();
-    const step = (now) => {
-      const progress = Math.min(1, (now - start) / FOLD_ANIMATION_MS);
-      const eased = progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2;
-      setFoldT(from + (to - from) * eased);
-      if (progress < 1) foldAnimationRef.current = requestAnimationFrame(step);
-    };
-    foldAnimationRef.current = requestAnimationFrame(step);
-  };
-
-  // Double-clicking a level's label in the 3D view (the 0, or a 1 or −1)
-  // fades that level's plane in or out.
-  const togglePlane = (value) => {
-    if (isLine) return;
-    const key = String(value);
-    cancelAnimationFrame(planeAnimationsRef.current[key]);
-    const from = planes[key] ?? 0;
-    const to = from > 0.5 ? 0 : 1;
-    const start = performance.now();
-    const step = (now) => {
-      const progress = Math.min(1, (now - start) / ZERO_PLANE_FADE_MS);
-      const eased = progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2;
-      setPlanes((current) => ({ ...current, [key]: from + (to - from) * eased }));
-      if (progress < 1) planeAnimationsRef.current[key] = requestAnimationFrame(step);
-    };
-    planeAnimationsRef.current[key] = requestAnimationFrame(step);
-  };
-
   // ── Tooltips ──
-  // The 3D view's canvas is larger than the sheet drawn on it, so over it
-  // only the sheet itself and its labels show a tooltip.
-  const resolveTip = (id, target, event) => {
-    if (id !== "surface") return id;
-    const [x, y] = toCanvasLayoutPoint(target, event.clientX, event.clientY);
-    const hit = surfaceHitRef.current;
-    const level = hit?.levelLabelAt(x, y);
-    if (level !== null && level !== undefined) return `level:${level}`;
-    if (hit?.isOverHeightLabel(x, y)) return "height";
-    if (hit?.inputLabelAt(x, y) != null) return `input:${hit.inputLabelAt(x, y)}`;
-    return hit?.isOverSheet(x, y) ? id : null;
-  };
-  const { tip, hideTip, tipHandlers } = useSandboxTooltip({
-    resolveId: resolveTip,
-    isBusy: () => Boolean(dragRef.current),
+  const { tip, tipHandlers } = useSandboxTooltip({
+    resolveId: neuronView.resolveTip,
+    isBusy: neuronView.isBusy,
   });
 
-  // The 3D view's canvas is larger than the sheet drawn on it. Dragging to
-  // turn it (and pressing and holding for the bird's-eye view) works anywhere
-  // in the view; double-clicking to fold and the sheet's tooltip only apply on
-  // the sheet itself.
-  const isOnSheet = (event) => {
-    const [x, y] = toCanvasLayoutPoint(event.currentTarget, event.clientX, event.clientY);
-    return Boolean(surfaceHitRef.current?.isOverSheet(x, y));
-  };
-  // The level label (0, 1 or −1) under the pointer, or null.
-  const levelAt = (event) => {
-    const [x, y] = toCanvasLayoutPoint(event.currentTarget, event.clientX, event.clientY);
-    return surfaceHitRef.current?.levelLabelAt(x, y) ?? null;
-  };
-  const surfaceCursor = (event) => {
-    return levelAt(event) !== null ? "pointer" : "grab";
-  };
-
-  // Turns the camera smoothly to a view.
-  const animateViewTo = (target) => {
-    cancelAnimationFrame(viewAnimationRef.current);
-    const from = { ...viewRef.current };
-    const start = performance.now();
-    const step = (now) => {
-      const progress = Math.min(1, (now - start) / VIEW_TURN_MS);
-      const eased = progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2;
-      viewRef.current = {
-        yaw: from.yaw + (target.yaw - from.yaw) * eased,
-        elevation: from.elevation + (target.elevation - from.elevation) * eased,
-      };
-      drawSurface();
-      if (progress < 1) viewAnimationRef.current = requestAnimationFrame(step);
-    };
-    viewAnimationRef.current = requestAnimationFrame(step);
-  };
-
-  // Pressing and holding the sheet (without dragging) turns it to a bird's-eye
-  // view lined up with the square on the right: looking straight down, x₁ to
-  // the right and x₂ up. Letting go turns it back.
-  const showBirdsEye = () => {
-    holdTimerRef.current = 0;
-    heldFromRef.current = { ...viewRef.current };
-    const turns = Math.round(viewRef.current.yaw / (2 * Math.PI));
-    animateViewTo({ yaw: turns * 2 * Math.PI, elevation: Math.PI / 2 });
-  };
-
-  const handleSurfacePointerDown = (event) => {
-    hideTip();
-    if (isLine) return;
-    cancelAnimationFrame(viewAnimationRef.current);
-    event.currentTarget.setPointerCapture(event.pointerId);
-    event.currentTarget.style.cursor = "grabbing";
-    dragRef.current = { x: event.clientX, y: event.clientY, ...viewRef.current };
-    window.clearTimeout(holdTimerRef.current);
-    holdTimerRef.current = window.setTimeout(showBirdsEye, HOLD_MS);
-  };
-
-  const handleSurfacePointerMove = (event) => {
-    if (isLine) return;
-    const drag = dragRef.current;
-    if (!drag) {
-      event.currentTarget.style.cursor = surfaceCursor(event);
-      return;
-    }
-    // While held in the bird's-eye view, the sheet stays put.
-    if (heldFromRef.current) return;
-    // Moving before the hold kicks in makes it a drag instead.
-    if (holdTimerRef.current) {
-      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < HOLD_SLOP_PX) return;
-      window.clearTimeout(holdTimerRef.current);
-      holdTimerRef.current = 0;
-    }
-    viewRef.current = {
-      yaw: drag.yaw + (event.clientX - drag.x) * 0.01,
-      elevation: Math.min(1.5, Math.max(0.12, drag.elevation + (event.clientY - drag.y) * 0.008)),
-    };
-    drawSurface();
-  };
-
-  const handleSurfacePointerUp = (event) => {
-    if (isLine) return;
-    dragRef.current = null;
-    window.clearTimeout(holdTimerRef.current);
-    holdTimerRef.current = 0;
-    if (heldFromRef.current) {
-      animateViewTo(heldFromRef.current);
-      heldFromRef.current = null;
-    }
-    event.currentTarget.style.cursor = surfaceCursor(event);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-  };
-
-  const isOutputSelected = safeSelected.layer === outputLayer;
-  const activation = ACTIVATIONS[activationId];
   const neuronLabel = getNeuronLabel(safeSelected, outputLayer);
-  // Only a hidden neuron with an activation has a fold to show.
-  const canFold = !isOutputSelected && !activation.isLinear;
   const isSelectedOff = offNeurons.has(`${safeSelected.layer}:${safeSelected.index}`);
 
   // The graph's tooltip in the one-input sandbox: what you're looking at, what
@@ -723,35 +542,7 @@ function FoldingSandbox({ space = "plane" }) {
               aria-label={isLine ? `Graph of ${neuronLabel}` : `3D view of ${neuronLabel}`}
               data-tip="surface"
               tabIndex={canFold ? 0 : undefined}
-              onPointerDown={handleSurfacePointerDown}
-              onPointerMove={handleSurfacePointerMove}
-              onPointerUp={handleSurfacePointerUp}
-              onPointerCancel={handleSurfacePointerUp}
-              onContextMenu={(event) => event.preventDefault()}
-              onMouseDown={(event) => {
-                // Keep a double-click on the sheet or a level label from also
-                // toggling fullscreen.
-                if (event.detail >= 2 && (isOnSheet(event) || levelAt(event) !== null)) {
-                  event.stopPropagation();
-                }
-              }}
-              onDoubleClick={(event) => {
-                const level = levelAt(event);
-                if (level !== null) {
-                  event.stopPropagation();
-                  togglePlane(level);
-                  return;
-                }
-                if (!isOnSheet(event)) return;
-                event.stopPropagation();
-                if (canFold) animateFold();
-              }}
-              onKeyDown={(event) => {
-                if (canFold && (event.key === "Enter" || event.key === " ")) {
-                  event.preventDefault();
-                  animateFold();
-                }
-              }}
+              {...neuronView.canvasProps}
             />
             <canvas ref={surfaceFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
           </div>
