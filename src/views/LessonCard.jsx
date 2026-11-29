@@ -720,6 +720,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
           </button>
 
           <LessonContent
+            key={selectedEntry?.id}
             entry={selectedEntry}
             metadataByWatchUrl={metadataByWatchUrl}
             lesson={lesson}
