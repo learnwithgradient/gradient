@@ -36,7 +36,8 @@
     sandbox: "folding-line",           // key in SANDBOXES (LessonCard.jsx)
     checklist: ["…", "…"],             // optional: the right-side drawer
   },
-  { id: "folding-sandbox", kind: "sandbox", label: "Hands-On 2", sandbox: "folding-space", checklist: [/* … */] },
+  { id: "folding-build", kind: "sandbox", label: "Hands-On 2", sandbox: "folding-build", checklist: [/* … */] },
+  { id: "folding-sandbox", kind: "sandbox", label: "Hands-On 3", sandbox: "folding-space", checklist: [/* … */] },
 ],
 ```
 

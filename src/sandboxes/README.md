@@ -8,9 +8,8 @@ with as few moving parts as possible.
 
 ## One fixed layout that scales
 
-- A sandbox has a single fixed layout (Folding Space, both its one-input
-  and two-input versions: 740 x 540) that is scaled as a whole to fit the
-  card. There are no breakpoints and nothing
+- A sandbox has a single fixed layout (every Folding Space sandbox: 740 x
+  540) that is scaled as a whole to fit the card. There are no breakpoints and nothing
   reflows between card mode and fullscreen.
 - Canvases draw in layout units, so lines and dots scale with everything
   else, and redraw after a resize to stay sharp.
@@ -122,6 +121,20 @@ with as few moving parts as possible.
 - Points are a lighter tint of their class color with a darker border of the
   same hue, in every view. On a 3D surface they are flat dots painted onto
   it, not discs standing off it.
+
+## Building by hand
+
+- When learners build something themselves (Hands-On 2 builds a classifier
+  by bending the graph), they work directly on the picture: press anywhere
+  on the graph and drag to bend it there, so the graph follows the pointer.
+  Each bend is a real neuron, and the map grows with them.
+- A thing you placed can be moved, reshaped and removed on the picture too
+  (drag its dashed line, drag its dot, double-click either). No add, remove
+  or reset buttons: clicking the selected dataset again starts over.
+- The view never rescales under the pointer while you build.
+- Changing a setting keeps what was built where that makes sense: a new
+  activation reshapes the bends so the graph still passes through every dot
+  the learner placed.
 
 ## Size and spacing
 
