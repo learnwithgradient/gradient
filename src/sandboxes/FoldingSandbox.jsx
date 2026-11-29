@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ACTIVATIONS,
   ACTIVATION_IDS,
@@ -19,10 +20,21 @@ const MAX_STEPS = 6000;
 const FIT_LOSS = 0.01;
 const STATS_EVERY_FRAMES = 6;
 const FOLD_ANIMATION_MS = 1100;
+const TOOLTIP_DELAY_MS = 280;
 
 const ACTIVATION_SHORT_LABELS = { leaky: "Leaky" };
 
-const ACTIVATION_NOTES = {
+// Explanations live in hover tooltips so the sandbox itself stays nearly
+// text-free (see README.md).
+const DATASET_TIPS = {
+  split: "Two groups that one straight line can separate. Even no activation works here.",
+  xor: "Opposite corners share a class, so no single straight line can separate them.",
+  circle: "One class surrounded by the other, so the boundary has to close into a loop.",
+  spiral:
+    "Two interlocking spirals. Shallow networks often get stuck; more layers untangle them.",
+};
+
+const ACTIVATION_TIPS = {
   none:
     "No activation: each layer is a flat plane, and planes stacked on planes are still one flat plane. However deep the network, it can only cut with one straight line.",
   relu:
@@ -30,9 +42,9 @@ const ACTIVATION_NOTES = {
   leaky:
     "Leaky ReLU tilts the negative side to a shallow slope instead of flattening it. The crease is still there, but nothing gets squashed to zero.",
   tanh:
-    "Tanh bends each plane into a smooth S-shaped ramp instead of creasing it, so the boundary curves without sharp corners and there are no flat pieces to count.",
+    "Tanh bends each plane into a smooth S-shaped ramp instead of creasing it, so the boundary curves without sharp corners.",
   sigmoid:
-    "Sigmoid also bends smoothly, but it squashes every neuron into 0 to 1, so its sheets are flatter and it learns more slowly.",
+    "Sigmoid also bends smoothly, but squashes every neuron into 0 to 1, so its sheets are flatter and it learns more slowly.",
 };
 
 function getStatusText(stats, activationId) {
@@ -42,7 +54,7 @@ function getStatusText(stats, activationId) {
     case "stuck":
       return activationId === "none"
         ? "Stuck: a flat plane can't separate these points"
-        : "Stuck: try more layers or press Reset";
+        : "Stuck: try more layers or Reset";
     case "limit":
       return "Stopped at the step limit";
     case "paused":
@@ -57,27 +69,24 @@ function getNeuronLabel(selected, outputLayer) {
   return `Layer ${selected.layer + 1} · Neuron ${selected.index + 1}`;
 }
 
-// Segments sit on a 6-column grid so 4 options make 2 rows of 2 and 5 options
-// make a row of 3 over a row of 2, with no empty cells.
-function getSegmentSpan(index, count) {
-  if (count <= 3) return 6 / count;
-  if (count === 5) return index < 3 ? 2 : 3;
-  return count === 4 ? 3 : 2;
-}
-
-function SegmentedControl({ label, options, value, onChange }) {
+// One labelled multiple-choice section of the control bar.
+function ChoiceGroup({ label, tipPrefix, options, value, onChange }) {
   return (
-    <div className="fold-sandbox-field" role="group" aria-label={label}>
-      <span className="fold-sandbox-field-label">{label}</span>
-      <div className="fold-sandbox-segments">
-        {options.map((option, index) => (
+    <div
+      className="fold-sandbox-section"
+      role="group"
+      aria-label={label}
+      data-tip={`${tipPrefix}:${value}`}
+    >
+      <span className="fold-sandbox-section-label">{label}</span>
+      <div className="fold-sandbox-choices">
+        {options.map((option) => (
           <button
             key={option.id}
             type="button"
-            className={`fold-sandbox-segment${option.id === value ? " is-active" : ""}`}
-            style={{ gridColumn: `span ${getSegmentSpan(index, options.length)}` }}
+            className={`fold-sandbox-choice${option.id === value ? " is-active" : ""}`}
             aria-pressed={option.id === value}
-            title={option.title}
+            data-tip={`${tipPrefix}:${option.id}`}
             onClick={() => onChange(option.id)}
           >
             {option.label}
@@ -88,22 +97,26 @@ function SegmentedControl({ label, options, value, onChange }) {
   );
 }
 
-function Stepper({ label, value, min, max, onChange }) {
+function Stepper({ label, tip, value, min, max, onChange }) {
   return (
-    <div className="fold-sandbox-field" role="group" aria-label={label}>
-      <span className="fold-sandbox-field-label">{label}</span>
-      <div className="fold-sandbox-stepper">
+    <div className="fold-sandbox-section" role="group" aria-label={label} data-tip={tip}>
+      <span className="fold-sandbox-section-label">{label}</span>
+      <div className="fold-sandbox-choices">
         <button
           type="button"
+          className="fold-sandbox-choice"
           aria-label={`Fewer ${label.toLowerCase()}`}
           disabled={value <= min}
           onClick={() => onChange(value - 1)}
         >
           −
         </button>
-        <span aria-live="polite">{value}</span>
+        <span className="fold-sandbox-stepper-value" aria-live="polite">
+          {value}
+        </span>
         <button
           type="button"
+          className="fold-sandbox-choice"
           aria-label={`More ${label.toLowerCase()}`}
           disabled={value >= max}
           onClick={() => onChange(value + 1)}
@@ -115,17 +128,19 @@ function Stepper({ label, value, min, max, onChange }) {
   );
 }
 
-// Small wiring diagram of the network. Hidden and output neurons are buttons
-// that choose which neuron the 3D view shows.
+// Wiring diagram of the network. Hidden and output neurons are buttons that
+// choose which neuron the 3D view shows.
 function NetworkDiagram({ model, selected, onSelect }) {
-  const width = 220;
-  const height = 92;
+  const width = 280;
+  const height = 132;
+  const labelBand = 20;
   const columns = model.sizes.length;
   const widest = Math.max(...model.sizes);
-  const spacing = Math.min(18, (height - 24) / Math.max(1, widest - 1));
-  const radius = Math.min(6.5, spacing * 0.42);
-  const xOf = (column) => 14 + (column * (width - 28)) / (columns - 1);
-  const yOf = (index, count) => (height - 14) / 2 + (index - (count - 1) / 2) * spacing;
+  const spacing = Math.min(26, (height - labelBand - 16) / Math.max(1, widest - 1));
+  const radius = Math.min(8, spacing * 0.36);
+  const xOf = (column) => 16 + (column * (width - 32)) / (columns - 1);
+  const yOf = (index, count) =>
+    (height - labelBand) / 2 + (index - (count - 1) / 2) * spacing;
 
   const edges = [];
   model.layers.forEach((layer, l) => {
@@ -141,8 +156,8 @@ function NetworkDiagram({ model, selected, onSelect }) {
             x2={xOf(l + 1)}
             y2={yOf(j, layer.fanOut)}
             stroke={FOLD_COLORS.ink}
-            strokeOpacity={0.18 + 0.6 * strength}
-            strokeWidth={0.5 + 1.9 * strength}
+            strokeOpacity={0.16 + 0.55 * strength}
+            strokeWidth={0.5 + 1.7 * strength}
             strokeDasharray={weight < 0 ? "3 2" : undefined}
           />
         );
@@ -159,18 +174,18 @@ function NetworkDiagram({ model, selected, onSelect }) {
     >
       {edges}
       {[0, 1].map((i) => (
-        <g key={`input-${i}`}>
-          <rect
-            x={xOf(0) - radius}
-            y={yOf(i, 2) - radius}
-            width={radius * 2}
-            height={radius * 2}
-            rx={2}
-            fill={FOLD_COLORS.paper}
-            stroke={FOLD_COLORS.ink}
-            strokeWidth={1.4}
-          />
-        </g>
+        <rect
+          key={`input-${i}`}
+          x={xOf(0) - radius}
+          y={yOf(i, 2) - radius}
+          width={radius * 2}
+          height={radius * 2}
+          rx={2}
+          fill={FOLD_COLORS.paper}
+          stroke={FOLD_COLORS.ink}
+          strokeWidth={1.5}
+          data-tip={`input:${i}`}
+        />
       ))}
       {model.layers.map((layer, l) =>
         Array.from({ length: layer.fanOut }, (_, j) => {
@@ -191,6 +206,7 @@ function NetworkDiagram({ model, selected, onSelect }) {
               tabIndex={0}
               aria-label={label}
               aria-pressed={isSelected}
+              data-tip={`node:${l}:${j}`}
               onClick={() => onSelect({ layer: l, index: j })}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
@@ -198,9 +214,7 @@ function NetworkDiagram({ model, selected, onSelect }) {
                   onSelect({ layer: l, index: j });
                 }
               }}
-            >
-              <title>{label}</title>
-            </circle>
+            />
           );
         })
       )}
@@ -208,7 +222,7 @@ function NetworkDiagram({ model, selected, onSelect }) {
         <text
           key={`label-${column}`}
           x={xOf(column)}
-          y={height - 2}
+          y={height - 4}
           textAnchor="middle"
           className="fold-sandbox-diagram-label"
         >
@@ -216,6 +230,23 @@ function NetworkDiagram({ model, selected, onSelect }) {
         </text>
       ))}
     </svg>
+  );
+}
+
+function Tooltip({ tip, content }) {
+  if (!content) return null;
+  const flipX = tip.x > window.innerWidth - 300;
+  const flipY = tip.y > window.innerHeight - 170;
+  return createPortal(
+    <div
+      className={`fold-sandbox-tooltip${flipX ? " is-flipped-x" : ""}${flipY ? " is-flipped-y" : ""}`}
+      style={{ left: tip.x, top: tip.y }}
+      role="tooltip"
+    >
+      {content.title ? <strong className="fold-sandbox-tooltip-title">{content.title}</strong> : null}
+      <span>{content.body}</span>
+    </div>,
+    document.body
   );
 }
 
@@ -229,15 +260,19 @@ function FoldingSandbox() {
   const [selected, setSelected] = useState({ layer: 0, index: 0 });
   const [foldT, setFoldT] = useState(1);
   const [stats, setStats] = useState({ step: 0, accuracy: null, regions: null, status: "training" });
+  const [tip, setTip] = useState(null);
 
   const planeCanvasRef = useRef(null);
   const surfaceCanvasRef = useRef(null);
   const fieldCanvasRef = useRef(null);
   const stageRef = useRef(null);
-  const viewRef = useRef({ yaw: -0.72, elevation: 0.44 });
+  // Starts nearly square-on so the sheet lines up with the input space.
+  const viewRef = useRef({ yaw: -0.22, elevation: 0.62 });
   const dragRef = useRef(null);
   const foldAnimationRef = useRef(0);
   const lossHistoryRef = useRef([]);
+  const tipPointerRef = useRef({ id: null, x: 0, y: 0 });
+  const tipTimerRef = useRef(0);
 
   const points = useMemo(
     () => DATASETS[datasetId].generate(createRng(7 + DATASET_IDS.indexOf(datasetId))),
@@ -365,7 +400,13 @@ function FoldingSandbox() {
     return () => observer.disconnect();
   }, [drawPlane, drawSurface]);
 
-  useEffect(() => () => cancelAnimationFrame(foldAnimationRef.current), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(foldAnimationRef.current);
+      window.clearTimeout(tipTimerRef.current);
+    },
+    []
+  );
 
   const isFinished = !isTraining && (stats.status === "fit" || stats.status === "limit");
 
@@ -398,7 +439,72 @@ function FoldingSandbox() {
     foldAnimationRef.current = requestAnimationFrame(step);
   };
 
+  // ── Tooltips: one shared tooltip, shown a beat after the pointer settles on
+  //    anything with a data-tip, and right away on keyboard focus. ──
+
+  const hideTip = () => {
+    window.clearTimeout(tipTimerRef.current);
+    tipPointerRef.current.id = null;
+    setTip(null);
+  };
+
+  // A visible tooltip goes away as soon as anything shifts the layout under it.
+  useEffect(() => {
+    if (!tip) return undefined;
+    const dismiss = () => {
+      window.clearTimeout(tipTimerRef.current);
+      tipPointerRef.current.id = null;
+      setTip(null);
+    };
+    window.addEventListener("keydown", dismiss);
+    window.addEventListener("resize", dismiss);
+    window.addEventListener("scroll", dismiss, true);
+    return () => {
+      window.removeEventListener("keydown", dismiss);
+      window.removeEventListener("resize", dismiss);
+      window.removeEventListener("scroll", dismiss, true);
+    };
+  }, [tip]);
+
+  const handleTipPointerMove = (event) => {
+    if (event.pointerType === "touch") return;
+    if (dragRef.current) {
+      hideTip();
+      return;
+    }
+    const target = event.target instanceof Element ? event.target.closest("[data-tip]") : null;
+    const id = target ? target.getAttribute("data-tip") : null;
+    const pointer = tipPointerRef.current;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+
+    if (id !== pointer.id) {
+      window.clearTimeout(tipTimerRef.current);
+      pointer.id = id;
+      setTip(null);
+      if (id) {
+        tipTimerRef.current = window.setTimeout(() => {
+          setTip({ id, x: pointer.x, y: pointer.y });
+        }, TOOLTIP_DELAY_MS);
+      }
+      return;
+    }
+    if (id) {
+      setTip((visible) => (visible ? { ...visible, x: pointer.x, y: pointer.y } : visible));
+    }
+  };
+
+  const handleTipFocus = (event) => {
+    const target = event.target instanceof Element ? event.target.closest("[data-tip]") : null;
+    if (!target || !event.target.matches(":focus-visible")) return;
+    const rect = target.getBoundingClientRect();
+    window.clearTimeout(tipTimerRef.current);
+    tipPointerRef.current.id = target.getAttribute("data-tip");
+    setTip({ id: tipPointerRef.current.id, x: rect.left, y: rect.bottom });
+  };
+
   const handleSurfacePointerDown = (event) => {
+    hideTip();
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = { x: event.clientX, y: event.clientY, ...viewRef.current };
   };
@@ -422,26 +528,108 @@ function FoldingSandbox() {
 
   const isOutputSelected = safeSelected.layer === outputLayer;
   const activation = ACTIVATIONS[activationId];
-  const regionsText =
-    stats.regions === null ? (activation.creases ? "…" : "Smooth") : stats.regions.toLocaleString();
+  const neuronLabel = getNeuronLabel(safeSelected, outputLayer);
 
-  // Layout (see README.md): the cause (one neuron's fold) on the left, an
-  // arrow, its effect (the input space) on the right, and every control in a
-  // bottom-aligned rail on the right so nothing sits under the projector rope.
+  const getTipContent = (id) => {
+    const [kind, first, second] = id.split(":");
+    switch (kind) {
+      case "surface": {
+        let body =
+          "This neuron's input drawn as a sheet over the input space. Its activation folds the part below zero flat along the coral crease.";
+        if (isOutputSelected) {
+          body =
+            "The network's output drawn as a sheet over the input space: gold above zero, teal below. The decision boundary is where it crosses zero.";
+        } else if (activation.isLinear) {
+          body =
+            "With no activation this neuron is a flat plane, and planes stacked on planes stay flat.";
+        }
+        return { title: neuronLabel, body: `${body} Drag to rotate.` };
+      }
+      case "fold":
+        return {
+          title: "Fold",
+          body: "Slide from this neuron's raw input (left) to its value after the activation (right).",
+        };
+      case "arrow":
+        return { body: "Each neuron's fold, left, reshapes the input space, right." };
+      case "input-space": {
+        let regions = "Counting regions…";
+        if (stats.regions !== null) {
+          regions = `${stats.regions.toLocaleString()} flat ${stats.regions === 1 ? "region" : "regions"}`;
+        } else if (!activation.creases && !activation.isLinear) {
+          regions = "Smooth, no flat regions";
+        }
+        const accuracy =
+          stats.accuracy === null ? "" : ` · ${Math.round(stats.accuracy * 100)}% accuracy`;
+        const lines = activation.isLinear
+          ? "The thick line is the decision boundary."
+          : "Thin lines are creases, the coral line is the selected neuron's crease, and the thick line is the decision boundary.";
+        return {
+          title: getStatusText(stats, activationId),
+          body: `${regions}${accuracy}. ${lines}`,
+        };
+      }
+      case "data":
+        return { title: DATASETS[first].label, body: DATASET_TIPS[first] };
+      case "activation":
+        return { title: ACTIVATIONS[first].label, body: ACTIVATION_TIPS[first] };
+      case "layers":
+        return {
+          title: "Layers",
+          body: "Hidden layers. Each one folds the already-folded space again, so creases start to bend.",
+        };
+      case "neurons":
+        return { title: "Neurons", body: "Neurons per layer. Each one adds a crease." };
+      case "train":
+        if (isTraining) return { title: "Pause", body: "Pause training." };
+        return isFinished
+          ? { title: "Train again", body: "Start over from new random weights and watch it fold." }
+          : { title: "Train", body: "Keep training from the current weights." };
+      case "reset":
+        return { title: "Reset", body: "Start over from new random weights." };
+      case "input":
+        return { title: `Input x${first === "0" ? "₁" : "₂"}`, body: "One coordinate of a point." };
+      case "node": {
+        const layer = Number(first);
+        const index = Number(second);
+        const isPicked = safeSelected.layer === layer && safeSelected.index === index;
+        return {
+          title: getNeuronLabel({ layer, index }, outputLayer),
+          body: isPicked ? "Shown in the 3D view." : "Click to see it in the 3D view.",
+        };
+      }
+      default:
+        return null;
+    }
+  };
+
+  // Layout (see README.md): the network map top left (the rope hangs top
+  // right), the cause (one neuron's fold) left of its effect (the input
+  // space), and every control in one centered bar along the bottom.
   return (
-    <div className="fold-sandbox" role="group" aria-label="Folding space sandbox">
+    <div
+      className="fold-sandbox"
+      role="group"
+      aria-label="Folding space sandbox"
+      onPointerMove={handleTipPointerMove}
+      onPointerLeave={hideTip}
+      onPointerDown={hideTip}
+      onFocus={handleTipFocus}
+      onBlur={hideTip}
+    >
+      <div className="fold-sandbox-map">
+        <NetworkDiagram model={model} selected={safeSelected} onSelect={setSelected} />
+      </div>
+
       <div className="fold-sandbox-stage" ref={stageRef}>
         <figure className="fold-sandbox-panel">
-          <figcaption className="fold-sandbox-panel-head">
-            <span className="fold-sandbox-panel-title">{getNeuronLabel(safeSelected, outputLayer)}</span>
-            <span className="fold-sandbox-hint">Drag to rotate</span>
-          </figcaption>
           <div className="fold-sandbox-canvas-shell">
             <canvas
               ref={surfaceCanvasRef}
               className="fold-sandbox-canvas is-draggable"
               role="img"
-              aria-label={`3D view of ${getNeuronLabel(safeSelected, outputLayer)}`}
+              aria-label={`3D view of ${neuronLabel}`}
+              data-tip="surface"
               onPointerDown={handleSurfacePointerDown}
               onPointerMove={handleSurfacePointerMove}
               onPointerUp={handleSurfacePointerUp}
@@ -449,14 +637,8 @@ function FoldingSandbox() {
             />
           </div>
           <div className="fold-sandbox-panel-foot">
-            {isOutputSelected || activation.isLinear ? (
-              <p className="fold-sandbox-fold-note">
-                {isOutputSelected
-                  ? "The boundary is where this sheet crosses zero."
-                  : "No activation, so this plane never folds."}
-              </p>
-            ) : (
-              <div className="fold-sandbox-fold">
+            {isOutputSelected || activation.isLinear ? null : (
+              <div className="fold-sandbox-fold" data-tip="fold">
                 <button type="button" className="fold-sandbox-button" onClick={animateFold}>
                   {foldT > 0.5 ? "Unfold" : "Fold"}
                 </button>
@@ -472,103 +654,80 @@ function FoldingSandbox() {
                     setFoldT(Number(event.target.value));
                   }}
                 />
-                <span className="fold-sandbox-fold-label">
-                  {foldT < 0.02 ? "Before" : foldT > 0.98 ? "After" : "Folding"}
-                </span>
               </div>
             )}
           </div>
         </figure>
 
-        <svg className="fold-sandbox-arrow" viewBox="0 0 40 14" aria-hidden="true">
+        <svg className="fold-sandbox-arrow" viewBox="0 0 40 14" data-tip="arrow" aria-hidden="true">
           <path d="M2 7 H36 M29 1.5 L37 7 L29 12.5" />
         </svg>
 
         <figure className="fold-sandbox-panel">
-          <figcaption className="fold-sandbox-panel-head">
-            <span className="fold-sandbox-panel-title">Input space</span>
-          </figcaption>
           <div className="fold-sandbox-canvas-shell">
             <canvas
               ref={planeCanvasRef}
               className="fold-sandbox-canvas"
               role="img"
               aria-label="Input space with the network's creases, decision boundary, and data points"
+              data-tip="input-space"
             />
           </div>
-          <div className="fold-sandbox-panel-foot">
-            <p className="fold-sandbox-legend">
-              <span>
-                <i className="is-crease" /> Crease
-              </span>
-              <span>
-                <i className="is-selected" /> Selected
-              </span>
-              <span>
-                <i className="is-boundary" /> Boundary
-              </span>
-            </p>
-          </div>
+          <div className="fold-sandbox-panel-foot" />
         </figure>
       </div>
 
-      <div className="fold-sandbox-rail">
-        <SegmentedControl
-          label="Data"
-          value={datasetId}
-          onChange={setDatasetId}
-          options={DATASET_IDS.map((id) => ({ id, label: DATASETS[id].label }))}
-        />
-        <SegmentedControl
-          label="Activation"
-          value={activationId}
-          onChange={setActivationId}
-          options={ACTIVATION_IDS.map((id) => ({
-            id,
-            label: ACTIVATION_SHORT_LABELS[id] ?? ACTIVATIONS[id].label,
-            title: ACTIVATIONS[id].label,
-          }))}
-        />
-        <div className="fold-sandbox-rail-row">
-          <Stepper label="Layers" value={depth} min={1} max={4} onChange={setDepth} />
-          <Stepper label="Neurons" value={width} min={2} max={8} onChange={setWidth} />
+      {/* Two groups: one row with dividers on wide cards, two centered rows
+          (each keeping its dividers) on narrower ones. */}
+      <div className="fold-sandbox-controls">
+        <div className="fold-sandbox-control-group">
+          <ChoiceGroup
+            label="Data"
+            tipPrefix="data"
+            value={datasetId}
+            onChange={setDatasetId}
+            options={DATASET_IDS.map((id) => ({ id, label: DATASETS[id].label }))}
+          />
+          <span className="fold-sandbox-divider" aria-hidden="true" />
+          <ChoiceGroup
+            label="Activation"
+            tipPrefix="activation"
+            value={activationId}
+            onChange={setActivationId}
+            options={ACTIVATION_IDS.map((id) => ({
+              id,
+              label: ACTIVATION_SHORT_LABELS[id] ?? ACTIVATIONS[id].label,
+            }))}
+          />
         </div>
-        <div className="fold-sandbox-actions">
-          <button type="button" className="fold-sandbox-button is-primary" onClick={handleTrainToggle}>
-            {isTraining ? "Pause" : isFinished ? "Train again" : "Train"}
-          </button>
-          <button
-            type="button"
-            className="fold-sandbox-button"
-            onClick={() => setSeed((current) => current + 1)}
-            title="Start over from new random weights"
-          >
-            Reset
-          </button>
+        <span className="fold-sandbox-divider is-between-groups" aria-hidden="true" />
+        <div className="fold-sandbox-control-group">
+          <Stepper label="Layers" tip="layers" value={depth} min={1} max={4} onChange={setDepth} />
+          <span className="fold-sandbox-divider" aria-hidden="true" />
+          <Stepper label="Neurons" tip="neurons" value={width} min={2} max={8} onChange={setWidth} />
+          <span className="fold-sandbox-divider" aria-hidden="true" />
+          <div className="fold-sandbox-actions">
+            <button
+              type="button"
+              className="fold-sandbox-button is-primary"
+              data-tip="train"
+              onClick={handleTrainToggle}
+            >
+              {isTraining ? "Pause" : isFinished ? "Retrain" : "Train"}
+            </button>
+            <button
+              type="button"
+              className="fold-sandbox-button"
+              data-tip="reset"
+              onClick={() => setSeed((current) => current + 1)}
+            >
+              Reset
+            </button>
+          </div>
         </div>
       </div>
 
-      <div className="fold-sandbox-footer">
-        <NetworkDiagram model={model} selected={safeSelected} onSelect={setSelected} />
-        <div className="fold-sandbox-readout">
-          <dl className="fold-sandbox-stats">
-            <div title="Flat pieces the creases cut the plane into">
-              <dt>Regions</dt>
-              <dd>{regionsText}</dd>
-            </div>
-            <div>
-              <dt>Accuracy</dt>
-              <dd>{stats.accuracy === null ? "…" : `${Math.round(stats.accuracy * 100)}%`}</dd>
-            </div>
-            <div>
-              <dt>Step</dt>
-              <dd>{stats.step.toLocaleString()}</dd>
-            </div>
-          </dl>
-          <p className="fold-sandbox-status">{getStatusText(stats, activationId)}</p>
-          <p className="fold-sandbox-note">{ACTIVATION_NOTES[activationId]}</p>
-        </div>
-      </div>
+      {tip ? <Tooltip tip={tip} content={getTipContent(tip.id)} /> : null}
     </div>
   );
 }

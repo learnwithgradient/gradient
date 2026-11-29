@@ -1,7 +1,7 @@
-/* Folding Space sandbox. Layout rules live in src/sandboxes/README.md:
-   views left to right as cause → effect, controls in a bottom-aligned right
-   rail (nothing under the projector rope), and the bottom-left corner left
-   free for the lesson plan toggle. */
+/* Folding Space sandbox. Layout rules live in src/sandboxes/README.md: the
+   network map top left (the projector rope hangs top right), the views
+   centered left to right as cause → effect, and every control in one
+   centered bar along the bottom. Explanations live in hover tooltips. */
 
 .fold-sandbox {
   width: 100%;
@@ -9,36 +9,64 @@
   min-height: 0;
   align-self: stretch;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(10.5rem, 22cqw, 12.5rem);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
-    "stage rail"
-    "footer rail";
-  column-gap: clamp(1rem, 3cqw, 2rem);
-  row-gap: clamp(0.6rem, 1.6cqw, 1rem);
-  padding: clamp(0.5rem, 1.6cqw, 1.1rem) clamp(0.25rem, 1cqw, 0.75rem) clamp(0.1rem, 0.5cqw, 0.35rem);
+    "map"
+    "stage"
+    "controls";
+  row-gap: clamp(0.5rem, 1.6cqw, 1rem);
+  padding: clamp(0.4rem, 1.4cqw, 1rem) clamp(0.25rem, 1cqw, 0.75rem) clamp(0.2rem, 0.8cqw, 0.5rem);
   text-align: left;
   font-family: var(--font-body);
   color: var(--text);
   user-select: none;
 }
 
-/* ── Views ── */
+/* ── Network map, top left ── */
+
+.fold-sandbox-map {
+  grid-area: map;
+  justify-self: start;
+  width: clamp(11rem, 24cqw, 15.5rem);
+}
+
+.fold-sandbox-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.fold-sandbox-diagram-node {
+  cursor: pointer;
+}
+
+.fold-sandbox-diagram-node:focus-visible {
+  outline: none;
+  stroke-width: 3px;
+}
+
+.fold-sandbox-diagram-label {
+  font-family: var(--font-body);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  fill: var(--text-fade);
+}
+
+/* ── Views, centered: fold → input space ── */
 
 .fold-sandbox-stage {
   --fold-arrow-width: 2.4rem;
-  --fold-stage-gap: 1.1rem;
-  --fold-panel-head: 1.5rem;
-  --fold-panel-foot: 1.75rem;
-  --fold-panel-row-gap: 0.45rem;
+  --fold-stage-gap: clamp(1rem, 3cqw, 2rem);
+  --fold-panel-foot: 1.9rem;
+  --fold-panel-row-gap: 0.55rem;
   /* Square views, sized to fit the stage with room to spare and capped. */
   --fold-panel-size: min(
-    28rem,
-    calc((100cqw - var(--fold-arrow-width) - 2 * var(--fold-stage-gap)) / 2 * 0.94),
-    calc(
-      (100cqh - var(--fold-panel-head) - var(--fold-panel-foot) - 2 * var(--fold-panel-row-gap)) *
-        0.94
-    )
+    26rem,
+    calc((100cqw - var(--fold-arrow-width) - 2 * var(--fold-stage-gap)) / 2 * 0.9),
+    calc((100cqh - var(--fold-panel-foot) - var(--fold-panel-row-gap)) * 0.92)
   );
   grid-area: stage;
   container-type: size;
@@ -56,44 +84,8 @@
   margin: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: var(--fold-panel-head) auto var(--fold-panel-foot);
+  grid-template-rows: auto var(--fold-panel-foot);
   row-gap: var(--fold-panel-row-gap);
-}
-
-.fold-sandbox-panel-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 0.5rem;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.fold-sandbox-panel-title {
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.fold-sandbox-hint {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 0.6rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-fade);
-}
-
-/* Hide the hint rather than truncate it when the views are small. */
-@container (max-width: 36rem) {
-  .fold-sandbox-hint {
-    display: none;
-  }
 }
 
 .fold-sandbox-canvas-shell {
@@ -121,14 +113,15 @@
 
 .fold-sandbox-panel-foot {
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
+  align-items: center;
   min-width: 0;
 }
 
+/* Centered on the views' squares, not on squares plus the row below them. */
 .fold-sandbox-arrow {
   flex: none;
   width: var(--fold-arrow-width);
+  margin-bottom: calc(var(--fold-panel-foot) + var(--fold-panel-row-gap));
   fill: none;
   stroke: var(--line);
   stroke-width: 1.6;
@@ -141,7 +134,7 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
 .fold-sandbox-fold .fold-sandbox-button {
@@ -156,183 +149,100 @@
   accent-color: var(--text);
 }
 
-.fold-sandbox-fold-label {
-  flex: none;
-  width: 3.3rem;
-  font-size: 0.6rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-fade);
-}
+/* ── Control bar, along the bottom ── */
 
-.fold-sandbox-fold-note {
-  margin: 0;
-  font-size: 0.68rem;
-  line-height: 1.5rem;
-  text-align: center;
-  color: var(--text-fade);
-}
-
-.fold-sandbox-legend {
-  margin: 0;
+.fold-sandbox-controls {
+  --fold-bar-gap: clamp(0.5rem, 1.2cqw, 0.85rem);
+  grid-area: controls;
   display: flex;
   flex-wrap: wrap;
+  align-items: stretch;
   justify-content: center;
-  gap: 0.25rem 0.5rem;
-  font-size: 0.56rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  line-height: 1.5rem;
-  text-transform: uppercase;
-  color: var(--text-fade);
+  gap: 0.55rem var(--fold-bar-gap);
+  /* Symmetric padding keeps the bar centered and clear of the plan toggle. */
+  padding-inline: calc(var(--lesson-card-toggle-size, 0px) + 0.75rem);
 }
 
-.fold-sandbox-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  white-space: nowrap;
-}
-
-.fold-sandbox-legend i {
-  display: inline-block;
-  width: 0.7rem;
-  border-top: 1px solid rgba(31, 28, 24, 0.45);
-}
-
-.fold-sandbox-legend i.is-selected {
-  border-top: 2px dashed #d1495b;
-}
-
-.fold-sandbox-legend i.is-boundary {
-  border-top: 2.5px solid var(--line);
-}
-
-/* ── Controls rail: bottom-aligned so its top stays clear of the rope ── */
-
-.fold-sandbox-rail {
-  grid-area: rail;
-  min-width: 0;
-  min-height: 0;
+.fold-sandbox-control-group {
+  flex: none;
   display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 0.8rem;
+  align-items: flex-end;
+  gap: var(--fold-bar-gap);
 }
 
-.fold-sandbox-field {
+.fold-sandbox-section {
+  flex: none;
   display: grid;
-  gap: 0.25rem;
-  min-width: 0;
+  gap: 0.3rem;
 }
 
-.fold-sandbox-field-label,
-.fold-sandbox-stats dt {
-  font-size: 0.58rem;
+.fold-sandbox-section-label {
+  font-size: 0.56rem;
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-fade);
 }
 
-/* Segments sit on an ink background with 1.5px gaps, so wrapped rows get
-   clean dividers. */
-.fold-sandbox-segments {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1.5px;
-  border: var(--frame);
-  border-radius: 0.4rem;
-  overflow: hidden;
-  background: var(--line);
-  box-shadow: var(--underlay-shadow-sm);
+.fold-sandbox-choices {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
 }
 
-.fold-sandbox-segment {
+.fold-sandbox-choice {
   appearance: none;
   border: 0;
-  min-width: 0;
-  padding: 0.32rem 0.2rem;
-  background: var(--surface);
+  border-radius: 999px;
+  padding: 0.26rem 0.42rem;
+  background: transparent;
   font: inherit;
-  font-size: 0.62rem;
+  font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.06em;
+  line-height: 1.1;
   text-transform: uppercase;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--muted);
   cursor: pointer;
   transition: background-color 140ms ease, color 140ms ease;
 }
 
-.fold-sandbox-segment:hover:not(.is-active) {
-  background: var(--surface-soft);
+.fold-sandbox-choice:hover:not(:disabled):not(.is-active) {
+  background: var(--surface-alt);
   color: var(--text);
 }
 
-.fold-sandbox-segment.is-active {
+.fold-sandbox-choice.is-active {
   background: var(--text);
   color: var(--surface);
 }
 
-.fold-sandbox-rail-row {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.6rem;
-}
-
-.fold-sandbox-stepper {
-  display: inline-flex;
-  align-items: stretch;
-  border: var(--frame);
-  border-radius: 0.4rem;
-  overflow: hidden;
-  background: var(--surface);
-  box-shadow: var(--underlay-shadow-sm);
-}
-
-.fold-sandbox-stepper button {
-  appearance: none;
-  width: 1.5rem;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.fold-sandbox-stepper button:hover:not(:disabled) {
-  background: var(--surface-soft);
-}
-
-.fold-sandbox-stepper button:disabled {
-  color: var(--text-fade);
-  opacity: 0.45;
+.fold-sandbox-choice:disabled {
+  opacity: 0.35;
   cursor: default;
 }
 
-.fold-sandbox-stepper span {
-  min-width: 1.35rem;
-  border-inline: 1.5px solid var(--line);
-  font-size: 0.78rem;
-  font-weight: 700;
-  line-height: 1.5rem;
+.fold-sandbox-stepper-value {
+  min-width: 1.2rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  line-height: 1;
   text-align: center;
+}
+
+.fold-sandbox-divider {
+  flex: none;
+  align-self: stretch;
+  width: 1.5px;
+  background: var(--line);
+  opacity: 0.3;
 }
 
 .fold-sandbox-actions {
   display: flex;
+  align-items: center;
   gap: 0.45rem;
-}
-
-.fold-sandbox-actions .fold-sandbox-button.is-primary {
-  flex: 1;
 }
 
 .fold-sandbox-button {
@@ -353,6 +263,7 @@
 }
 
 .fold-sandbox-button.is-primary {
+  min-width: 5.2rem;
   background: var(--projector-pull-accent);
 }
 
@@ -361,131 +272,79 @@
   box-shadow: none;
 }
 
-/* ── Footer: network diagram and readout ── */
+/* ── Tooltip (rendered into <body>, so it isn't tilted with the card) ── */
 
-.fold-sandbox-footer {
-  grid-area: footer;
-  display: grid;
-  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(0.8rem, 2.4cqw, 1.5rem);
-  padding-left: calc(var(--lesson-card-toggle-size, 0px) + 0.75rem);
-}
-
-.fold-sandbox-diagram {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
-
-.fold-sandbox-diagram-node {
-  cursor: pointer;
-}
-
-.fold-sandbox-diagram-node:focus-visible {
-  outline: none;
-  stroke-width: 3px;
-}
-
-.fold-sandbox-diagram-label {
+.fold-sandbox-tooltip {
+  --fold-tip-offset-x: 14px;
+  --fold-tip-offset-y: 18px;
+  position: fixed;
+  z-index: 1000;
+  max-width: 17rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.4rem;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: var(--underlay-shadow-sm);
   font-family: var(--font-body);
-  font-size: 7px;
+  font-size: 0.72rem;
+  line-height: 1.38;
+  pointer-events: none;
+  transform: translate(var(--fold-tip-offset-x), var(--fold-tip-offset-y));
+  animation: fold-tip-in 140ms ease-out;
+}
+
+.fold-sandbox-tooltip.is-flipped-x {
+  --fold-tip-offset-x: calc(-100% - 14px);
+}
+
+.fold-sandbox-tooltip.is-flipped-y {
+  --fold-tip-offset-y: calc(-100% - 12px);
+}
+
+.fold-sandbox-tooltip-title {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.6rem;
   font-weight: 700;
   letter-spacing: 0.1em;
-  fill: var(--text-fade);
-}
-
-.fold-sandbox-readout {
-  display: grid;
-  gap: 0.22rem;
-  min-width: 0;
-}
-
-.fold-sandbox-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1rem;
-  margin: 0;
-}
-
-.fold-sandbox-stats div {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35rem;
-}
-
-.fold-sandbox-stats dd {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  line-height: 1;
-}
-
-.fold-sandbox-status {
-  margin: 0;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
   text-transform: uppercase;
+  opacity: 0.75;
 }
 
-.fold-sandbox-note {
-  margin: 0;
-  max-width: 44rem;
-  font-size: 0.72rem;
-  line-height: 1.35;
-  color: var(--muted);
+@keyframes fold-tip-in {
+  from {
+    opacity: 0;
+  }
 }
 
-/* ── Narrow cards (for example with the lesson plan open): stack the views,
-   then the controls along the bottom, then the readout. ── */
+/* ── Narrower cards: the two groups stack into two centered rows, so the
+   divider between them would end a row. Hide it. ── */
 
-@container (max-width: 640px) {
+@container (max-width: 940px) {
+  .fold-sandbox-divider.is-between-groups {
+    display: none;
+  }
+}
+
+/* Very narrow cards (for example a small window with the plan open): let the
+   groups wrap too and drop every divider, and scroll if needed. */
+@container (max-width: 520px) {
   .fold-sandbox {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
-    grid-template-areas:
-      "stage"
-      "rail"
-      "footer";
+    grid-template-rows: auto minmax(13rem, 1fr) auto;
     overflow-y: auto;
   }
 
-  .fold-sandbox-stage {
-    height: min(62cqw, 22rem);
+  .fold-sandbox-controls {
+    padding-inline: 0;
   }
 
-  .fold-sandbox-rail,
-  .fold-sandbox-footer {
-    min-height: auto;
-  }
-
-  .fold-sandbox-rail {
-    flex-direction: row;
+  .fold-sandbox-control-group {
     flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: flex-start;
-    gap: 0.6rem 0.9rem;
+    justify-content: center;
+    row-gap: 0.55rem;
   }
 
-  .fold-sandbox-rail > .fold-sandbox-field {
-    width: 11rem;
-  }
-
-  .fold-sandbox-rail-row {
-    gap: 0.9rem;
-  }
-
-  .fold-sandbox-actions {
-    margin-left: auto;
-  }
-
-  .fold-sandbox-footer {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .fold-sandbox-diagram {
-    max-width: 14rem;
+  .fold-sandbox-divider {
+    display: none;
   }
 }
