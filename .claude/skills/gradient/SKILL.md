@@ -104,13 +104,29 @@ state from the entry, so it couldn't happen anywhere else either.
 
 ### When he asks for options, render them
 
-"What are our options", "show me", "render a couple", "give me a preview":
-build a dev page at `app/dev/<topic>/page.jsx` that shows every option side
-by side, at real size and enlarged, using the real components and tokens
-where possible. Existing examples are `app/dev/palettes`,
-`app/dev/axis-labels`, and `app/dev/weight-word`. Open it in Chrome, send a
-screenshot, and let him pick. Then apply the choice and update the docs. Keep
-the dev page; it's a useful record.
+"What are our options", "show me", "render a couple", "give me a preview",
+"what are alternative designs": build a dev page at `app/dev/<topic>/page.jsx`
+that shows every option side by side, using the real components, code and
+tokens where possible. Existing examples are `app/dev/palettes`,
+`app/dev/axis-labels`, `app/dev/weight-word` and `app/dev/build-ux`.
+
+- **Make it interactive whenever the choice is about how something feels to
+  use** (interactions, gestures, animation, layout that responds). Each
+  option is a working prototype he can click, drag and play with, ideally on
+  a small real task (like getting a dataset to 100%), not a static picture.
+  Static side-by-side renders are only for purely visual choices (colors,
+  type, label styles), shown at real size and enlarged.
+- **Show each option where it will live.** Put every option inside a
+  replica of the real thing it's for (the sandbox's card, layout, corner
+  map and control bar, using the real components), not floating on its own,
+  so he judges it in context.
+- **Open it for him.** As soon as the page builds, open it in a new tab in
+  his Chrome (Claude in Chrome: `tabs_create_mcp`, then `navigate` to
+  `http://localhost:3000/dev/<topic>`), check it works there yourself, and
+  tell him which tab it's in. Never just hand him a URL.
+
+Let him pick, then apply the choice and update the docs. Keep the dev page;
+it's a useful record.
 
 ### When he asks a conceptual question, answer it like a teacher
 
