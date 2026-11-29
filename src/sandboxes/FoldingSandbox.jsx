@@ -966,7 +966,7 @@ function FoldingSandbox() {
         </figure>
 
         <svg className="fold-sandbox-arrow" viewBox="0 0 40 14" data-tip="arrow" aria-hidden="true">
-          <path d="M2 7 H36 M29 1.5 L37 7 L29 12.5" />
+          <path d="M16 1.5 L24 7 L16 12.5" />
         </svg>
 
         <figure className="fold-sandbox-panel">
