@@ -317,8 +317,14 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
         const size = inputHalf * 1.3;
         const yOriginX = xOf(columns - 1) - Y_HAT.inkCenterX * size;
         const baseline = Y_HAT.inkCenterAboveBaseline * size;
+        // On the cyan of a picked output neuron, ŷ turns paper-colored so it
+        // stays readable.
+        const isOutputPicked = selected.layer === model.layers.length - 1;
         return (
-          <g className="fold-sandbox-diagram-input-label" style={{ fontSize: size }}>
+          <g
+            className={`fold-sandbox-diagram-input-label${isOutputPicked ? " is-on-highlight" : ""}`}
+            style={{ fontSize: size }}
+          >
             <text x={yOriginX} y={baseline} className="fold-math-base">
               y
             </text>

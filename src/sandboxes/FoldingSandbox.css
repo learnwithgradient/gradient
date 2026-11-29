@@ -94,6 +94,13 @@
   font-family: KaTeX_Main, serif;
   fill: var(--line);
   pointer-events: none;
+  /* In step with the neuron's own fill changing under it. */
+  transition: fill 260ms ease;
+}
+
+/* ŷ on a picked (cyan) output neuron. */
+.fold-sandbox-diagram-input-label.is-on-highlight {
+  fill: var(--surface);
 }
 
 /* Math typeset the way LaTeX sets it, in KaTeX's fonts: an italic math base
