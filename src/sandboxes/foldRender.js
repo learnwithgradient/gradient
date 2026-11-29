@@ -470,12 +470,13 @@ export function drawNeuronSurface(
     palette,
     unitScale,
     zeroPlane = 0,
-    // How the axis labels avoid running into each other: "edges" (x₁ and x₂
-    // beside their edges), "edges-halo" (the same with a paper halo behind
-    // every label), "corner" (x₁ and x₂ axes run along the zero plane's
-    // edges from the height axis's corner, labelled at their tips, like a
-    // classic 3D plot), or "corner-halo".
-    axisStyle = "edges",
+    // How the axis labels avoid running into each other: "edges-halo" (the
+    // sandbox's: x₁ and x₂ beside their edges, with a paper halo behind every
+    // label so lines behind it break around the text), "edges" (no halo),
+    // "corner" (x₁ and x₂ axes run along the zero plane's edges from the
+    // height axis's corner, labelled at their tips, like a classic 3D plot),
+    // or "corner-halo". /dev/axis-labels compares them.
+    axisStyle = "edges-halo",
   }
 ) {
   const colors = resolvePalette(palette);

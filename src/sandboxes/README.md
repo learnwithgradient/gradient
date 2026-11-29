@@ -74,6 +74,10 @@ with as few moving parts as possible.
   LaTeX sets them: italic math letters, smaller lowered subscripts.
 - Center a label as a whole, subscript included, by its ink
   (`layoutMathLabel` in `foldRender.js`).
+- Labels drawn over a picture get a paper-colored halo, so any line passing
+  behind a label breaks around the text instead of running through it.
+- In tooltips, an equation goes on its own centered line (`$$…$$`), like a
+  displayed equation in a LaTeX document, with its punctuation inside.
 
 ## Direction carries meaning
 
