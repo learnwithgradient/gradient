@@ -19,6 +19,7 @@ const SCROLL_FADE_EDGE_TOLERANCE_PX = 2;
 const YOUTUBE_EMBED_ORIGIN = "https://www.youtube.com";
 const YOUTUBE_STATE_ENDED = 0;
 const PLAN_COLLAPSE_DELAY_MS = 500;
+const PLAN_TOGGLE_REVEAL_RADIUS_PX = 110;
 
 function getVideoDisplayTitle(video, metadataByWatchUrl, lesson) {
   return metadataByWatchUrl[video.watchUrl]?.title ?? video.fallbackTitle ?? lesson.subtopic;
@@ -355,6 +356,48 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   const [metadataByWatchUrl, setMetadataByWatchUrl] = useState({});
   const [isPlanCollapsed, setIsPlanCollapsed] = useState(false);
   const planCollapseTimerRef = useRef(0);
+  const planToggleRef = useRef(null);
+  const [isPlanToggleNear, setIsPlanToggleNear] = useState(false);
+
+  // The plan toggle stays hidden until the mouse comes close to it.
+  useEffect(() => {
+    let frameId = 0;
+    let pointer = null;
+
+    const update = () => {
+      frameId = 0;
+      const toggle = planToggleRef.current;
+      if (!toggle || !pointer) return;
+      const rect = toggle.getBoundingClientRect();
+      const distance = Math.hypot(
+        pointer.x - (rect.left + rect.width / 2),
+        pointer.y - (rect.top + rect.height / 2)
+      );
+      setIsPlanToggleNear(distance <= PLAN_TOGGLE_REVEAL_RADIUS_PX);
+    };
+
+    const handlePointerMove = (event) => {
+      if (event.pointerType === "touch") return;
+      pointer = { x: event.clientX, y: event.clientY };
+      if (!frameId) frameId = window.requestAnimationFrame(update);
+    };
+
+    const handlePointerExit = () => {
+      pointer = null;
+      setIsPlanToggleNear(false);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: true });
+    document.documentElement.addEventListener("mouseleave", handlePointerExit);
+    window.addEventListener("blur", handlePointerExit);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.removeEventListener("pointermove", handlePointerMove);
+      document.documentElement.removeEventListener("mouseleave", handlePointerExit);
+      window.removeEventListener("blur", handlePointerExit);
+    };
+  }, []);
   const planScrollerRef = useRef(null);
   const planRegionId = useId();
   const [planFadeState, setPlanFadeState] = useState({ top: false, bottom: false });
@@ -472,6 +515,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   const toggleClassName = [
     "lesson-card-plan-toggle",
     isPlanCollapsed ? "is-collapsed" : "",
+    isPlanToggleNear ? "is-revealed" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -544,6 +588,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
 
         <section className="lesson-card-content-pane">
           <button
+            ref={planToggleRef}
             type="button"
             className={toggleClassName}
             aria-controls={planRegionId}
