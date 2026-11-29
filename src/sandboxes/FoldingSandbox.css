@@ -349,6 +349,20 @@
   margin-top: 0.5em;
 }
 
+/* Class names wear their class's color, lifted toward the paper so they
+   read on the dark tooltip, like the light fill of the points themselves. */
+.fold-sandbox-tooltip-class {
+  font-weight: 700;
+}
+
+.fold-sandbox-tooltip-class.is-class-1 {
+  color: color-mix(in srgb, var(--class-a) 85%, var(--surface));
+}
+
+.fold-sandbox-tooltip-class.is-class-2 {
+  color: color-mix(in srgb, var(--class-b) 55%, var(--surface));
+}
+
 .fold-sandbox-tooltip.is-leaving {
   animation: fold-tip-out 160ms ease both;
 }

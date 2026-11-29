@@ -26,6 +26,11 @@ consistent everywhere, and use as few moving parts as possible.
   sandbox's network map) uses `--lesson-card-corner-inset` so it clears it.
 - The projector rope hangs over the top-right corner; nothing goes there.
 
+## Text
+
+- Never use the middle dot ("·") anywhere on the site. Separate with a comma
+  instead ("Layer 1, Neuron 1").
+
 ## Color
 
 - Colors are site tokens in `:root` (`src/components/Navbar.css`), and code

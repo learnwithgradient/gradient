@@ -46,8 +46,11 @@ with as few moving parts as possible.
 
 - No titles, legends, captions, readouts or explanatory paragraphs on screen.
   Keep only the short labels needed to use the controls.
-- Explanations, live numbers (accuracy, regions, status) and legends go in
-  tooltips that appear when you hover over a view or control.
+- Explanations and legends go in tooltips that appear when you hover over a
+  view or control.
+- A sandbox is for seeing and understanding, not a metrics dashboard: no
+  statistics anywhere, tooltips included (no step counts, accuracy, loss or
+  region counts). Tooltips explain what you're looking at.
 - Write tooltips for beginners, the way a friendly teacher (think Khan
   Academy) would point at the picture and explain it: plain everyday words,
   natural sentences, two or three at most. Say what they're looking at, then
