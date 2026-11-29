@@ -39,6 +39,8 @@ const TOP_ROUTE_STATUSES = {
 const MAX_DEALT_CARDS = 18;
 const CARD_EXIT_MS = 720;
 const HISTORY_STACK_INDEX_KEY = "__gradientStackIndex";
+const WHITEBOARD_INTERACTIVE_SELECTOR =
+  "button, a, input, textarea, select, [role='button'], .projector-topic-card";
 
 function resolveTopicTransitionMode() {
   if (typeof window === "undefined") {
@@ -141,6 +143,7 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
   const [screenPhase, setScreenPhase] = useState("closed");
   const [selectedSection, setSelectedSection] = useState(PROJECTOR_SECTIONS[0]);
   const [hoveredSection, setHoveredSection] = useState(null);
+  const isSectionPinnedRef = useRef(false);
   const [displayedSection, setDisplayedSection] = useState(PROJECTOR_SECTIONS[0]);
   const [isMorphingTopics, setIsMorphingTopics] = useState(false);
   const [morphFromSection, setMorphFromSection] = useState(PROJECTOR_SECTIONS[0]);
@@ -779,14 +782,23 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
   }, []);
 
   const handleSectionHover = (section) => {
+    if (isSectionPinnedRef.current) return;
     setHoveredSection(section);
     setSelectedSection(section);
   };
 
+  // Clicking a section pins it so hovering other sections no longer switches.
   const handleSectionClick = (section) => {
+    isSectionPinnedRef.current = true;
     setSelectedSection(section);
     setHoveredSection(section);
     setHoveredTopic(null);
+  };
+
+  // Clicking empty space on the whiteboard unpins, so hovering browses sections again.
+  const handleWhiteboardClick = (event) => {
+    if (event.target.closest(WHITEBOARD_INTERACTIVE_SELECTOR)) return;
+    isSectionPinnedRef.current = false;
   };
 
   const toggleProjectorScreen = () => {
@@ -806,7 +818,7 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
         <div className="projector-backdrop" onClick={closeProjectorScreen} role="presentation" aria-hidden="true" />
       ) : null}
 
-      <header className={`topbar screen-${screenPhase}`}>
+      <header className={`topbar screen-${screenPhase}`} onClick={handleWhiteboardClick}>
         <div className="topbar-controls" aria-label="Global navigation">
           <button
             type="button"
