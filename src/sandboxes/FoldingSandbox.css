@@ -338,12 +338,14 @@
   --fold-panel-size: 184px;
   --fold-line-height: 40px;
   grid-template-columns: 0.95fr 1.15fr 0.95fr;
-  grid-template-rows: 28px auto auto;
+  grid-template-rows: 34px auto auto;
   align-content: center;
-  /* The card's frame and padding sit above the content but below the bar's
-     row, so half of them comes back off the top to even out the two gaps. */
-  translate: 0
-    calc(-0.5 * (var(--info-card-padding-resolved, 0px) + var(--lesson-card-frame-width, 0px)) / var(--fold-scale, 1));
+  /* The card's padding adds room above the content but none above the
+     bar, so half of it comes back off the top to even out the two gaps.
+     The 4px puts back what the ink leaves over: the formula's box runs a
+     little below its letters, and the bar's pills sit a little below the
+     bar's top. */
+  translate: 0 calc(4px - 0.5 * var(--info-card-padding-resolved, 0px) / var(--fold-scale, 1));
 }
 
 .fold-build-map {
