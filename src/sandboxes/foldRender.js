@@ -147,9 +147,16 @@ export function drawMathRuns(ctx, runs, x, y, size = MATH_LABEL_SIZE, halo = nul
   });
   const originX = x - (left + right) / 2;
   const baseline = y + (ascent - descent) / 2;
+  // Every piece's halo first, then every piece's ink, so the label has one
+  // halo around the whole thing and no piece's halo cuts into another's ink.
+  if (halo) {
+    placed.forEach(({ run, at }) => {
+      ctx.font = fontOf(run);
+      strokeHalo(ctx, run.text, originX + at, baseline, halo);
+    });
+  }
   placed.forEach(({ run, at }) => {
     ctx.font = fontOf(run);
-    if (halo) strokeHalo(ctx, run.text, originX + at, baseline, halo);
     ctx.fillText(run.text, originX + at, baseline);
   });
   return { halfWidth: (right - left) / 2, halfHeight: (ascent + descent) / 2 };
@@ -193,14 +200,22 @@ export function drawMathLabel(ctx, label, x, y, size = MATH_LABEL_SIZE, halo = n
   const layout = layoutMathLabel(label, size);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.font = label.upright
-    ? `${size}px KaTeX_Main, serif`
-    : `italic ${size}px KaTeX_Math, serif`;
-  if (halo) strokeHalo(ctx, label.base, x + layout.base.x, y + layout.base.y, halo);
+  const baseFont = label.upright ? `${size}px KaTeX_Main, serif` : `italic ${size}px KaTeX_Math, serif`;
+  const subFont = layout.sub ? `${layout.sub.size}px KaTeX_Main, serif` : null;
+  // Both halos first, then both glyphs: one halo around the whole label, so
+  // the subscript's halo never cuts into the letter beside it.
+  if (halo) {
+    ctx.font = baseFont;
+    strokeHalo(ctx, label.base, x + layout.base.x, y + layout.base.y, halo);
+    if (layout.sub) {
+      ctx.font = subFont;
+      strokeHalo(ctx, label.sub, x + layout.sub.x, y + layout.sub.y, halo);
+    }
+  }
+  ctx.font = baseFont;
   ctx.fillText(label.base, x + layout.base.x, y + layout.base.y);
   if (layout.sub) {
-    ctx.font = `${layout.sub.size}px KaTeX_Main, serif`;
-    if (halo) strokeHalo(ctx, label.sub, x + layout.sub.x, y + layout.sub.y, halo);
+    ctx.font = subFont;
     ctx.fillText(label.sub, x + layout.sub.x, y + layout.sub.y);
   }
   return layout;
