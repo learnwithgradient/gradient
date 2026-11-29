@@ -8,6 +8,7 @@ import {
   stripBasePath,
   withBasePath,
 } from "../engine/lessonRouting";
+import { hasLessonContent } from "../engine/lessonContent";
 import { getDocumentTitle } from "../engine/pageTitles";
 import HomePage from "../views/HomePage";
 import MissionPage from "../views/MissionPage";
@@ -39,9 +40,6 @@ const TOP_ROUTE_STATUSES = {
 const MAX_DEALT_CARDS = 18;
 const CARD_EXIT_MS = 720;
 const HISTORY_STACK_INDEX_KEY = "__gradientStackIndex";
-// Lesson pages aren't written yet, so every lesson shows the "Coming soon" card.
-// Set to true to render LessonCard again.
-const LESSON_PAGES_ENABLED = false;
 const WHITEBOARD_INTERACTIVE_SELECTOR =
   "button, a, input, textarea, select, [role='button'], .projector-topic-card";
 
@@ -117,7 +115,8 @@ function resolvePathStatus(pathname) {
     return { status: "not-found", matchedLesson: null };
   }
 
-  if (!LESSON_PAGES_ENABLED) {
+  // Lessons without written content show the "Coming soon" card.
+  if (!hasLessonContent(matchedLesson)) {
     return { status: "coming-soon", matchedLesson };
   }
 

@@ -1,7 +1,13 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { MdChevronLeft } from "react-icons/md";
 import InfoCard from "../components/InfoCard";
+import { getLessonEntries } from "../engine/lessonContent";
 import { findNextLesson } from "../engine/lessonRouting";
+import FoldingSandbox from "../sandboxes/FoldingSandbox";
+
+const SANDBOXES = {
+  "folding-space": FoldingSandbox,
+};
 
 const PLACEHOLDER_VIDEO_WATCH_URL =
   "https://www.youtube.com/watch?v=aircAruvnKk&list=PLZHQObOWTQDNU6R1_67000Dx_ZCJB-3pi&index=1";
@@ -31,6 +37,8 @@ function getLessonPlanEntryLabel(entry) {
       return "Problem Set";
     case "lab-problem":
       return "Lab Problem";
+    case "sandbox":
+      return "Sandbox";
     case "video":
     default:
       return "Lecture";
@@ -217,6 +225,11 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate }) 
     return <div className="lesson-card-empty-content" aria-hidden="true" />;
   }
 
+  if (entry.kind === "sandbox") {
+    const Sandbox = SANDBOXES[entry.sandbox];
+    return Sandbox ? <Sandbox /> : null;
+  }
+
   const selectedVideoMetadata = entry.watchUrl ? metadataByWatchUrl[entry.watchUrl] ?? null : null;
   const selectedVideoTitle = getVideoDisplayTitle(entry, metadataByWatchUrl, lesson);
   const playerShellClassName = [
@@ -279,10 +292,16 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     return null;
   }
 
-  const playlist = useMemo(
-    () => buildPlaceholderPlaylist(lesson, findNextLesson(lesson)),
-    [lesson.section, lesson.topic, lesson.subtopic]
-  );
+  const playlist = useMemo(() => {
+    const nextLesson = findNextLesson(lesson);
+    const entries = getLessonEntries(lesson);
+    if (!entries) {
+      return buildPlaceholderPlaylist(lesson, nextLesson);
+    }
+    return nextLesson
+      ? [...entries, { id: "next-up", kind: "next-up", label: "Next Up", nextLesson }]
+      : entries;
+  }, [lesson.section, lesson.topic, lesson.subtopic]);
   const [selectedVideoId, setSelectedVideoId] = useState(playlist[0]?.id ?? null);
   const [metadataByWatchUrl, setMetadataByWatchUrl] = useState({});
   const [isPlanCollapsed, setIsPlanCollapsed] = useState(false);
