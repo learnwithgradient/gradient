@@ -17,6 +17,7 @@ import DonatePage from "../views/DonatePage";
 import PageNotFound from "../views/PageNotFound";
 import LessonCard from "../views/LessonCard";
 import SectionNav from "./SectionNav";
+import { EXIT_FULLSCREEN_EVENT, FULLSCREEN_ANIMATION_MS } from "./InfoCard";
 import TopicLayer from "./TopicLayer";
 
 const OPEN_MS = 900;
@@ -183,6 +184,8 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
   const routeTimelineRef = useRef([initialCard]);
   const activeTimelineIndexRef = useRef(0);
   const cardExitTimerRef = useRef(null);
+  // A new card waits for a fullscreen card to finish going back to card mode.
+  const dealAfterFullscreenTimerRef = useRef(null);
 
   const parseCssNumber = (value, fallback = 0) => {
     const parsed = Number.parseFloat(value);
@@ -385,6 +388,7 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
   useEffect(() => () => {
     clearPhaseTimer();
     clearMorphTimer();
+    window.clearTimeout(dealAfterFullscreenTimerRef.current);
     if (morphFrameRef.current) { cancelAnimationFrame(morphFrameRef.current); morphFrameRef.current = null; }
     fromTextNodesRef.current = [];
     toTextNodesRef.current = [];
@@ -488,14 +492,28 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
     const activeCards = getVisibleTimelineCards(nextIndex);
     const outgoingCards = exitingCards.map((card) => ({ ...card, isExiting: true }));
 
-    setDealtCards([...activeCards, ...outgoingCards]);
+    const dealCards = () => {
+      dealAfterFullscreenTimerRef.current = null;
+      setDealtCards([...activeCards, ...outgoingCards]);
 
-    if (outgoingCards.length > 0) {
-      clearCardExitTimer();
-      cardExitTimerRef.current = window.setTimeout(() => {
-        cardExitTimerRef.current = null;
-        setDealtCards(getVisibleTimelineCards(activeTimelineIndexRef.current));
-      }, CARD_EXIT_MS);
+      if (outgoingCards.length > 0) {
+        clearCardExitTimer();
+        cardExitTimerRef.current = window.setTimeout(() => {
+          cardExitTimerRef.current = null;
+          setDealtCards(getVisibleTimelineCards(activeTimelineIndexRef.current));
+        }, CARD_EXIT_MS);
+      }
+    };
+
+    // If a card is fullscreen, it first goes back to card mode, and only then
+    // is the next card dealt (or the current one taken away), so a fullscreen
+    // card never sits behind the new one.
+    window.clearTimeout(dealAfterFullscreenTimerRef.current);
+    if (document.querySelector(".info-card-shell.is-card-fullscreen")) {
+      window.dispatchEvent(new Event(EXIT_FULLSCREEN_EVENT));
+      dealAfterFullscreenTimerRef.current = window.setTimeout(dealCards, FULLSCREEN_ANIMATION_MS);
+    } else {
+      dealCards();
     }
 
     return activeCard.lesson;

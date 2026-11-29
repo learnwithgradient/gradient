@@ -4,7 +4,10 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 // own double-click gesture opts out with data-fullscreen-ignore.
 const FULLSCREEN_IGNORE_SELECTOR =
   "a, button, input, textarea, select, label, iframe, video, audio, [role='button'], [contenteditable='true'], [data-fullscreen-ignore]";
-const FULLSCREEN_ANIMATION_MS = 720;
+export const FULLSCREEN_ANIMATION_MS = 720;
+// Sent on window to ask any fullscreen card to go back to card mode (the deck
+// does this before dealing a new card on top of it).
+export const EXIT_FULLSCREEN_EVENT = "info-card:exit-fullscreen";
 
 const DEAL_TILT_MIN_DEG = 1.6;
 const DEAL_TILT_MAX_DEG = 3.9;
@@ -179,9 +182,11 @@ function InfoCard({
     };
 
     window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener(EXIT_FULLSCREEN_EVENT, exitFullscreen);
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener(EXIT_FULLSCREEN_EVENT, exitFullscreen);
     };
   }, [isFullscreen]);
 
