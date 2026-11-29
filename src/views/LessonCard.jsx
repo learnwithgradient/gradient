@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MdChevronLeft } from "react-icons/md";
 import InfoCard from "../components/InfoCard";
 import { getLessonEntries } from "../engine/lessonContent";
@@ -6,6 +6,7 @@ import { findNextLesson } from "../engine/lessonRouting";
 import BuildSandbox, { BuildSpaceSandbox } from "../sandboxes/BuildSandbox";
 import { createTaskReporter, useTaskProgress } from "../engine/lessonTasks";
 import FoldingSandbox, { FoldingLineSandbox } from "../sandboxes/FoldingSandbox";
+import { toCanvasLayoutPoint } from "../sandboxes/sandboxUI";
 
 const SANDBOXES = {
   "folding-line": FoldingLineSandbox,
@@ -419,10 +420,32 @@ function useIsScrolled(scrollerRef, deps) {
 // learner doesn't tick anything: each task ticks itself once the sandbox has
 // shown it done for a few seconds (see src/engine/lessonTasks.js), and done
 // tasks are remembered in this browser.
-const LessonChecklist = React.forwardRef(function LessonChecklist({ tasks, reporter, storageKey, isOpen }, ref) {
-  const done = useTaskProgress(tasks, reporter, storageKey);
+const CHECKLIST_FLASH_MS = 1600;
+
+const LessonChecklist = React.forwardRef(function LessonChecklist(
+  { tasks, reporter, storageKey, isOpen, onTaskDone, focus },
+  ref
+) {
+  const done = useTaskProgress(tasks, reporter, storageKey, onTaskDone);
   const listRef = useRef(null);
   const isScrolled = useIsScrolled(listRef, [tasks]);
+
+  // Asked to show a task (from its note): scroll it to the middle of the
+  // list's open space, smoothly, and flash it.
+  const [flashedId, setFlashedId] = useState(null);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!focus || !list) return undefined;
+    const item = list.querySelector(`[data-task-id="${focus.taskId}"]`);
+    if (!item) return undefined;
+    const top = parseFloat(getComputedStyle(list).paddingTop) || 0;
+    const room = list.clientHeight - top;
+    const itemTop = item.offsetTop - list.offsetTop - top;
+    list.scrollTo({ top: Math.max(0, itemTop - (room - item.offsetHeight) / 2), behavior: "smooth" });
+    setFlashedId(focus.taskId);
+    const timer = window.setTimeout(() => setFlashedId(null), CHECKLIST_FLASH_MS);
+    return () => window.clearTimeout(timer);
+  }, [focus]);
   const doneCount = tasks.filter((task) => done.has(task.id)).length;
   return (
     <aside
@@ -443,7 +466,13 @@ const LessonChecklist = React.forwardRef(function LessonChecklist({ tasks, repor
         {tasks.map((task) => {
           const isDone = done.has(task.id);
           return (
-            <li key={task.id} className={`lesson-card-checklist-item${isDone ? " is-done" : ""}`}>
+            <li
+              key={task.id}
+              data-task-id={task.id}
+              className={`lesson-card-checklist-item${isDone ? " is-done" : ""}${
+                flashedId === task.id ? " is-flashed" : ""
+              }`}
+            >
               <span className="lesson-card-checklist-box" aria-hidden="true">
                 <svg viewBox="0 0 12 12">
                   <path d="M2.5 6.4 L5 8.8 L9.6 3.4" />
@@ -458,6 +487,87 @@ const LessonChecklist = React.forwardRef(function LessonChecklist({ tasks, repor
     </aside>
   );
 });
+
+// A task just got done: a small note slides in from the card's left edge,
+// in the bottom-left corner, stays a moment, and slides back out. Clicking it
+// opens the checklist at that task, and it slides away. Where the entry has a
+// bar along the bottom (a sandbox's controls, marked data-card-bottom-bar),
+// it sits just above the bar instead, so it never covers a control.
+const TASK_TOAST_SLIDE_MS = 460;
+
+// Where an element's top edge is, in another element's own pixels (untilted
+// and unscaled, so it holds under the card's tilt and a sandbox's scaling).
+function topEdgeIn(element, frame) {
+  const card = frame.closest(".info-card-shell");
+  const matrix = card ? new DOMMatrixReadOnly(getComputedStyle(card).transform) : null;
+  const angle = matrix ? Math.atan2(matrix.b, matrix.a) : 0;
+  const cos = Math.abs(Math.cos(angle));
+  const sin = Math.abs(Math.sin(angle));
+  // Screen pixels per one of an element's own pixels.
+  const screenScale = (target) =>
+    target.getBoundingClientRect().width / (target.offsetWidth * cos + target.offsetHeight * sin) || 1;
+  const rect = element.getBoundingClientRect();
+  const [, centerY] = toCanvasLayoutPoint(frame, rect.left + rect.width / 2, rect.top + rect.height / 2);
+  const height = (element.offsetHeight * screenScale(element)) / screenScale(frame);
+  return centerY - height / 2;
+}
+const TASK_TOAST_HOLD_MS = 2600;
+
+function TaskToast({ task, onOpen, onFinish }) {
+  const [isShown, setIsShown] = useState(false);
+  const onFinishRef = useRef(onFinish);
+  onFinishRef.current = onFinish;
+  const hideTimerRef = useRef(0);
+  const finishTimerRef = useRef(0);
+  const toastRef = useRef(null);
+  // How far above the card's content bottom the bar's top is, in the card's
+  // own (untilted) pixels, or null with no bar.
+  const [lift, setLift] = useState(null);
+
+  useLayoutEffect(() => {
+    const split = toastRef.current?.parentElement;
+    const bar = split?.querySelector("[data-card-bottom-bar]");
+    if (!bar) return;
+    setLift(Math.max(0, split.offsetHeight - topEdgeIn(bar, split)));
+  }, []);
+
+  const slideOut = (after) => {
+    window.clearTimeout(hideTimerRef.current);
+    window.clearTimeout(finishTimerRef.current);
+    hideTimerRef.current = window.setTimeout(() => setIsShown(false), after);
+    finishTimerRef.current = window.setTimeout(() => onFinishRef.current(), after + TASK_TOAST_SLIDE_MS);
+  };
+
+  useEffect(() => {
+    // Two frames, so it's laid out off the edge before it slides in.
+    let frameId = requestAnimationFrame(() => {
+      frameId = requestAnimationFrame(() => setIsShown(true));
+    });
+    slideOut(TASK_TOAST_SLIDE_MS + TASK_TOAST_HOLD_MS);
+    return () => {
+      cancelAnimationFrame(frameId);
+      window.clearTimeout(hideTimerRef.current);
+      window.clearTimeout(finishTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <button
+      ref={toastRef}
+      type="button"
+      className={`lesson-card-toast${isShown ? " is-shown" : ""}${lift !== null ? " is-lifted" : ""}`}
+      style={lift !== null ? { "--toast-lift": `${lift}px` } : undefined}
+      aria-label={`Item completed: ${task.text}. Show it in the checklist`}
+      onClick={() => {
+        slideOut(0);
+        onOpen();
+      }}
+    >
+      <span className="lesson-card-toast-label">Item completed:</span> {task.text}
+    </button>
+  );
+}
 
 function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   if (!lesson) {
@@ -603,6 +713,21 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   const hasChecklist = Boolean(selectedEntry?.checklist?.length);
   // Carries the sandbox's state to its checklist, fresh for each entry.
   const taskReporter = useMemo(() => createTaskReporter(), [selectedEntry?.id]);
+  // Tasks just done, each shown in turn as a note in the corner, and the task
+  // a clicked note asked the checklist to show.
+  const [taskToasts, setTaskToasts] = useState([]);
+  const [checklistFocus, setChecklistFocus] = useState(null);
+  const toastCountRef = useRef(0);
+  const selectedEntryIdRef = useRef(selectedEntry?.id);
+  selectedEntryIdRef.current = selectedEntry?.id;
+  const handleTaskDone = useCallback((task) => {
+    toastCountRef.current += 1;
+    setTaskToasts((current) => [
+      ...current,
+      { key: toastCountRef.current, task, entryId: selectedEntryIdRef.current },
+    ]);
+  }, []);
+  const handleToastFinish = useCallback(() => setTaskToasts((current) => current.slice(1)), []);
   const isChecklistShown = isChecklistOpen && hasChecklist;
 
   const toggleClassName = [
@@ -657,10 +782,20 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     setIsPlanCollapsed((currentIsPlanCollapsed) => !currentIsPlanCollapsed);
   };
 
+  // A clicked note opens the checklist (on the note's entry, if another one
+  // is showing now) at its task, and it stays open until it's closed.
+  const handleToastOpen = (toast) => {
+    if (toast.entryId !== selectedEntry?.id) setSelectedVideoId(toast.entryId);
+    closeChecklistOnMainRef.current = false;
+    setIsChecklistOpen(true);
+    setChecklistFocus({ entryId: toast.entryId, taskId: toast.task.id, key: toast.key });
+  };
+
   const handlePlanSelect = (entry) => {
     window.clearTimeout(planCollapseTimerRef.current);
     closeChecklistOnMainRef.current = false;
     setIsChecklistOpen(false);
+    setChecklistFocus(null);
     setSelectedVideoId(entry.id);
     if (entry.kind === "intro") {
       collapseOnMainRef.current = false;
@@ -899,8 +1034,18 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
               reporter={taskReporter}
               storageKey={`gradient.checklist.${lesson.section}.${lesson.topic}.${lesson.subtopic}.${selectedEntry.id}`}
               isOpen={isChecklistShown}
+              onTaskDone={handleTaskDone}
+              focus={checklistFocus?.entryId === selectedEntry.id ? checklistFocus : null}
             />
           </>
+        ) : null}
+        {taskToasts[0] ? (
+          <TaskToast
+            key={taskToasts[0].key}
+            task={taskToasts[0].task}
+            onFinish={handleToastFinish}
+            onOpen={() => handleToastOpen(taskToasts[0])}
+          />
         ) : null}
       </div>
     </InfoCard>

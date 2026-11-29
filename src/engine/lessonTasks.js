@@ -5,7 +5,7 @@
 // runs on the latest report, and a task is done once its test has passed for
 // TASK_HOLD_MS straight. Done tasks are remembered in this browser.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 export const TASK_HOLD_MS = 3000;
 const CHECK_EVERY_MS = 200;
@@ -46,9 +46,12 @@ function loadDone(storageKey) {
   }
 }
 
-// The ids of the tasks that are done.
-export function useTaskProgress(tasks, reporter, storageKey) {
+// The ids of the tasks that are done. `onDone(task)` hears each task as it
+// gets done (not the ones already done when the checklist opens).
+export function useTaskProgress(tasks, reporter, storageKey, onDone) {
   const [done, setDone] = useState(() => loadDone(storageKey));
+  const onDoneRef = useRef(onDone);
+  onDoneRef.current = onDone;
 
   useEffect(() => {
     if (!reporter) return undefined;
@@ -90,6 +93,7 @@ export function useTaskProgress(tasks, reporter, storageKey) {
         // Remembering is a nicety; without storage the ticks just don't stick.
       }
       setDone(next);
+      newlyDone.forEach((task) => onDoneRef.current?.(task));
     };
 
     track(reporter.latest());

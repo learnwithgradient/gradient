@@ -830,3 +830,68 @@
 .lesson-card-checklist-item.is-done .lesson-card-checklist-box svg {
   stroke-dashoffset: 0;
 }
+
+/* ── A task just got done ──
+   A small ink note in the card's bottom-left corner, as far from the left
+   and bottom edges as the corner toggles are from theirs (out at the card's
+   corner in fullscreen). It slides in from past the card's left edge, stays
+   a moment, and slides back out. */
+.lesson-card-toast {
+  --toast-inset: calc(
+    var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) - var(--info-card-padding-resolved)
+  );
+  position: absolute;
+  left: var(--toast-inset);
+  bottom: var(--toast-inset);
+  z-index: 102;
+  width: max-content;
+  max-width: 14rem;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  border-radius: 0.4rem;
+  text-align: left;
+  cursor: pointer;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: var(--underlay-shadow-sm);
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  line-height: 1.35;
+  pointer-events: none;
+  --toast-shift-y: var(--info-card-extra-y, 0px);
+  /* Off past the card's left edge, until shown. */
+  translate: calc(-1 * var(--info-card-extra-x, 0px) - 100% - var(--toast-inset) - 1rem) var(--toast-shift-y);
+  transition: translate 460ms cubic-bezier(0.55, 0, 0.75, 0.2);
+}
+
+/* Above a bar along the card's bottom (LessonCard measures how high it
+   reaches), with the same gap as from the card's left edge. */
+.lesson-card-toast.is-lifted {
+  --toast-shift-y: 0px;
+  bottom: calc(var(--toast-lift) + var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width));
+}
+
+.lesson-card-toast.is-shown {
+  translate: calc(-1 * var(--info-card-extra-x, 0px)) var(--toast-shift-y);
+  transition-timing-function: cubic-bezier(0.22, 1.2, 0.36, 1);
+  pointer-events: auto;
+}
+
+/* A task the checklist was asked to show glows briefly. */
+.lesson-card-checklist-item.is-flashed {
+  animation: lesson-card-checklist-flash 1600ms ease-out;
+}
+
+@keyframes lesson-card-checklist-flash {
+  0%,
+  25% {
+    background-color: color-mix(in srgb, var(--highlight) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.lesson-card-toast-label {
+  font-weight: 700;
+}
