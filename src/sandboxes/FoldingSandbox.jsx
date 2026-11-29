@@ -34,6 +34,8 @@ const DATASET_TIPS = {
     "Two interlocking spirals. Shallow networks often get stuck; more layers untangle them.",
 };
 
+const RERUN_TIP = " Click again to rerun with new random weights.";
+
 const ACTIVATION_TIPS = {
   none:
     "No activation: each layer is a flat plane, and planes stacked on planes are still one flat plane. However deep the network, it can only cut with one straight line.",
@@ -54,11 +56,9 @@ function getStatusText(stats, activationId) {
     case "stuck":
       return activationId === "none"
         ? "Stuck: a flat plane can't separate these points"
-        : "Stuck: try more layers or Reset";
+        : "Stuck: try more layers, or rerun";
     case "limit":
       return "Stopped at the step limit";
-    case "paused":
-      return "Paused";
     default:
       return "Training…";
   }
@@ -70,7 +70,7 @@ function getNeuronLabel(selected, outputLayer) {
 }
 
 // One labelled multiple-choice section of the control bar.
-function ChoiceGroup({ label, tipPrefix, options, value, onChange }) {
+function ChoiceGroup({ label, tipPrefix, options, value, onChange, onReselect }) {
   return (
     <div
       className="fold-sandbox-section"
@@ -87,7 +87,7 @@ function ChoiceGroup({ label, tipPrefix, options, value, onChange }) {
             className={`fold-sandbox-choice${option.id === value ? " is-active" : ""}`}
             aria-pressed={option.id === value}
             data-tip={`${tipPrefix}:${option.id}`}
-            onClick={() => onChange(option.id)}
+            onClick={() => (option.id === value ? onReselect?.() : onChange(option.id))}
           >
             {option.label}
           </button>
@@ -408,22 +408,9 @@ function FoldingSandbox() {
     []
   );
 
-  const isFinished = !isTraining && (stats.status === "fit" || stats.status === "limit");
-
-  const handleTrainToggle = () => {
-    if (isTraining) {
-      setIsTraining(false);
-      setStats((current) => ({ ...current, status: "paused" }));
-      return;
-    }
-    if (isFinished) {
-      setSeed((current) => current + 1);
-      return;
-    }
-    lossHistoryRef.current = [];
-    setStats((current) => ({ ...current, status: "training" }));
-    setIsTraining(true);
-  };
+  // Any change of setup retrains from fresh weights on its own. Clicking the
+  // option that's already selected reruns the same setup with new weights.
+  const rerun = () => setSeed((current) => current + 1);
 
   const animateFold = () => {
     cancelAnimationFrame(foldAnimationRef.current);
@@ -570,9 +557,15 @@ function FoldingSandbox() {
         };
       }
       case "data":
-        return { title: DATASETS[first].label, body: DATASET_TIPS[first] };
+        return {
+          title: DATASETS[first].label,
+          body: `${DATASET_TIPS[first]}${first === datasetId ? RERUN_TIP : ""}`,
+        };
       case "activation":
-        return { title: ACTIVATIONS[first].label, body: ACTIVATION_TIPS[first] };
+        return {
+          title: ACTIVATIONS[first].label,
+          body: `${ACTIVATION_TIPS[first]}${first === activationId ? RERUN_TIP : ""}`,
+        };
       case "layers":
         return {
           title: "Layers",
@@ -580,13 +573,6 @@ function FoldingSandbox() {
         };
       case "neurons":
         return { title: "Neurons", body: "Neurons per layer. Each one adds a crease." };
-      case "train":
-        if (isTraining) return { title: "Pause", body: "Pause training." };
-        return isFinished
-          ? { title: "Train again", body: "Start over from new random weights and watch it fold." }
-          : { title: "Train", body: "Keep training from the current weights." };
-      case "reset":
-        return { title: "Reset", body: "Start over from new random weights." };
       case "input":
         return { title: `Input x${first === "0" ? "₁" : "₂"}`, body: "One coordinate of a point." };
       case "node": {
@@ -686,6 +672,7 @@ function FoldingSandbox() {
             tipPrefix="data"
             value={datasetId}
             onChange={setDatasetId}
+            onReselect={rerun}
             options={DATASET_IDS.map((id) => ({ id, label: DATASETS[id].label }))}
           />
           <span className="fold-sandbox-divider" aria-hidden="true" />
@@ -694,6 +681,7 @@ function FoldingSandbox() {
             tipPrefix="activation"
             value={activationId}
             onChange={setActivationId}
+            onReselect={rerun}
             options={ACTIVATION_IDS.map((id) => ({
               id,
               label: ACTIVATION_SHORT_LABELS[id] ?? ACTIVATIONS[id].label,
@@ -705,25 +693,6 @@ function FoldingSandbox() {
           <Stepper label="Layers" tip="layers" value={depth} min={1} max={4} onChange={setDepth} />
           <span className="fold-sandbox-divider" aria-hidden="true" />
           <Stepper label="Neurons" tip="neurons" value={width} min={2} max={8} onChange={setWidth} />
-          <span className="fold-sandbox-divider" aria-hidden="true" />
-          <div className="fold-sandbox-actions">
-            <button
-              type="button"
-              className="fold-sandbox-button is-primary"
-              data-tip="train"
-              onClick={handleTrainToggle}
-            >
-              {isTraining ? "Pause" : isFinished ? "Retrain" : "Train"}
-            </button>
-            <button
-              type="button"
-              className="fold-sandbox-button"
-              data-tip="reset"
-              onClick={() => setSeed((current) => current + 1)}
-            >
-              Reset
-            </button>
-          </div>
         </div>
       </div>
 

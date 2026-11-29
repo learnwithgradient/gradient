@@ -239,12 +239,6 @@
   opacity: 0.3;
 }
 
-.fold-sandbox-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-}
-
 .fold-sandbox-button {
   appearance: none;
   border: var(--frame);
@@ -260,11 +254,6 @@
   white-space: nowrap;
   color: var(--text);
   cursor: pointer;
-}
-
-.fold-sandbox-button.is-primary {
-  min-width: 5.2rem;
-  background: var(--projector-pull-accent);
 }
 
 .fold-sandbox-button:active {
