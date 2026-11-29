@@ -16,12 +16,11 @@ function youtubeLecture(id, label, startSeconds = 0) {
 const LESSON_CONTENT = {
   "machine-learning/neural-networks/activation-functions": [
     { id: "intro", kind: "intro", label: "Intro" },
-    youtubeLecture("8AbchWSd9cs", "Lecture 1"),
+    // Art of the Problem, "How Neural Networks Learn Concepts".
+    youtubeLecture("e5xKayCBOeU", "Lecture 1"),
+    // Welch Labs, "Why Deep Learning Works Unreasonably Well".
+    youtubeLecture("qx7hirqgfuU", "Lecture 2"),
     { id: "folding-sandbox", kind: "sandbox", label: "Sandbox", sandbox: "folding-space" },
-    // Welch Labs, from "How Activation Functions Fold Space" (9:15).
-    youtubeLecture("qx7hirqgfuU", "Lecture 2", 555),
-    // Art of the Problem, from the paper-folding analogy for depth.
-    youtubeLecture("e5xKayCBOeU", "Lecture 3", 455),
   ],
 };
 
