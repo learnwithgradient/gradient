@@ -996,6 +996,13 @@
   }
 }
 
+/* A bold title on its own line, then the task. */
 .lesson-card-toast-label {
+  display: block;
+  margin-bottom: 0.15rem;
   font-weight: 700;
+}
+
+.lesson-card-toast-text {
+  display: block;
 }

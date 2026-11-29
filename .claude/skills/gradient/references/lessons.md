@@ -133,12 +133,17 @@ keep them as they are.
   top-right corner when closed (pointing left) and just left of the
   checklist when open (pointing right). Opened by the toggle, it stays open
   until the toggle closes it.
-- When a task ticks, a small ink note ("Item completed: …") slides in from
+- When a task ticks, a small ink note (a bold "Item completed!" over the
+  task) slides in from
   the card's right edge by the top-right corner, where the checklist lives,
   stays a moment and slides back out; several queue up. It sits in the
   top-right corner with equal gaps above and to its right (the corner
   toggle's gap), or just left of the open checklist. Clicking it opens the checklist, scrolls
   that task to the middle and flashes it in cyan.
+- When any entry (lecture, reading or hands-on) reaches 100% while the card
+  is open, "Module complete!" over "Move on to" the next entry (or the next
+  lesson) slides in the same way, and clicking it goes there. An entry
+  that was already done when the card opened shows nothing.
 - Done tasks are saved in `localStorage` per lesson entry (by task id),
   with every access wrapped in try/catch. The header shows "Checklist" and
   "N of M" at the card's top edge, level with the checklist's toggle (its

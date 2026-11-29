@@ -670,7 +670,7 @@ const LessonChecklist = React.forwardRef(function LessonChecklist(
 const TASK_TOAST_SLIDE_MS = 460;
 const TASK_TOAST_HOLD_MS = 2600;
 
-function TaskToast({ task, onOpen, onFinish }) {
+function TaskToast({ title, text, onOpen, onFinish }) {
   const [isShown, setIsShown] = useState(false);
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
@@ -702,13 +702,14 @@ function TaskToast({ task, onOpen, onFinish }) {
     <button
       type="button"
       className={`lesson-card-toast${isShown ? " is-shown" : ""}`}
-      aria-label={`Item completed: ${task.text}. Show it in the checklist`}
+      aria-label={`${title} ${text}. Show it in the checklist`}
       onClick={() => {
         slideOut(0);
         onOpen();
       }}
     >
-      <span className="lesson-card-toast-label">Item completed:</span> {task.text}
+      <span className="lesson-card-toast-label">{title}</span>
+      <span className="lesson-card-toast-text">{text}</span>
     </button>
   );
 }
@@ -856,37 +857,82 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   const hasChecklist = Boolean(selectedEntry?.checklist?.length);
   // Carries the sandbox's state to its checklist, fresh for each entry.
   const taskReporter = useMemo(() => createTaskReporter(), [selectedEntry?.id]);
-  // How far through each entry the learner is (0 to 1), for the plan: read
-  // from what each entry remembers, then kept up to date as they go. It only
-  // ever grows.
-  const [entryProgress, setEntryProgress] = useState({});
-  useEffect(() => {
-    setEntryProgress(
-      Object.fromEntries(playlist.filter(isTrackedEntry).map((entry) => [entry.id, loadEntryProgress(lesson, entry)]))
-    );
-  }, [playlist, lesson]);
-  const handleEntryProgress = useCallback((entryId, value) => {
-    setEntryProgress((current) => ((current[entryId] ?? 0) >= value ? current : { ...current, [entryId]: value }));
-  }, []);
-  const playlistRef = useRef(playlist);
-  playlistRef.current = playlist;
-
-  // Tasks just done, each shown in turn as a note in the corner, and the task
-  // a clicked note asked the checklist to show.
+  // Notes in the corner, each shown in turn: a done task ("Item
+  // completed!"), and a finished entry ("Module complete!"), plus the task a
+  // clicked note asked the checklist to show.
   const [taskToasts, setTaskToasts] = useState([]);
   const [checklistFocus, setChecklistFocus] = useState(null);
   const toastCountRef = useRef(0);
-  const selectedEntryIdRef = useRef(selectedEntry?.id);
-  selectedEntryIdRef.current = selectedEntry?.id;
-  const handleTaskDone = useCallback((task) => {
-    const entry = playlistRef.current.find((candidate) => candidate.id === selectedEntryIdRef.current);
-    if (entry) handleEntryProgress(entry.id, loadEntryProgress(lesson, entry));
-    toastCountRef.current += 1;
+  const addNotes = useCallback((notes) => {
     setTaskToasts((current) => [
       ...current,
-      { key: toastCountRef.current, task, entryId: selectedEntryIdRef.current },
+      ...notes.map((note) => {
+        toastCountRef.current += 1;
+        return { ...note, key: toastCountRef.current };
+      }),
     ]);
-  }, [handleEntryProgress, lesson]);
+  }, []);
+  const playlistRef = useRef(playlist);
+  playlistRef.current = playlist;
+  const selectedEntryIdRef = useRef(selectedEntry?.id);
+  selectedEntryIdRef.current = selectedEntry?.id;
+
+  // "Module complete!" points to the next entry (or, after the last, the
+  // next lesson), and clicking it goes there.
+  const moduleNote = useCallback((entryId) => {
+    const entries = playlistRef.current;
+    const next = entries[entries.findIndex((entry) => entry.id === entryId) + 1];
+    const nextName =
+      next?.kind === "next-up" && next.nextLesson ? next.nextLesson.subtopic : next ? getLessonPlanEntryLabel(next) : null;
+    return {
+      title: "Module complete!",
+      text: nextName ? `Move on to ${nextName}` : "You've finished this lesson",
+      entryId,
+      nextEntryId: next?.id ?? null,
+    };
+  }, []);
+
+  // How far through each entry the learner is (0 to 1), for the plan: read
+  // from what each entry remembers once the card is up, then kept up to date
+  // as they go. It only ever grows. An entry reaching the end shows "Module
+  // complete!" (but not one that was already done when the card opened:
+  // reports from before the remembered values are read are just recorded).
+  const [entryProgress, setEntryProgress] = useState({});
+  const entryProgressRef = useRef({});
+  const hasLoadedProgressRef = useRef(false);
+  useEffect(() => {
+    const loaded = Object.fromEntries(
+      playlist.filter(isTrackedEntry).map((entry) => [entry.id, loadEntryProgress(lesson, entry)])
+    );
+    Object.entries(entryProgressRef.current).forEach(([id, value]) => {
+      loaded[id] = Math.max(loaded[id] ?? 0, value);
+    });
+    entryProgressRef.current = loaded;
+    hasLoadedProgressRef.current = true;
+    setEntryProgress(loaded);
+  }, [playlist, lesson]);
+  const handleEntryProgress = useCallback(
+    (entryId, value) => {
+      const before = entryProgressRef.current[entryId] ?? 0;
+      if (value <= before) return;
+      entryProgressRef.current = { ...entryProgressRef.current, [entryId]: value };
+      setEntryProgress(entryProgressRef.current);
+      if (hasLoadedProgressRef.current && before < 1 && value >= 1) addNotes([moduleNote(entryId)]);
+    },
+    [addNotes, moduleNote]
+  );
+
+  // A done task gets its note, then counts toward its entry (which may finish
+  // it, and add "Module complete!" right after).
+  const handleTaskDone = useCallback(
+    (task) => {
+      const entryId = selectedEntryIdRef.current;
+      addNotes([{ title: "Item completed!", text: task.text, taskId: task.id, entryId }]);
+      const entry = playlistRef.current.find((candidate) => candidate.id === entryId);
+      if (entry) handleEntryProgress(entry.id, loadEntryProgress(lesson, entry));
+    },
+    [addNotes, handleEntryProgress, lesson]
+  );
   const handleToastFinish = useCallback(() => setTaskToasts((current) => current.slice(1)), []);
   const isChecklistShown = isChecklistOpen && hasChecklist;
 
@@ -945,10 +991,16 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   // A clicked note opens the checklist (on the note's entry, if another one
   // is showing now) at its task, and it stays open until it's closed.
   const handleToastOpen = (toast) => {
+    // "Module complete!" goes on to the next entry.
+    if (toast.nextEntryId) {
+      const next = playlist.find((entry) => entry.id === toast.nextEntryId);
+      if (next) handlePlanSelect(next);
+      return;
+    }
     if (toast.entryId !== selectedEntry?.id) setSelectedVideoId(toast.entryId);
     closeChecklistOnMainRef.current = false;
     setIsChecklistOpen(true);
-    setChecklistFocus({ entryId: toast.entryId, taskId: toast.task.id, key: toast.key });
+    setChecklistFocus(toast.taskId ? { entryId: toast.entryId, taskId: toast.taskId, key: toast.key } : null);
   };
 
   const handlePlanSelect = (entry) => {
@@ -1226,7 +1278,8 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
         {taskToasts[0] ? (
           <TaskToast
             key={taskToasts[0].key}
-            task={taskToasts[0].task}
+            title={taskToasts[0].title}
+            text={taskToasts[0].text}
             onFinish={handleToastFinish}
             onOpen={() => handleToastOpen(taskToasts[0])}
           />
