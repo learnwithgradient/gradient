@@ -381,10 +381,14 @@ function crossfadeCanvas(canvas, layer) {
 // The shared tooltip. It fades in, follows the pointer, and when it's
 // dismissed keeps its last content just long enough to fade back out.
 // Tooltip text: "{Class 1}" and "{Class 2}" are shown in that class's color,
-// so the words match the points they name, and $...$ is math, typeset like
-// LaTeX with KaTeX.
+// so the words match the points they name; $...$ is inline math and $$...$$
+// is an equation on its own centered line, both typeset like LaTeX by KaTeX.
 function renderTipText(text) {
-  return text.split(/(\{Class [12]\}|\$[^$]+\$)/).map((part, i) => {
+  return text.split(/(\{Class [12]\}|\$\$[^$]+\$\$|\$[^$]+\$)/).map((part, i) => {
+    if (/^\$\$[^$]+\$\$$/.test(part)) {
+      const html = katex.renderToString(part.slice(2, -2), { throwOnError: false, displayMode: true });
+      return <span key={i} className="fold-sandbox-tooltip-display" dangerouslySetInnerHTML={{ __html: html }} />;
+    }
     const classMatch = /^\{Class ([12])\}$/.exec(part);
     if (classMatch) {
       return (
@@ -412,7 +416,10 @@ function neuronFormula(model, layerIndex, index) {
     symbol: symbol(i),
   }));
   terms.push({ value: layer.b[index], symbol: "" });
-  return terms.reduce((tex, { value, symbol: name }, k) => {
+  // Terms that round to 0.0 are left out, like you'd write it by hand.
+  const shown = terms.filter(({ value }) => Math.abs(value) >= 0.05);
+  if (shown.length === 0) return "z = 0";
+  return shown.reduce((tex, { value, symbol: name }, k) => {
     const magnitude = Math.abs(value).toFixed(1);
     if (k === 0) return `${tex} ${value < 0 ? "-" : ""}${magnitude}${name}`;
     return `${tex} ${value < 0 ? "-" : "+"} ${magnitude}${name}`;
@@ -876,22 +883,23 @@ function FoldingSandbox() {
           };
         }
         const layer = model.layers[safeSelected.layer];
-        const inputs =
-          safeSelected.layer === 0
-            ? ""
-            : `, where $h_1$ to $h_{${layer.fanIn}}$ are what Layer ${safeSelected.layer}'s neurons pass on`;
         const formula = neuronFormula(model, safeSelected.layer, safeSelected.index);
-        const z = `$z$ is everything feeding into this neuron, added up. For this neuron, that's $${formula}$${inputs}.`;
+        // The equation gets its own centered line, like a displayed equation in
+        // LaTeX, with its punctuation inside.
+        const z =
+          safeSelected.layer === 0
+            ? `$z$ is everything feeding into this neuron, added up. For this neuron, that's $$${formula}.$$`
+            : `$z$ is everything feeding into this neuron, added up. For this neuron, that's $$${formula},$$ where $h_1$ to $h_{${layer.fanIn}}$ are what Layer ${safeSelected.layer}'s neurons pass on.`;
         if (activation.isLinear) {
           return {
             title: "Height",
-            body: `${z} Without an activation function, nothing changes it, so the height is just $z$.`,
+            body: `${z}\n\nWithout an activation function, nothing changes it, so the height is just $z$.`,
           };
         }
         const name = HEIGHT_LABEL_NAMES[activationId];
         return {
           title: "Height",
-          body: `${z} $${name}(z)$ is what's left after ${activation.label} ${HEIGHT_LABEL_EFFECTS[activationId]}. So as the sheet folds, the height goes from $z$ to $${name}(z)$.`,
+          body: `${z}\n\n$${name}(z)$ is what's left after ${activation.label} ${HEIGHT_LABEL_EFFECTS[activationId]}. So as the sheet folds, the height goes from $z$ to $${name}(z)$.`,
         };
       }
       case "zero":

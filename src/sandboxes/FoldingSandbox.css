@@ -439,6 +439,21 @@
   font-size: 1.1em;
 }
 
+/* A displayed equation: its own line, centered, like in a LaTeX document. */
+.fold-sandbox-tooltip-display {
+  display: block;
+}
+
+.fold-sandbox-tooltip-display .katex-display {
+  margin: 0.4em 0;
+  text-align: center;
+}
+
+.fold-sandbox-tooltip-display .katex {
+  font-size: 1.1em;
+  white-space: nowrap;
+}
+
 .fold-sandbox-tooltip-class {
   font-weight: 700;
 }
