@@ -60,9 +60,9 @@ with as few moving parts as possible.
 
 - Use the site's color tokens (`DESIGN.md`); never hard-code a data color.
 - In Folding Space: amber is class A, plum is class B, coral is the selected
-  neuron, and ink is the decision boundary. In the network map, solid lines
-  are positive weights, dashed lines negative ones, darker and thicker lines
-  stronger ones, and a faded neuron (with the lines it feeds) is off
+  neuron, and ink is the decision boundary. In the network map, green lines
+  are positive weights, red lines negative ones (all solid), darker and thicker
+  lines stronger ones, and a faded neuron (with the lines it feeds) is off
   everywhere in the input space. The map's tooltip says so.
 - Never use a color for decoration if it already means something.
 

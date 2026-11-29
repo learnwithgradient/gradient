@@ -212,10 +212,9 @@ function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
             y1={yOf(i, layer.fanIn)}
             x2={xOf(l + 1)}
             y2={yOf(j, layer.fanOut)}
-            style={{ stroke: "var(--line)" }}
+            style={{ stroke: weight < 0 ? "var(--negative)" : "var(--positive)" }}
             strokeOpacity={0.16 + 0.55 * strength}
             strokeWidth={0.5 + 1.7 * strength}
-            strokeDasharray={weight < 0 ? "3 2" : undefined}
           />
         );
       }
@@ -765,7 +764,7 @@ function FoldingSandbox() {
       case "map":
         return {
           title: "Network",
-          body: `Each line is a weight: solid adds, dashed subtracts, and darker, thicker lines are stronger.${
+          body: `Each line is a weight: green adds, red subtracts, and darker, thicker lines are stronger.${
             offNeurons.size > 0 ? " Faded neurons are off everywhere in the input space." : ""
           } Click a neuron to see it in the 3D view.`,
         };

@@ -81,6 +81,9 @@
   --class-a: #d99a1e; /* amber */
   --class-b: #7a4f9a; /* plum */
   --highlight: #d1495b; /* coral */
+  /* Signs, e.g. of a network's weights: green adds, red subtracts. */
+  --positive: #3b8a4a; /* green */
+  --negative: #c4382f; /* red */
   --frame: 2px solid var(--line);
   --frame-strong: 3px solid var(--line);
   --shadow-ink: rgba(31, 28, 24, 0.34);
