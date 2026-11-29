@@ -78,10 +78,10 @@ const SURFACE_CELLS_PER_GRID = 6;
 function drawPoint(ctx, x, y, label, colors) {
   ctx.beginPath();
   ctx.arc(x, y, POINT_RADIUS, 0, Math.PI * 2);
-  ctx.fillStyle = label ? colors.classA : colors.classB;
+  ctx.fillStyle = label ? colors.dotFillA : colors.dotFillB;
   ctx.fill();
   ctx.lineWidth = POINT_STROKE_WIDTH;
-  ctx.strokeStyle = FOLD_COLORS.ink;
+  ctx.strokeStyle = label ? colors.dotEdgeA : colors.dotEdgeB;
   ctx.stroke();
 }
 
@@ -498,7 +498,10 @@ export function drawNeuronSurface(
       else ctx.lineTo(sx, sy);
     }
     ctx.closePath();
-    ctx.fillStyle = point.label ? colors.classA : colors.classB;
+    ctx.fillStyle = point.label ? colors.dotFillA : colors.dotFillB;
     ctx.fill();
+    ctx.lineWidth = POINT_STROKE_WIDTH * 0.8;
+    ctx.strokeStyle = point.label ? colors.dotEdgeA : colors.dotEdgeB;
+    ctx.stroke();
   });
 }
