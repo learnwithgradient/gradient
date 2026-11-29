@@ -570,6 +570,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   //   release, or when the pointer only sweeps across the edge.
   // * After a lecture video ends the plan opens and stays open.
   const collapseOnMainRef = useRef(false);
+  const planPaneRef = useRef(null);
   const lastPressRef = useRef(-Infinity);
   const lastPointerTypeRef = useRef("mouse");
   const edgeTimerRef = useRef(0);
@@ -619,8 +620,15 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
 
   const handleMainPointer = (event) => {
     if (!collapseOnMainRef.current || event.pointerType === "touch") return;
+    // Only a real move counts. Browsers also send pointer events with no
+    // movement when what's under a resting pointer changes (like new lesson
+    // content appearing), and those must not collapse the plan.
+    if (event.type !== "pointermove" || (event.movementX === 0 && event.movementY === 0)) return;
     // The plan toggle sits in the main area but belongs to the plan.
     if (event.target instanceof Element && event.target.closest(".lesson-card-plan-toggle")) return;
+    // Content can reach past its pane; the pointer has to be clear of the plan.
+    const planRect = planPaneRef.current?.getBoundingClientRect();
+    if (planRect && event.clientX <= planRect.right) return;
     collapseOnMainRef.current = false;
     setIsPlanCollapsed(true);
   };
@@ -655,7 +663,12 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
       dealIndex={dealIndex}
     >
       <div className={`lesson-card-split${isPlanCollapsed ? " is-plan-collapsed" : ""}`}>
-        <aside className="lesson-card-plan-pane" id={planRegionId} aria-label="Lesson plan">
+        <aside
+          ref={planPaneRef}
+          className="lesson-card-plan-pane"
+          id={planRegionId}
+          aria-label="Lesson plan"
+        >
           <div
             className={`lesson-card-plan-scroll-shell${
               planFadeState.top ? " has-top-fade" : ""
