@@ -39,6 +39,9 @@ const TOP_ROUTE_STATUSES = {
 const MAX_DEALT_CARDS = 18;
 const CARD_EXIT_MS = 720;
 const HISTORY_STACK_INDEX_KEY = "__gradientStackIndex";
+// Lesson pages aren't written yet, so every lesson shows the "Coming soon" card.
+// Set to true to render LessonCard again.
+const LESSON_PAGES_ENABLED = false;
 const WHITEBOARD_INTERACTIVE_SELECTOR =
   "button, a, input, textarea, select, [role='button'], .projector-topic-card";
 
@@ -112,6 +115,10 @@ function resolvePathStatus(pathname) {
 
   if (!matchedLesson) {
     return { status: "not-found", matchedLesson: null };
+  }
+
+  if (!LESSON_PAGES_ENABLED) {
+    return { status: "coming-soon", matchedLesson };
   }
 
   return { status: "lesson", matchedLesson };
