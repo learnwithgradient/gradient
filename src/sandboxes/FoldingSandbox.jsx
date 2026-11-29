@@ -336,10 +336,10 @@ const HEIGHT_LABEL_NAMES = {
   sigmoid: "\\sigma",
 };
 const HEIGHT_LABEL_EFFECTS = {
-  relu: "flattens everything below zero",
-  leaky: "makes everything below zero much shallower",
-  tanh: "squeezes it between a floor and a ceiling",
-  sigmoid: "squeezes it between 0 and 1",
+  relu: "$z$ with everything below zero flattened",
+  leaky: "$z$ with everything below zero made much shallower",
+  tanh: "$z$ squeezed between a floor and a ceiling",
+  sigmoid: "$z$ squeezed between 0 and 1",
 };
 
 const CROSSFADE_MS = 320;
@@ -893,13 +893,18 @@ function FoldingSandbox() {
         if (activation.isLinear) {
           return {
             title: "Height",
-            body: `${z}\n\nWithout an activation function, nothing changes it, so the height is just $z$.`,
+            body: `${z}\n\nWhat you see on the sheet is $z$ itself: without an activation function, nothing changes it.`,
           };
         }
         const name = HEIGHT_LABEL_NAMES[activationId];
         return {
           title: "Height",
-          body: `${z}\n\n$${name}(z)$ is what's left after ${activation.label} ${HEIGHT_LABEL_EFFECTS[activationId]}. So as the sheet folds, the height goes from $z$ to $${name}(z)$.`,
+          // Says what the sheet is showing right now: folded, the activation's
+          // output; unfolded, z itself.
+          body:
+            foldT > 0.5
+              ? `${z}\n\nWhat you see on the sheet is $${name}(z)$: ${HEIGHT_LABEL_EFFECTS[activationId]}.`
+              : `${z}\n\nWhat you see on the sheet is $z$ itself, before ${activation.label}.`,
         };
       }
       case "zero":
