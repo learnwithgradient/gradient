@@ -135,16 +135,19 @@ function Stepper({ label, tip, value, min, max, onChange }) {
 // Wiring diagram of the network. Hidden and output neurons are buttons that
 // choose which neuron the 3D view shows.
 function NetworkDiagram({ model, selected, onSelect }) {
-  const width = 280;
-  const height = 132;
-  const labelBand = 20;
+  // The viewBox hugs what's drawn (the outermost nodes and the labels), so the
+  // map's visible edges are its box edges and it can sit evenly in a corner.
+  const span = 248;
   const columns = model.sizes.length;
   const widest = Math.max(...model.sizes);
-  const spacing = Math.min(26, (height - labelBand - 16) / Math.max(1, widest - 1));
+  const spacing = Math.min(26, 96 / Math.max(1, widest - 1));
   const radius = Math.min(8, spacing * 0.36);
-  const xOf = (column) => 16 + (column * (width - 32)) / (columns - 1);
-  const yOf = (index, count) =>
-    (height - labelBand) / 2 + (index - (count - 1) / 2) * spacing;
+  const xOf = (column) => (column * span) / (columns - 1);
+  const yOf = (index, count) => (index - (count - 1) / 2) * spacing;
+  const pad = 1.5;
+  const nodeExtent = ((widest - 1) / 2) * spacing + radius + pad;
+  const labelY = nodeExtent + 16;
+  const viewBox = [-radius - pad, -nodeExtent, span + 2 * (radius + pad), nodeExtent + labelY + 3].join(" ");
 
   const edges = [];
   model.layers.forEach((layer, l) => {
@@ -172,7 +175,7 @@ function NetworkDiagram({ model, selected, onSelect }) {
   return (
     <svg
       className="fold-sandbox-diagram"
-      viewBox={`0 0 ${width} ${height}`}
+      viewBox={viewBox}
       role="group"
       aria-label="Network diagram. Choose a neuron to inspect."
     >
@@ -226,7 +229,7 @@ function NetworkDiagram({ model, selected, onSelect }) {
         <text
           key={`label-${column}`}
           x={xOf(column)}
-          y={height - 4}
+          y={labelY}
           textAnchor="middle"
           className="fold-sandbox-diagram-label"
         >
@@ -408,7 +411,8 @@ function FoldingSandbox() {
         viewport.clientWidth / SANDBOX_WIDTH,
         viewport.clientHeight / SANDBOX_HEIGHT
       );
-      sandbox.style.setProperty("--fold-scale", String(Math.max(scale, 0.01)));
+      // Set on the viewport so the sandbox and the corner map share it.
+      viewport.style.setProperty("--fold-scale", String(Math.max(scale, 0.01)));
       cancelAnimationFrame(frameId);
       frameId = requestAnimationFrame(() => {
         drawPlane();
@@ -613,10 +617,9 @@ function FoldingSandbox() {
   // right), the cause (one neuron's fold) left of its effect (the input
   // space), and every control in one centered bar along the bottom.
   return (
-    <div className="fold-sandbox-viewport" ref={viewportRef}>
     <div
-      ref={sandboxRef}
-      className="fold-sandbox"
+      className="fold-sandbox-viewport"
+      ref={viewportRef}
       role="group"
       aria-label="Folding space sandbox"
       onPointerMove={handleTipPointerMove}
@@ -625,10 +628,12 @@ function FoldingSandbox() {
       onFocus={handleTipFocus}
       onBlur={hideTip}
     >
+      {/* Sits in the card's top-left corner, the same distance from the top
+          and left edges, outside the centered sandbox layout. */}
       <div className="fold-sandbox-map">
         <NetworkDiagram model={model} selected={safeSelected} onSelect={setSelected} />
       </div>
-
+    <div ref={sandboxRef} className="fold-sandbox">
       <div className="fold-sandbox-stage">
         <figure className="fold-sandbox-panel">
           <div className="fold-sandbox-canvas-shell">

@@ -3,6 +3,9 @@
   --info-card-gap: clamp(0.38rem, 1cqw, 0.68rem);
   --lesson-card-toggle-size: clamp(1.38rem, 3.05cqw, 1.76rem);
   --lesson-card-toggle-edge-gap: clamp(0.78rem, 1.1vw, 1.05rem);
+  /* Corner-aligned content sits this far from the card's two edges, past the
+     plan toggle that occupies the corner itself. */
+  --lesson-card-corner-inset: calc(var(--lesson-card-toggle-edge-gap) * 2);
   --lesson-card-frame-width: 3px;
   --lesson-card-toggle-bleed-compensation: 0px;
   --lesson-card-divider-y-inset: clamp(0.48rem, 1.15cqw, 0.82rem);

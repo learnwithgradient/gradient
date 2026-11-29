@@ -8,15 +8,18 @@
    that is scaled as a whole to fit. Card and fullscreen show the same
    arrangement at different sizes, with nothing reflowing between them. */
 .fold-sandbox-viewport {
+  --fold-scale: 1;
   position: relative;
   flex: 1 1 auto;
   align-self: stretch;
   min-width: 0;
   min-height: 0;
+  font-family: var(--font-body);
+  color: var(--text);
+  user-select: none;
 }
 
 .fold-sandbox {
-  --fold-scale: 1;
   position: absolute;
   left: 50%;
   top: 50%;
@@ -27,27 +30,31 @@
   transform-origin: center;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
-    "map"
     "stage"
     "controls";
   row-gap: 12px;
-  padding: 14px 16px 10px;
+  /* The top band is left free for the corner map. */
+  padding: 112px 16px 10px;
   text-align: left;
-  font-family: var(--font-body);
-  color: var(--text);
-  user-select: none;
 }
 
-/* ── Network map, top left ── */
+/* ── Network map, in the card's top-left corner ── */
 
+/* Its drawn edges sit --lesson-card-corner-inset from the card's top and left
+   edges (the formula undoes the card frame, the card padding and the 1px
+   plan divider between them). It scales with the sandbox. */
 .fold-sandbox-map {
-  grid-area: map;
-  justify-self: start;
-  width: 210px;
-  /* Clear of the lesson plan toggle in the card's top-left corner. */
-  margin-left: 28px;
+  position: absolute;
+  z-index: 1;
+  left: calc(
+    var(--lesson-card-corner-inset) - var(--lesson-card-frame-width) - var(--info-card-padding-resolved) - 1px
+  );
+  top: calc(var(--lesson-card-corner-inset) - var(--lesson-card-frame-width) - var(--info-card-padding-resolved));
+  width: calc(200px * var(--fold-scale));
+  /* Stays in the corner in fullscreen too (see InfoCard's extra space). */
+  translate: calc(-1 * var(--info-card-extra-x, 0px)) calc(-1 * var(--info-card-extra-y, 0px));
 }
 
 .fold-sandbox-diagram {
