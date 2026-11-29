@@ -70,9 +70,12 @@ const GRID_WIDTH = 1;
 const FRAME_WIDTH = 2;
 const POINT_RADIUS = 3.2;
 const POINT_STROKE_WIDTH = 1.1;
-const BOUNDARY_WIDTH = 2.6;
-const CREASE_WIDTH = 2.4;
-const CREASE_DASH = [7, 4];
+// The decision line and the selected crease share the frame's weight, so no
+// line inside a view looks heavier than the view's own border.
+const BOUNDARY_WIDTH = FRAME_WIDTH;
+const CREASE_WIDTH = FRAME_WIDTH;
+// Other neurons' creases are thin and dashed; the selected one is solid cyan.
+const OTHER_CREASE_DASH = [4, 3];
 // Surface cells per grid square; the sheet's grid lines land on cell edges.
 const SURFACE_CELLS_PER_GRID = 6;
 
@@ -105,14 +108,56 @@ export function prepareCanvas(canvas) {
   return { ctx, width: layoutWidth, height: layoutHeight };
 }
 
-function strokeSegments(ctx, segments, toScreen) {
-  ctx.beginPath();
-  for (let k = 0; k < segments.length; k += 4) {
-    const [x1, y1] = toScreen(segments[k], segments[k + 1]);
-    const [x2, y2] = toScreen(segments[k + 2], segments[k + 3]);
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
+// Joins contour segments that share an end into polylines ([[x, y], ...]),
+// so a dash pattern runs along a whole line instead of restarting on each
+// tiny segment (which makes dashes look solid).
+function chainSegments(segments) {
+  const count = segments.length / 4;
+  const key = (x, y) => `${Math.round(x * 1e6)},${Math.round(y * 1e6)}`;
+  const pointOf = (segment, end) => [segments[segment * 4 + end * 2], segments[segment * 4 + end * 2 + 1]];
+  const ends = new Map();
+  for (let segment = 0; segment < count; segment += 1) {
+    for (let end = 0; end < 2; end += 1) {
+      const k = key(...pointOf(segment, end));
+      if (!ends.has(k)) ends.set(k, []);
+      ends.get(k).push(segment * 2 + end);
+    }
   }
+  const used = new Uint8Array(count);
+  // Follows unused segments from a point, collecting the points it reaches.
+  const follow = (point) => {
+    const reached = [];
+    let current = point;
+    for (;;) {
+      const next = (ends.get(key(...current)) || []).find((id) => !used[id >> 1]);
+      if (next === undefined) return reached;
+      used[next >> 1] = 1;
+      current = pointOf(next >> 1, 1 - (next & 1));
+      reached.push(current);
+    }
+  };
+  const lines = [];
+  for (let segment = 0; segment < count; segment += 1) {
+    if (used[segment]) continue;
+    used[segment] = 1;
+    const start = pointOf(segment, 0);
+    const end = pointOf(segment, 1);
+    const backward = follow(start).reverse();
+    lines.push([...backward, start, end, ...follow(end)]);
+  }
+  return lines;
+}
+
+// Strokes contour segments as continuous lines, mapped to the screen by toScreen.
+function strokeContour(ctx, segments, toScreen) {
+  ctx.beginPath();
+  chainSegments(segments).forEach((line) => {
+    line.forEach(([x, y], k) => {
+      const [sx, sy] = toScreen(x, y);
+      if (k === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    });
+  });
   ctx.stroke();
 }
 
@@ -180,14 +225,15 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
   const activation = ACTIVATIONS[model.activation];
   const hiddenLayers = model.layers.slice(0, -1);
 
-  // Every hidden neuron's crease: where its input crosses zero.
+  // Every hidden neuron's crease: where its input crosses zero. Dashed, so
+  // they never read as the grid's solid lines.
   if (!activation.isLinear) {
     ctx.strokeStyle = "rgba(31, 28, 24, 0.32)";
     ctx.lineWidth = 1;
-    ctx.setLineDash(activation.creases ? [] : [2, 3]);
+    ctx.setLineDash(OTHER_CREASE_DASH);
     hiddenLayers.forEach((layer, l) => {
       for (let j = 0; j < layer.fanOut; j += 1) {
-        strokeSegments(ctx, zeroContour(grid.pre[l], FIELD_RES, extent, layer.fanOut, j), toScreen);
+        strokeContour(ctx, zeroContour(grid.pre[l], FIELD_RES, extent, layer.fanOut, j), toScreen);
       }
     });
     ctx.setLineDash([]);
@@ -197,20 +243,18 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
     const layer = model.layers[selected.layer];
     ctx.strokeStyle = colors.highlight;
     ctx.lineWidth = CREASE_WIDTH;
-    ctx.setLineDash(CREASE_DASH);
-    strokeSegments(
+    strokeContour(
       ctx,
       zeroContour(grid.pre[selected.layer], FIELD_RES, extent, layer.fanOut, selected.index),
       toScreen
     );
-    ctx.setLineDash([]);
   }
 
   // Decision boundary.
   ctx.strokeStyle = colors.ink;
   ctx.lineWidth = BOUNDARY_WIDTH;
   ctx.lineCap = "round";
-  strokeSegments(ctx, zeroContour(logits, FIELD_RES, extent), toScreen);
+  strokeContour(ctx, zeroContour(logits, FIELD_RES, extent), toScreen);
 
   points.forEach((point) => {
     const [px, py] = toScreen(point.x, point.y);
@@ -471,16 +515,7 @@ export function drawNeuronSurface(
     isOutput || !activation.isLinear ? zeroContour(raw, n, 1, layer.fanOut, selected.index) : [];
   ctx.strokeStyle = isOutput ? colors.ink : colors.highlight;
   ctx.lineWidth = isOutput ? BOUNDARY_WIDTH : CREASE_WIDTH;
-  ctx.setLineDash(isOutput ? [] : CREASE_DASH);
-  ctx.beginPath();
-  for (let k = 0; k < crease.length; k += 4) {
-    const [x1, y1] = project(crease[k], crease[k + 1], creaseHeight);
-    const [x2, y2] = project(crease[k + 2], crease[k + 3], creaseHeight);
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-  }
-  ctx.stroke();
-  ctx.setLineDash([]);
+  strokeContour(ctx, crease, (x, y) => project(x, y, creaseHeight));
 
   // The same data points as the input space, painted onto the sheet. Each dot
   // is a circle of one fixed size lying flat against the sheet at its point
