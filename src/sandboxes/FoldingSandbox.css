@@ -99,11 +99,19 @@
 .fold-sandbox-stage {
   --fold-arrow-width: 2.4rem;
   --fold-stage-gap: 26px;
-  /* Square views, sized to fit the stage with room to spare and capped. */
+  /* The input square's size. The sheet on the left is drawn at the same size,
+     and its view is wider and taller than the square (by the ratios below,
+     √2 and √(2 + 0.7²) with a little room for strokes) so the sheet still fits
+     when it's turned to its widest. */
+  --fold-surface-width-ratio: 1.45;
+  --fold-surface-height-ratio: 1.62;
   --fold-panel-size: min(
     26rem,
-    calc((100cqw - var(--fold-arrow-width) - 2 * var(--fold-stage-gap)) / 2 * 0.9),
-    calc(100cqh * 0.92)
+    calc(
+      (100cqw - var(--fold-arrow-width) - 2 * var(--fold-stage-gap)) /
+        (1 + var(--fold-surface-width-ratio))
+    ),
+    calc(100cqh / var(--fold-surface-height-ratio))
   );
   grid-area: stage;
   container-type: size;
@@ -121,10 +129,18 @@
   margin: 0;
 }
 
+.fold-sandbox-panel.is-surface {
+  width: calc(var(--fold-panel-size) * var(--fold-surface-width-ratio));
+}
+
 .fold-sandbox-canvas-shell {
   position: relative;
   width: 100%;
   aspect-ratio: 1;
+}
+
+.fold-sandbox-canvas-shell.is-surface {
+  aspect-ratio: var(--fold-surface-width-ratio) / var(--fold-surface-height-ratio);
 }
 
 .fold-sandbox-canvas {
@@ -133,17 +149,6 @@
   display: block;
   width: 100%;
   height: 100%;
-}
-
-/* The 3D view keeps one scale at every angle, so its canvas leaves room for
-   the sheet turned to its widest. It reaches a little past its panel, into
-   the gap before the arrow, so the sheet isn't drawn smaller than it needs to
-   be. */
-.fold-sandbox-canvas-shell.is-surface .fold-sandbox-canvas {
-  /* Explicit sizes: a canvas sized "auto" grows with its own pixel buffer. */
-  inset: -6% auto auto -6%;
-  width: 112%;
-  height: 112%;
 }
 
 /* Holds the previous picture for a crossfade; never takes the pointer. */

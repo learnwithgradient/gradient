@@ -449,6 +449,8 @@ function FoldingSandbox() {
       foldT: latest.foldT,
       yaw: viewRef.current.yaw,
       elevation: viewRef.current.elevation,
+      // The sheet is drawn exactly as big as the input square beside it.
+      unitScale: planeCanvasRef.current ? planeCanvasRef.current.offsetWidth / 2 : undefined,
     });
   }, []);
 
@@ -831,7 +833,7 @@ function FoldingSandbox() {
       </div>
     <div ref={sandboxRef} className="fold-sandbox">
       <div className="fold-sandbox-stage">
-        <figure className="fold-sandbox-panel">
+        <figure className="fold-sandbox-panel is-surface">
           <div className="fold-sandbox-canvas-shell is-surface">
             <canvas
               ref={surfaceCanvasRef}

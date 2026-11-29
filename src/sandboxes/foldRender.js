@@ -274,11 +274,16 @@ const SHEET_MAX_HEIGHT = 0.7;
 
 // Camera: yaw spins around the vertical axis, elevation tilts toward a top-down
 // view. The scale never changes with the angle, so turning the sheet never
-// makes it grow or shrink: it's set once so the box the sheet can occupy (the
+// makes it grow or shrink. It's `unitScale` (layout pixels per unit) when
+// given, which the sandbox sets so the sheet is exactly as big as the input
+// square beside it; otherwise it's set so the box the sheet can occupy (the
 // unit square with heights up to ±SHEET_MAX_HEIGHT) fits the canvas at every
 // angle. Seen from any yaw the square spans at most ±√2 across, and from any
 // elevation the box spans at most ±√(2 + SHEET_MAX_HEIGHT²) up and down.
-function makeProjector(yaw, elevation, width, height) {
+export const SURFACE_HALF_ACROSS = Math.SQRT2;
+export const SURFACE_HALF_UP = Math.hypot(Math.SQRT2, SHEET_MAX_HEIGHT);
+
+function makeProjector(yaw, elevation, width, height, unitScale) {
   const cosYaw = Math.cos(yaw);
   const sinYaw = Math.sin(yaw);
   const cosElev = Math.cos(elevation);
@@ -289,9 +294,9 @@ function makeProjector(yaw, elevation, width, height) {
     return { rx, up: ry * sinElev + h * cosElev, depth: ry * cosElev - h * sinElev };
   };
 
-  const halfAcross = Math.SQRT2;
-  const halfUp = Math.hypot(Math.SQRT2, SHEET_MAX_HEIGHT);
-  const scale = Math.min((width * 0.98) / (2 * halfAcross), (height * 0.98) / (2 * halfUp));
+  const scale =
+    unitScale ||
+    Math.min((width * 0.98) / (2 * SURFACE_HALF_ACROSS), (height * 0.98) / (2 * SURFACE_HALF_UP));
   // The box is symmetric around its center, so its picture is centered too.
   const cx = width / 2;
   const cy = height / 2;
@@ -313,13 +318,13 @@ function shade(rgb, brightness) {
 // its activation, so the part below zero visibly folds flat.
 export function drawNeuronSurface(
   canvas,
-  { model, points, extent, selected, foldT, yaw, elevation, palette }
+  { model, points, extent, selected, foldT, yaw, elevation, palette, unitScale }
 ) {
   const colors = resolvePalette(palette);
   const { ctx, width, height } = prepareCanvas(canvas);
   ctx.clearRect(0, 0, width, height);
 
-  const project = makeProjector(yaw, elevation, width, height);
+  const project = makeProjector(yaw, elevation, width, height, unitScale);
   const isOutput = selected.layer === model.layers.length - 1;
   const layer = model.layers[selected.layer];
   const activation = ACTIVATIONS[model.activation];
