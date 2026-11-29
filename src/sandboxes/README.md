@@ -62,6 +62,11 @@ with as few moving parts as possible.
   flat." Avoid jargon like "pre-activation" or "input space"; say "the
   square on the right". Name the classes "Class 1" and "Class 2", written in
   their own colors.
+- Where an idea is abstract, add a simple everyday analogy (no activation is
+  like stacking ramps; ReLU is like pressing a sheet of paper onto a table).
+- Explain, never coach: don't tell learners what to try ("add layers").
+  State what happens ("Small networks get stuck here.") and let them work
+  out the fix.
 
 ## Math is typeset like LaTeX
 
