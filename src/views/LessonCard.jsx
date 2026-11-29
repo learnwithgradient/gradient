@@ -18,6 +18,7 @@ const DOCUMENT_PLACEHOLDER_BODY = "Document body text placeholder.";
 const SCROLL_FADE_EDGE_TOLERANCE_PX = 2;
 const YOUTUBE_EMBED_ORIGIN = "https://www.youtube.com";
 const YOUTUBE_STATE_ENDED = 0;
+const PLAN_COLLAPSE_DELAY_MS = 500;
 
 function getVideoDisplayTitle(video, metadataByWatchUrl, lesson) {
   return metadataByWatchUrl[video.watchUrl]?.title ?? video.fallbackTitle ?? lesson.subtopic;
@@ -373,6 +374,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   const [selectedVideoId, setSelectedVideoId] = useState(playlist[0]?.id ?? null);
   const [metadataByWatchUrl, setMetadataByWatchUrl] = useState({});
   const [isPlanCollapsed, setIsPlanCollapsed] = useState(false);
+  const planCollapseTimerRef = useRef(0);
   const planScrollerRef = useRef(null);
   const planRegionId = useId();
   const [planFadeState, setPlanFadeState] = useState({ top: false, bottom: false });
@@ -494,19 +496,27 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     .filter(Boolean)
     .join(" ");
 
+  useEffect(() => () => window.clearTimeout(planCollapseTimerRef.current), []);
+
   const handlePlanToggle = () => {
+    window.clearTimeout(planCollapseTimerRef.current);
     setIsPlanCollapsed((currentIsPlanCollapsed) => !currentIsPlanCollapsed);
   };
 
-  // Lectures get the whole card; the plan comes back when the video ends.
+  // Lectures get the whole card: switch to the lecture first, then tuck the
+  // plan away a beat later. The plan comes back when the video ends.
   const handlePlanSelect = (entry) => {
+    window.clearTimeout(planCollapseTimerRef.current);
     setSelectedVideoId(entry.id);
     if (entry.kind === "video") {
-      setIsPlanCollapsed(true);
+      planCollapseTimerRef.current = window.setTimeout(() => {
+        setIsPlanCollapsed(true);
+      }, PLAN_COLLAPSE_DELAY_MS);
     }
   };
 
   const handleVideoEnded = () => {
+    window.clearTimeout(planCollapseTimerRef.current);
     setIsPlanCollapsed(false);
   };
 
