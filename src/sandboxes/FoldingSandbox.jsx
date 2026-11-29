@@ -1,6 +1,4 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import katex from "katex";
 import {
   ACTIVATIONS,
   ACTIVATION_IDS,
@@ -14,15 +12,32 @@ import {
   getAccuracy,
   trainSteps,
 } from "./foldNet";
+import { drawInputSpace, drawNeuronGraph, drawNeuronSurface, drawNumberLine } from "./foldRender";
 import {
-  drawInputSpace,
-  drawNeuronGraph,
-  drawNeuronSurface,
-  drawNumberLine,
-  layoutMathLabel,
-} from "./foldRender";
-// KaTeX's fonts, for axis labels typeset the way LaTeX sets them.
-import "katex/dist/katex.min.css";
+  AccuracyReadout,
+  ChoiceGroup,
+  MathLabel,
+  NetworkDiagram,
+  Stepper,
+  Tooltip,
+  crossfadeCanvas,
+  getNeuronLabel,
+  mapRectOnCanvas,
+  neuronFormula,
+  toCanvasLayoutPoint,
+  useSandboxScale,
+  useSandboxTooltip,
+} from "./sandboxUI";
+import {
+  ACTIVATION_SHORT_LABELS,
+  ACTIVATION_TIPS,
+  DATASET_TIPS,
+  HEIGHT_LABEL_EFFECTS,
+  HEIGHT_LABEL_NAMES,
+  LINE_ACTIVATION_TIPS,
+  LINE_DATASET_TIPS,
+  RERUN_TIP,
+} from "./foldCopy";
 
 const EXTENT = 1.2;
 const STEPS_PER_FRAME = 2;
@@ -32,399 +47,11 @@ const FIT_LOSS = 0.01;
 // While training, the map re-renders this often so its weight lines follow along.
 const MAP_REFRESH_FRAMES = 6;
 const FOLD_ANIMATION_MS = 1100;
-const TOOLTIP_DELAY_MS = 280;
 // The sandbox's fixed layout size, in CSS pixels before scaling. Keep in sync
 // with .fold-sandbox in FoldingSandbox.css.
 const SANDBOX_WIDTH = 740;
 const SANDBOX_HEIGHT = 540;
 
-const ACTIVATION_SHORT_LABELS = { leaky: "Leaky" };
-
-// Explanations live in hover tooltips so the sandbox itself stays nearly
-// text-free (see README.md). They're written for beginners: plain words that
-// walk through the reasoning one step at a time ("this, so that, which means").
-const DATASET_TIPS = {
-  split:
-    "{Class 1} and {Class 2} sit on opposite sides, so one straight line can separate them. That means even a network without an activation function can get this one right.",
-  xor: "{Class 1} and {Class 2} each sit in opposite corners, so no single straight line can separate them. The network has to fold space to get this one right.",
-  circle:
-    "{Class 1} is surrounded by {Class 2}, so a straight line won't work. The network has to fold space enough to draw a loop around the middle.",
-  spiral:
-    "{Class 1} and {Class 2} wind around each other, so the network has to fold space many times to pull them apart. Small networks get stuck here.",
-};
-
-// The same, for the one-input sandbox, where the points sit on a number line.
-const LINE_DATASET_TIPS = {
-  split:
-    "{Class 1} is on the left and {Class 2} is on the right, so the network only has to split the line in one place. That means even a network without an activation function can get this one right.",
-  middle:
-    "{Class 1} sits in the middle with {Class 2} on both sides, so the network has to split the line in two places. A straight line can only cross zero once, so the network has to bend it to get this one right.",
-  stripes:
-    "{Class 1} and {Class 2} take turns along the line, so the network has to split it in many places. That takes a lot of bends, so small networks get stuck here.",
-};
-
-const RERUN_TIP = "\n\nYou can click it again to start over with new random {weights}.";
-
-// Each one says what the activation does, then its formula on its own
-// centered line ("The formula for sigmoid is $$…$$"), like a displayed
-// equation in LaTeX.
-const ACTIVATION_TIPS = {
-  none: "Without an activation function, each neuron passes on $z$, the sum of everything feeding into it, unchanged. The formula is just $$f(z) = z.$$ So each neuron is just a flat, tilted sheet. Adding flat sheets together is like stacking ramps. You only ever get another flat ramp, just tilted a new way. So however many layers you add, the network can only draw one straight line.",
-  relu: "ReLU flattens everything below zero. The formula for ReLU is $$\\mathrm{ReLU}(z) = \\max(0, z).$$ It's like pressing a tilted sheet of paper onto a table. The part that would go under the table lies flat on it, and the sheet creases where it meets the table. Later layers fold the already-folded sheet again, so their creases can bend.",
-  leaky:
-    "Leaky ReLU is like ReLU, but instead of flattening everything below zero, it just makes it much shallower. The formula for Leaky ReLU is $$\\mathrm{LeakyReLU}(z) = \\max(0.1z, z).$$ So there's still a crease, but nothing gets squashed completely flat.",
-  tanh: "Tanh squeezes each neuron's sheet between a floor and a ceiling. The formula for tanh is $$\\tanh(z) = \\frac{e^{z} - e^{-z}}{e^{z} + e^{-z}}.$$ Instead of a sharp crease, the sheet bends smoothly, so the dividing line comes out curved with no sharp corners.",
-  sigmoid:
-    "Sigmoid bends smoothly like Tanh, but squeezes every value between 0 and 1. The formula for sigmoid is $$\\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That makes the sheets flatter, so the network usually learns more slowly.",
-  gelu: "GELU is like a smooth ReLU. Instead of a sharp crease, it rounds the bend, and just below zero it dips a little before flattening out. The formula for GELU is $$\\mathrm{GELU}(z) = z\\,\\Phi(z),$$ where $\\Phi(z)$ is how much of a bell curve lies to the left of $z$. It's what most language models, like GPT, use.",
-  silu: "SiLU, also called Swish, is another smooth ReLU, with almost the same shape as GELU. The formula for SiLU is $$\\mathrm{SiLU}(z) = z\\,\\sigma(z),$$ which is $z$ times the sigmoid of $z$. It's the activation inside SwiGLU, the layer that models like LLaMA use.",
-};
-
-// The activations, for the one-input sandbox, where each neuron is a line.
-const LINE_ACTIVATION_TIPS = {
-  none: "Without an activation function, each neuron passes on $z$, the sum of everything feeding into it, unchanged. The formula is just $$f(z) = z.$$ So each neuron's graph is a straight line. Adding straight lines together is like stacking ramps. You only ever get another straight ramp, so the network can only split the number line in one place.",
-  relu: "ReLU flattens everything below zero. The formula for ReLU is $$\\mathrm{ReLU}(z) = \\max(0, z).$$ So each neuron's straight line gets one bend where it crosses zero, like a hockey stick. Adding bent lines together lets the network's answer go up and down, so it can cross zero in many places.",
-  leaky:
-    "Leaky ReLU is like ReLU, but instead of flattening everything below zero, it just makes it much shallower. The formula for Leaky ReLU is $$\\mathrm{LeakyReLU}(z) = \\max(0.1z, z).$$ So each line still bends, but nothing gets squashed completely flat.",
-  tanh: "Tanh squeezes each neuron's line between a floor and a ceiling. The formula for tanh is $$\\tanh(z) = \\frac{e^{z} - e^{-z}}{e^{z} + e^{-z}}.$$ Instead of bending sharply, the line curves smoothly, like a stretched-out letter S.",
-  sigmoid:
-    "Sigmoid curves smoothly like Tanh, but squeezes every value between 0 and 1. The formula for sigmoid is $$\\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That makes the curves flatter, so the network usually learns more slowly.",
-  gelu: "GELU is like a smooth ReLU. Instead of a sharp bend, it rounds the corner, and just below zero it dips a little before flattening out. The formula for GELU is $$\\mathrm{GELU}(z) = z\\,\\Phi(z),$$ where $\\Phi(z)$ is how much of a bell curve lies to the left of $z$. It's what most language models, like GPT, use.",
-  silu: "SiLU, also called Swish, is another smooth ReLU, with almost the same shape as GELU. The formula for SiLU is $$\\mathrm{SiLU}(z) = z\\,\\sigma(z),$$ which is $z$ times the sigmoid of $z$. It's the activation inside SwiGLU, the layer that models like LLaMA use.",
-};
-
-function getNeuronLabel(selected, outputLayer) {
-  if (selected.layer === outputLayer) return "Output";
-  return `Layer ${selected.layer + 1}, Neuron ${selected.index + 1}`;
-}
-
-// One labelled multiple-choice section of the control bar.
-const PILL_LEAD_MS = 360;
-const PILL_TRAIL_DELAY_MS = 70;
-const PILL_EASE = "cubic-bezier(0.3, 1.45, 0.55, 1)";
-
-// The selected option's pill. When the choice changes it slides over with a
-// rubber-band feel: the edge facing the new option sets off first, the other
-// follows a beat later, so the pill stretches toward its target and both
-// edges overshoot slightly before settling.
-function SlidingPill({ value }) {
-  const pillRef = useRef(null);
-  const [box, setBox] = useState(null);
-
-  useLayoutEffect(() => {
-    const container = pillRef.current?.parentElement;
-    const active = container?.querySelector(`[data-choice="${CSS.escape(String(value))}"]`);
-    if (!container || !active) return;
-    const left = active.offsetLeft;
-    const right = container.clientWidth - (active.offsetLeft + active.offsetWidth);
-    setBox((previous) => ({
-      left,
-      right,
-      direction: previous ? Math.sign(left - previous.left) : 0,
-    }));
-  }, [value]);
-
-  let transition = "none";
-  if (box && box.direction !== 0) {
-    const leading = box.direction > 0 ? "right" : "left";
-    const trailing = box.direction > 0 ? "left" : "right";
-    transition = `${leading} ${PILL_LEAD_MS}ms ${PILL_EASE}, ${trailing} ${PILL_LEAD_MS}ms ${PILL_EASE} ${PILL_TRAIL_DELAY_MS}ms`;
-  }
-
-  return (
-    <span
-      ref={pillRef}
-      className="fold-sandbox-choice-pill"
-      style={box ? { left: box.left, right: box.right, transition } : { visibility: "hidden" }}
-      aria-hidden="true"
-    />
-  );
-}
-
-function ChoiceGroup({ label, tipPrefix, options, value, onChange, onReselect }) {
-  return (
-    <div
-      className="fold-sandbox-section"
-      role="group"
-      aria-label={label}
-      data-tip={`${tipPrefix}:${value}`}
-    >
-      <span className="fold-sandbox-section-label">{label}</span>
-      <div className="fold-sandbox-choices">
-        <SlidingPill value={value} />
-        {options.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            className={`fold-sandbox-choice${option.id === value ? " is-active" : ""}`}
-            aria-pressed={option.id === value}
-            data-tip={`${tipPrefix}:${option.id}`}
-            data-choice={option.id}
-            onClick={() => (option.id === value ? onReselect?.() : onChange(option.id))}
-          >
-            <span className="fold-sandbox-choice-label">{option.label}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function Stepper({ label, tip, value, min, max, onChange }) {
-  return (
-    <div className="fold-sandbox-section" role="group" aria-label={label} data-tip={tip}>
-      <span className="fold-sandbox-section-label">{label}</span>
-      <div className="fold-sandbox-choices">
-        <button
-          type="button"
-          className="fold-sandbox-choice"
-          aria-label={`Fewer ${label.toLowerCase()}`}
-          disabled={value <= min}
-          onClick={() => onChange(value - 1)}
-        >
-          −
-        </button>
-        <span key={value} className="fold-sandbox-stepper-value" aria-live="polite">
-          {value}
-        </span>
-        <button
-          type="button"
-          className="fold-sandbox-choice"
-          aria-label={`More ${label.toLowerCase()}`}
-          disabled={value >= max}
-          onClick={() => onChange(value + 1)}
-        >
-          +
-        </button>
-      </div>
-    </div>
-  );
-}
-
-// The training accuracy in the grid's corner, in the site's title font. The
-// number glides to each new value rather than jumping.
-function AccuracyReadout({ value }) {
-  const [shown, setShown] = useState(value ?? 0);
-  const shownRef = useRef(shown);
-  shownRef.current = shown;
-  useEffect(() => {
-    if (value === null) return undefined;
-    const from = shownRef.current;
-    const start = performance.now();
-    let frame = 0;
-    const step = (now) => {
-      const progress = Math.min(1, (now - start) / ACCURACY_GLIDE_MS);
-      const eased = 1 - (1 - progress) ** 3;
-      setShown(from + (value - from) * eased);
-      if (progress < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [value]);
-  return (
-    <span
-      className={`fold-sandbox-accuracy${value === null ? " is-waiting" : ""}`}
-      data-tip="accuracy"
-      aria-label={value === null ? undefined : `Training accuracy ${Math.floor(value * 100 + 1e-6)} percent`}
-    >
-      {Math.floor(shown * 100 + 1e-6)}%
-    </span>
-  );
-}
-
-const ACCURACY_GLIDE_MS = 260;
-
-// ŷ (LaTeX's \hat{y}) from KaTeX's fonts, as fractions of the font size: the
-// italic y's ink runs 0.019 to 0.496 across, and from 0.442 above to 0.205
-// below the baseline; the hat (ˆ) sits 0.0506 right of the y's origin (LaTeX's
-// accent skew for y), its ink reaching 0.694 above the baseline. Together
-// their ink is centered 0.2575 right of the y's origin and 0.2445 above the
-// baseline.
-const Y_HAT = { inkCenterX: 0.2575, inkCenterAboveBaseline: 0.2445, hatOffset: 0.0506 };
-
-// An axis label typeset the way LaTeX sets it ($x_1$): an italic math x with
-// a smaller upright subscript, in KaTeX's fonts (see .fold-math).
-function MathLabel({ base, sub }) {
-  return (
-    <span className="fold-math">
-      <span className="fold-math-base">{base}</span>
-      {sub ? <span className="fold-math-sub">{sub}</span> : null}
-    </span>
-  );
-}
-
-
-// Wiring diagram of the network. Hidden and output neurons are buttons that
-// choose which neuron the 3D view shows. Neurons that are off everywhere in
-// the input space fade, along with the lines they feed.
-export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
-  const fadeIf = (isOff, color) =>
-    isOff ? `color-mix(in srgb, ${color} 40%, var(--surface))` : color;
-  // The viewBox hugs what's drawn (the outermost nodes and the labels), so the
-  // map's visible edges are its box edges and it can sit evenly in a corner.
-  const span = 248;
-  const columns = model.sizes.length;
-  const widest = Math.max(...model.sizes);
-  const spacing = Math.min(26, 96 / Math.max(1, widest - 1));
-  const radius = Math.min(8, spacing * 0.36);
-  // Input squares are a little bigger than the neurons' circles, and the
-  // output neuron (ŷ) is as wide as an input square.
-  const inputHalf = radius * 1.2;
-  const outputRadius = inputHalf;
-  const xOf = (column) => (column * span) / (columns - 1);
-  const yOf = (index, count) => (index - (count - 1) / 2) * spacing;
-  const pad = 1.5;
-  const inputCount = model.sizes[0];
-  const nodeExtent =
-    Math.max(((widest - 1) / 2) * spacing + radius, ((inputCount - 1) / 2) * spacing + inputHalf) + pad;
-  const labelY = nodeExtent + 16;
-  const viewBox = [
-    -inputHalf - pad,
-    -nodeExtent,
-    span + inputHalf + outputRadius + 2 * pad,
-    nodeExtent + labelY + 3,
-  ].join(" ");
-
-  const edges = [];
-  model.layers.forEach((layer, l) => {
-    for (let j = 0; j < layer.fanOut; j += 1) {
-      for (let i = 0; i < layer.fanIn; i += 1) {
-        const weight = layer.W[j * layer.fanIn + i];
-        const strength = Math.min(1, Math.abs(weight) / 2);
-        const isFromOff = l > 0 && offNeurons.has(`${l - 1}:${i}`);
-        edges.push(
-          <line
-            key={`${l}-${j}-${i}`}
-            className={`fold-sandbox-diagram-edge${isFromOff ? " is-off" : ""}`}
-            x1={xOf(l)}
-            y1={yOf(i, layer.fanIn)}
-            x2={xOf(l + 1)}
-            y2={yOf(j, layer.fanOut)}
-            style={{ stroke: weight < 0 ? "var(--negative)" : "var(--positive)" }}
-            strokeOpacity={0.16 + 0.55 * strength}
-            strokeWidth={0.5 + 1.7 * strength}
-          />
-        );
-      }
-    }
-  });
-
-  return (
-    <svg
-      className="fold-sandbox-diagram"
-      viewBox={viewBox}
-      role="group"
-      aria-label="Network diagram. Choose a neuron to inspect."
-      data-tip="map"
-    >
-      {edges}
-      {Array.from({ length: inputCount }, (_, i) => (
-        <rect
-          key={`input-${i}`}
-          x={xOf(0) - inputHalf}
-          y={yOf(i, inputCount) - inputHalf}
-          width={inputHalf * 2}
-          height={inputHalf * 2}
-          rx={2}
-          style={{ fill: "var(--surface)", stroke: "var(--line)" }}
-          strokeWidth={1.5}
-          data-tip={`input:${i}`}
-        />
-      ))}
-      {/* x₁ and x₂ in the input squares, typeset like LaTeX and centered as
-          a whole (subscript included) by their ink. */}
-      {Array.from({ length: inputCount }, (_, i) => {
-        const sub = String(i + 1);
-        const layout = layoutMathLabel({ base: "x", sub }, inputHalf * 1.3);
-        const cx = xOf(0);
-        const cy = yOf(i, inputCount);
-        return (
-          <g key={`input-label-${i}`} className="fold-sandbox-diagram-input-label">
-            <text
-              x={cx + layout.base.x}
-              y={cy + layout.base.y}
-              className="fold-math-base"
-              style={{ fontSize: layout.base.size }}
-            >
-              x
-            </text>
-            <text x={cx + layout.sub.x} y={cy + layout.sub.y} style={{ fontSize: layout.sub.size }}>
-              {sub}
-            </text>
-          </g>
-        );
-      })}
-      {model.layers.map((layer, l) =>
-        Array.from({ length: layer.fanOut }, (_, j) => {
-          const isSelected = selected.layer === l && selected.index === j;
-          const isOff = offNeurons.has(`${l}:${j}`);
-          const isOutput = l === model.layers.length - 1;
-          const label = isOutput ? "Output" : `Layer ${l + 1}, neuron ${j + 1}`;
-          return (
-            <circle
-              key={`${l}-${j}`}
-              className={`fold-sandbox-diagram-node${isOff ? " is-off" : ""}`}
-              cx={xOf(l + 1)}
-              cy={yOf(j, layer.fanOut)}
-              r={isOutput ? outputRadius : radius}
-              // An off neuron fades by mixing its colors toward the paper,
-              // not by turning see-through, so the lines under it stay hidden.
-              style={{
-                fill: isSelected ? fadeIf(isOff, "var(--highlight)") : "var(--surface)",
-                stroke: fadeIf(isOff, "var(--line)"),
-              }}
-              strokeWidth={1.6}
-              role="button"
-              tabIndex={0}
-              aria-label={label}
-              aria-pressed={isSelected}
-              data-tip={`node:${l}:${j}`}
-              onClick={() => onSelect({ layer: l, index: j })}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" || event.key === " ") {
-                  event.preventDefault();
-                  onSelect({ layer: l, index: j });
-                }
-              }}
-            />
-          );
-        })
-      )}
-      {/* ŷ in the output neuron, set like LaTeX's \hat{y}: an italic y with a
-          hat placed the way LaTeX skews accents over italic letters, the two
-          centered together by their ink. */}
-      {(() => {
-        // The same size as the x in the input squares.
-        const size = inputHalf * 1.3;
-        const yOriginX = xOf(columns - 1) - Y_HAT.inkCenterX * size;
-        const baseline = Y_HAT.inkCenterAboveBaseline * size;
-        return (
-          <g className="fold-sandbox-diagram-input-label" style={{ fontSize: size }}>
-            <text x={yOriginX} y={baseline} className="fold-math-base">
-              y
-            </text>
-            <text x={yOriginX + Y_HAT.hatOffset * size} y={baseline}>
-              ˆ
-            </text>
-          </g>
-        );
-      })()}
-      {model.sizes.map((_, column) => (
-        <text
-          key={`label-${column}`}
-          x={xOf(column)}
-          y={labelY}
-          textAnchor="middle"
-          className="fold-sandbox-diagram-label"
-        >
-          {column === 0 ? "In" : column === columns - 1 ? "Out" : `L${column}`}
-        </text>
-      ))}
-    </svg>
-  );
-}
-
-const TOOLTIP_FADE_MS = 160;
 
 const ZERO_PLANE_FADE_MS = 420;
 
@@ -433,194 +60,6 @@ const ZERO_PLANE_FADE_MS = 420;
 const HOLD_MS = 320;
 const HOLD_SLOP_PX = 5;
 const VIEW_TURN_MS = 520;
-
-// For the height axis's tooltip: how each activation's name is written in
-// its label, and what it does to z.
-const HEIGHT_LABEL_NAMES = {
-  relu: "\\mathrm{ReLU}",
-  leaky: "\\mathrm{LeakyReLU}",
-  tanh: "\\tanh",
-  sigmoid: "\\sigma",
-  gelu: "\\mathrm{GELU}",
-  silu: "\\mathrm{SiLU}",
-};
-const HEIGHT_LABEL_EFFECTS = {
-  relu: "$z$ with everything below zero flattened",
-  leaky: "$z$ with everything below zero made much shallower",
-  tanh: "$z$ squeezed between a floor and a ceiling",
-  sigmoid: "$z$ squeezed between 0 and 1",
-  gelu: "$z$ with everything below zero smoothly flattened",
-  silu: "$z$ with everything below zero smoothly flattened",
-};
-
-const CROSSFADE_MS = 320;
-
-// Where a screen point falls on a canvas, in the canvas's layout pixels. The
-// browser's own offsetX/Y is unreliable under the card's tilt and scaling, so
-// undo them here: the canvas is a square, so its on-screen bounding box is
-// centered on it, and the only rotation is the card's tilt.
-// An element's box in a canvas's layout pixels (from its on-screen corners,
-// so it holds under the card's tilt and scaling).
-function mapRectOnCanvas(element, canvas) {
-  const rect = element.getBoundingClientRect();
-  const corners = [
-    [rect.left, rect.top],
-    [rect.right, rect.top],
-    [rect.left, rect.bottom],
-    [rect.right, rect.bottom],
-  ].map(([x, y]) => toCanvasLayoutPoint(canvas, x, y));
-  const xs = corners.map(([x]) => x);
-  const ys = corners.map(([, y]) => y);
-  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
-}
-
-function toCanvasLayoutPoint(canvas, clientX, clientY) {
-  const rect = canvas.getBoundingClientRect();
-  const card = canvas.closest(".info-card-shell");
-  const matrix = card ? new DOMMatrixReadOnly(getComputedStyle(card).transform) : null;
-  const angle = matrix ? Math.atan2(matrix.b, matrix.a) : 0;
-  const cos = Math.cos(angle);
-  const sin = Math.sin(angle);
-  const width = canvas.offsetWidth || 1;
-  const height = canvas.offsetHeight || 1;
-  const scale = rect.width / (width * Math.abs(cos) + height * Math.abs(sin)) || 1;
-  const dx = clientX - (rect.left + rect.width / 2);
-  const dy = clientY - (rect.top + rect.height / 2);
-  return [(dx * cos + dy * sin) / scale + width / 2, (-dx * sin + dy * cos) / scale + height / 2];
-}
-
-function crossfadeCanvas(canvas, layer) {
-  if (!canvas || !layer || !canvas.width || !canvas.height) return;
-  layer.width = canvas.width;
-  layer.height = canvas.height;
-  const ctx = layer.getContext("2d");
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, layer.width, layer.height);
-  ctx.drawImage(canvas, 0, 0);
-  layer.style.transition = "none";
-  layer.style.opacity = "1";
-  layer.getBoundingClientRect();
-  layer.style.transition = `opacity ${CROSSFADE_MS}ms ease`;
-  layer.style.opacity = "0";
-}
-
-// The shared tooltip. It fades in, follows the pointer, and when it's
-// dismissed keeps its last content just long enough to fade back out.
-// KaTeX may add CSS classes (\htmlClass), which color a formula's weights and
-// bias like the words that name them.
-const KATEX_OPTIONS = {
-  throwOnError: false,
-  trust: (context) => context.command === "\\htmlClass",
-};
-
-// Tooltip text: "{weight}" and "{bias}" (or plurals) are shown in their
-// colors, like the numbers in formulas;
-// "{Class 1}" and "{Class 2}" are shown in that class's color,
-// so the words match the points they name; $...$ is inline math and $$...$$
-// is an equation on its own centered line, both typeset like LaTeX by KaTeX.
-function renderTipText(text) {
-  return text.split(/(\{Class [12]\}|\{(?:weights?|bias(?:es)?)\}|\$\$[^$]+\$\$|\$[^$]+\$)/).map((part, i) => {
-    const termMatch = /^\{((weight)s?|(bias)(?:es)?)\}$/.exec(part);
-    if (termMatch) {
-      return (
-        <span key={i} className={`fold-sandbox-tooltip-term is-${termMatch[2] ? "weight" : "bias"}`}>
-          {termMatch[1]}
-        </span>
-      );
-    }
-    if (/^\$\$[^$]+\$\$$/.test(part)) {
-      const html = katex.renderToString(part.slice(2, -2), { ...KATEX_OPTIONS, displayMode: true });
-      return <span key={i} className="fold-sandbox-tooltip-display" dangerouslySetInnerHTML={{ __html: html }} />;
-    }
-    const classMatch = /^\{Class ([12])\}$/.exec(part);
-    if (classMatch) {
-      return (
-        <span key={i} className={`fold-sandbox-tooltip-class is-class-${classMatch[1]}`}>
-          Class {classMatch[1]}
-        </span>
-      );
-    }
-    if (/^\$[^$]+\$$/.test(part)) {
-      const html = katex.renderToString(part.slice(1, -1), KATEX_OPTIONS);
-      return <span key={i} className="fold-sandbox-tooltip-math" dangerouslySetInnerHTML={{ __html: html }} />;
-    }
-    return part;
-  });
-}
-
-// A hidden neuron's z written out with its current weights, in TeX, like
-// "z = 1.3x_1 - 0.8x_2 + 0.2". Past the first layer its inputs are the
-// previous layer's neurons, h_1, h_2, ...
-function neuronFormula(model, layerIndex, index) {
-  const layer = model.layers[layerIndex];
-  const symbol = (i) => (layerIndex === 0 ? `x_{${i + 1}}` : `h_{${i + 1}}`);
-  const terms = Array.from({ length: layer.fanIn }, (_, i) => ({
-    value: layer.W[index * layer.fanIn + i],
-    symbol: symbol(i),
-  }));
-  terms.push({ value: layer.b[index], symbol: "" });
-  // Every term is shown, even one that rounds to 0.0, so the formula always
-  // has each weight and the bias the text talks about.
-  return terms.reduce((tex, { value, symbol: name }, k) => {
-    // Each weight in its line's color (green if it adds, red if it
-    // subtracts), and the bias (the term with no input) in orange.
-    const kind = name ? (value < 0 ? "tip-weight-negative" : "tip-weight-positive") : "tip-bias";
-    const magnitude = `\\htmlClass{${kind}}{${Math.abs(value).toFixed(1)}}`;
-    if (k === 0) return `${tex} ${value < 0 ? "-" : ""}${magnitude}${name}`;
-    return `${tex} ${value < 0 ? "-" : "+"} ${magnitude}${name}`;
-  }, "z =");
-}
-
-function Tooltip({ tip, content }) {
-  const lastRef = useRef(null);
-  const [isLeaving, setIsLeaving] = useState(false);
-  const [, setRemoved] = useState(0);
-  const isShown = Boolean(tip && content);
-  if (isShown) lastRef.current = { tip, content };
-
-  useEffect(() => {
-    if (isShown) {
-      setIsLeaving(false);
-      return undefined;
-    }
-    if (!lastRef.current) return undefined;
-    setIsLeaving(true);
-    const timer = window.setTimeout(() => {
-      lastRef.current = null;
-      setRemoved((count) => count + 1);
-    }, TOOLTIP_FADE_MS);
-    return () => window.clearTimeout(timer);
-  }, [isShown]);
-
-  const shown = lastRef.current;
-  if (!shown) return null;
-  const flipX = shown.tip.x > window.innerWidth - 300;
-  const flipY = shown.tip.y > window.innerHeight - 170;
-  return createPortal(
-    <div
-      className={`fold-sandbox-tooltip${flipX ? " is-flipped-x" : ""}${flipY ? " is-flipped-y" : ""}${
-        isLeaving && !isShown ? " is-leaving" : ""
-      }`}
-      style={{ left: shown.tip.x, top: shown.tip.y }}
-      role="tooltip"
-    >
-      {shown.content.title ? (
-        <strong className="fold-sandbox-tooltip-title">{shown.content.title}</strong>
-      ) : null}
-      {/* A blank line in the text ("\n\n") starts a new paragraph, e.g. to
-          set what you can do apart from what you're looking at. */}
-      {shown.content.body
-        .split("\n\n")
-        .filter(Boolean)
-        .map((paragraph) => (
-          <span key={paragraph} className="fold-sandbox-tooltip-paragraph">
-            {renderTipText(paragraph)}
-          </span>
-        ))}
-    </div>,
-    document.body
-  );
-}
 
 // `space` is what the network's inputs are: "plane" (two inputs, x₁ and x₂:
 // each neuron is a sheet over the grid) or "line" (one input, x₁: each neuron
@@ -646,7 +85,6 @@ function FoldingSandbox({ space = "plane" }) {
   // Training accuracy: the share of the points (the same ones it trains on)
   // the network currently puts in the right class. Null before it starts.
   const [accuracy, setAccuracy] = useState(null);
-  const [tip, setTip] = useState(null);
   // Hidden neurons that are off everywhere in the input space, as a
   // comma-joined key so redraws that find the same ones don't re-render.
   const [offKey, setOffKey] = useState("");
@@ -671,10 +109,8 @@ function FoldingSandbox({ space = "plane" }) {
   const foldAnimationRef = useRef(0);
   const planeAnimationsRef = useRef({});
   const lossHistoryRef = useRef([]);
-  const tipPointerRef = useRef({ id: null, x: 0, y: 0 });
   const surfaceHitRef = useRef(null);
   const mapRef = useRef(null);
-  const tipTimerRef = useRef(0);
 
   const points = useMemo(
     () => datasets[datasetId].generate(createRng(7 + datasetIds.indexOf(datasetId))),
@@ -832,34 +268,12 @@ function FoldingSandbox({ space = "plane" }) {
     drawSurface();
   }, [isTraining, safeSelected, foldT, planes, model, points, drawPlane, drawSurface]);
 
-  // The sandbox has one fixed layout (SANDBOX_WIDTH x SANDBOX_HEIGHT) that is
-  // scaled as a whole to fit the card, so card and fullscreen show the same
-  // arrangement at different sizes. After a size change the canvases redraw
-  // to stay sharp at the new scale.
-  useEffect(() => {
-    const viewport = viewportRef.current;
-    const sandbox = sandboxRef.current;
-    if (!viewport || !sandbox || typeof ResizeObserver === "undefined") return undefined;
-    let frameId = 0;
-    const observer = new ResizeObserver(() => {
-      const scale = Math.min(
-        viewport.clientWidth / SANDBOX_WIDTH,
-        viewport.clientHeight / SANDBOX_HEIGHT
-      );
-      // Set on the viewport so the sandbox and the corner map share it.
-      viewport.style.setProperty("--fold-scale", String(Math.max(scale, 0.01)));
-      cancelAnimationFrame(frameId);
-      frameId = requestAnimationFrame(() => {
-        drawPlane();
-        drawSurface();
-      });
-    });
-    observer.observe(viewport);
-    return () => {
-      cancelAnimationFrame(frameId);
-      observer.disconnect();
-    };
-  }, [drawPlane, drawSurface]);
+  // One fixed layout, scaled as a whole to fit the card; both views redraw
+  // after a size change to stay sharp.
+  useSandboxScale(viewportRef, SANDBOX_WIDTH, SANDBOX_HEIGHT, () => {
+    drawPlane();
+    drawSurface();
+  });
 
   useEffect(
     () => () => {
@@ -867,7 +281,6 @@ function FoldingSandbox({ space = "plane" }) {
       Object.values(planeAnimationsRef.current).forEach(cancelAnimationFrame);
       cancelAnimationFrame(viewAnimationRef.current);
       window.clearTimeout(holdTimerRef.current);
-      window.clearTimeout(tipTimerRef.current);
     },
     []
   );
@@ -908,81 +321,23 @@ function FoldingSandbox({ space = "plane" }) {
     planeAnimationsRef.current[key] = requestAnimationFrame(step);
   };
 
-  // ── Tooltips: one shared tooltip, shown a beat after the pointer settles on
-  //    anything with a data-tip, and right away on keyboard focus. ──
-
-  const hideTip = () => {
-    window.clearTimeout(tipTimerRef.current);
-    tipPointerRef.current.id = null;
-    setTip(null);
+  // ── Tooltips ──
+  // The 3D view's canvas is larger than the sheet drawn on it, so over it
+  // only the sheet itself and its labels show a tooltip.
+  const resolveTip = (id, target, event) => {
+    if (id !== "surface") return id;
+    const [x, y] = toCanvasLayoutPoint(target, event.clientX, event.clientY);
+    const hit = surfaceHitRef.current;
+    const level = hit?.levelLabelAt(x, y);
+    if (level !== null && level !== undefined) return `level:${level}`;
+    if (hit?.isOverHeightLabel(x, y)) return "height";
+    if (hit?.inputLabelAt(x, y) != null) return `input:${hit.inputLabelAt(x, y)}`;
+    return hit?.isOverSheet(x, y) ? id : null;
   };
-
-  // A visible tooltip goes away as soon as anything shifts the layout under it.
-  useEffect(() => {
-    if (!tip) return undefined;
-    const dismiss = () => {
-      window.clearTimeout(tipTimerRef.current);
-      tipPointerRef.current.id = null;
-      setTip(null);
-    };
-    window.addEventListener("keydown", dismiss);
-    window.addEventListener("resize", dismiss);
-    window.addEventListener("scroll", dismiss, true);
-    return () => {
-      window.removeEventListener("keydown", dismiss);
-      window.removeEventListener("resize", dismiss);
-      window.removeEventListener("scroll", dismiss, true);
-    };
-  }, [tip]);
-
-  const handleTipPointerMove = (event) => {
-    if (event.pointerType === "touch") return;
-    if (dragRef.current) {
-      hideTip();
-      return;
-    }
-    const target = event.target instanceof Element ? event.target.closest("[data-tip]") : null;
-    let id = target ? target.getAttribute("data-tip") : null;
-    // The 3D view's canvas is larger than the sheet drawn on it; only the sheet
-    // itself (and the 0 beside it) shows a tooltip.
-    if (id === "surface") {
-      const [x, y] = toCanvasLayoutPoint(target, event.clientX, event.clientY);
-      const level = surfaceHitRef.current?.levelLabelAt(x, y);
-      if (level !== null && level !== undefined) id = `level:${level}`;
-      else if (surfaceHitRef.current?.isOverHeightLabel(x, y)) id = "height";
-      else if (surfaceHitRef.current?.inputLabelAt(x, y) != null) {
-        id = `input:${surfaceHitRef.current.inputLabelAt(x, y)}`;
-      }
-      else if (!surfaceHitRef.current?.isOverSheet(x, y)) id = null;
-    }
-    const pointer = tipPointerRef.current;
-    pointer.x = event.clientX;
-    pointer.y = event.clientY;
-
-    if (id !== pointer.id) {
-      window.clearTimeout(tipTimerRef.current);
-      pointer.id = id;
-      setTip(null);
-      if (id) {
-        tipTimerRef.current = window.setTimeout(() => {
-          setTip({ id, x: pointer.x, y: pointer.y });
-        }, TOOLTIP_DELAY_MS);
-      }
-      return;
-    }
-    if (id) {
-      setTip((visible) => (visible ? { ...visible, x: pointer.x, y: pointer.y } : visible));
-    }
-  };
-
-  const handleTipFocus = (event) => {
-    const target = event.target instanceof Element ? event.target.closest("[data-tip]") : null;
-    if (!target || !event.target.matches(":focus-visible")) return;
-    const rect = target.getBoundingClientRect();
-    window.clearTimeout(tipTimerRef.current);
-    tipPointerRef.current.id = target.getAttribute("data-tip");
-    setTip({ id: tipPointerRef.current.id, x: rect.left, y: rect.bottom });
-  };
+  const { tip, hideTip, tipHandlers } = useSandboxTooltip({
+    resolveId: resolveTip,
+    isBusy: () => Boolean(dragRef.current),
+  });
 
   // The 3D view's canvas is larger than the sheet drawn on it. Dragging to
   // turn it (and pressing and holding for the bird's-eye view) works anywhere
@@ -1345,11 +700,7 @@ function FoldingSandbox({ space = "plane" }) {
       ref={viewportRef}
       role="group"
       aria-label={isLine ? "Folding line sandbox" : "Folding space sandbox"}
-      onPointerMove={handleTipPointerMove}
-      onPointerLeave={hideTip}
-      onPointerDown={hideTip}
-      onFocus={handleTipFocus}
-      onBlur={hideTip}
+      {...tipHandlers}
     >
       {/* Sits in the card's top-left corner, the same distance from the top
           and left edges, outside the centered sandbox layout. */}
@@ -1485,4 +836,5 @@ export function FoldingLineSandbox() {
   return <FoldingSandbox space="line" />;
 }
 
+export { NetworkDiagram };
 export default FoldingSandbox;
