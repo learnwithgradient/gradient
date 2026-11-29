@@ -79,13 +79,11 @@
 .fold-sandbox-stage {
   --fold-arrow-width: 2.4rem;
   --fold-stage-gap: 26px;
-  --fold-panel-foot: 1.9rem;
-  --fold-panel-row-gap: 0.55rem;
   /* Square views, sized to fit the stage with room to spare and capped. */
   --fold-panel-size: min(
     26rem,
     calc((100cqw - var(--fold-arrow-width) - 2 * var(--fold-stage-gap)) / 2 * 0.9),
-    calc((100cqh - var(--fold-panel-foot) - var(--fold-panel-row-gap)) * 0.92)
+    calc(100cqh * 0.92)
   );
   grid-area: stage;
   container-type: size;
@@ -101,10 +99,6 @@
   flex: none;
   width: var(--fold-panel-size);
   margin: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto var(--fold-panel-foot);
-  row-gap: var(--fold-panel-row-gap);
 }
 
 .fold-sandbox-canvas-shell {
@@ -130,42 +124,15 @@
   cursor: grabbing;
 }
 
-.fold-sandbox-panel-foot {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-/* Centered on the views' squares, not on squares plus the row below them. */
 .fold-sandbox-arrow {
   flex: none;
   width: var(--fold-arrow-width);
-  margin-bottom: calc(var(--fold-panel-foot) + var(--fold-panel-row-gap));
   fill: none;
   stroke: var(--line);
   stroke-width: 1.6;
   stroke-linecap: round;
   stroke-linejoin: round;
   opacity: 0.55;
-}
-
-.fold-sandbox-fold {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.fold-sandbox-fold .fold-sandbox-button {
-  flex: none;
-  width: 4.6rem;
-}
-
-.fold-sandbox-fold input[type="range"] {
-  flex: 1 1 0;
-  width: 0;
-  min-width: 0;
-  accent-color: var(--text);
 }
 
 /* ── Control bar, along the bottom ── */
@@ -253,28 +220,6 @@
   width: 1.5px;
   background: var(--line);
   opacity: 0.3;
-}
-
-.fold-sandbox-button {
-  appearance: none;
-  border: var(--frame);
-  border-radius: 0.4rem;
-  background: var(--surface);
-  box-shadow: var(--underlay-shadow-sm);
-  padding: 0.3rem 0.62rem;
-  font: inherit;
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: var(--text);
-  cursor: pointer;
-}
-
-.fold-sandbox-button:active {
-  transform: translate(1px, 1px);
-  box-shadow: none;
 }
 
 /* ── Tooltip (rendered into <body>, so it isn't tilted with the card) ── */

@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
+// Double-clicking the card toggles fullscreen, except on these. Content with its
+// own double-click gesture opts out with data-fullscreen-ignore.
 const FULLSCREEN_IGNORE_SELECTOR =
-  "a, button, input, textarea, select, label, iframe, video, audio, [role='button'], [contenteditable='true']";
+  "a, button, input, textarea, select, label, iframe, video, audio, [role='button'], [contenteditable='true'], [data-fullscreen-ignore]";
 const FULLSCREEN_ANIMATION_MS = 720;
 
 const DEAL_TILT_MIN_DEG = 1.6;

@@ -538,6 +538,8 @@ function FoldingSandbox() {
   const isOutputSelected = safeSelected.layer === outputLayer;
   const activation = ACTIVATIONS[activationId];
   const neuronLabel = getNeuronLabel(safeSelected, outputLayer);
+  // Only a hidden neuron with an activation has a fold to show.
+  const canFold = !isOutputSelected && !activation.isLinear;
 
   const getTipContent = (id) => {
     const [kind, first, second] = id.split(":");
@@ -552,13 +554,9 @@ function FoldingSandbox() {
           body =
             "With no activation this neuron is a flat plane, and planes stacked on planes stay flat.";
         }
-        return { title: neuronLabel, body: `${body} Drag to rotate.` };
+        const foldHint = canFold ? ` Double-click to ${foldT > 0.5 ? "unfold" : "fold"} it.` : "";
+        return { title: neuronLabel, body: `${body}${foldHint} Drag to rotate.` };
       }
-      case "fold":
-        return {
-          title: "Fold",
-          body: "Slide from this neuron's raw input (left) to its value after the activation (right).",
-        };
       case "arrow":
         return { body: "Each neuron's fold, left, reshapes the input space, right." };
       case "input-space": {
@@ -640,32 +638,20 @@ function FoldingSandbox() {
               role="img"
               aria-label={`3D view of ${neuronLabel}`}
               data-tip="surface"
+              data-fullscreen-ignore
+              tabIndex={canFold ? 0 : undefined}
               onPointerDown={handleSurfacePointerDown}
               onPointerMove={handleSurfacePointerMove}
               onPointerUp={handleSurfacePointerUp}
               onPointerCancel={handleSurfacePointerUp}
+              onDoubleClick={canFold ? animateFold : undefined}
+              onKeyDown={(event) => {
+                if (canFold && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  animateFold();
+                }
+              }}
             />
-          </div>
-          <div className="fold-sandbox-panel-foot">
-            {isOutputSelected || activation.isLinear ? null : (
-              <div className="fold-sandbox-fold" data-tip="fold">
-                <button type="button" className="fold-sandbox-button" onClick={animateFold}>
-                  {foldT > 0.5 ? "Unfold" : "Fold"}
-                </button>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={foldT}
-                  aria-label="Fold amount: 0 is before the activation, 1 is after"
-                  onChange={(event) => {
-                    cancelAnimationFrame(foldAnimationRef.current);
-                    setFoldT(Number(event.target.value));
-                  }}
-                />
-              </div>
-            )}
           </div>
         </figure>
 
@@ -683,7 +669,6 @@ function FoldingSandbox() {
               data-tip="input-space"
             />
           </div>
-          <div className="fold-sandbox-panel-foot" />
         </figure>
       </div>
 
