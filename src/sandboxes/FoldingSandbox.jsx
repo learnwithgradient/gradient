@@ -813,8 +813,10 @@ function FoldingSandbox() {
     setTip({ id: tipPointerRef.current.id, x: rect.left, y: rect.bottom });
   };
 
-  // The 3D view's canvas is larger than the sheet drawn on it. Dragging,
-  // double-clicking and the grab cursor only apply on the sheet itself.
+  // The 3D view's canvas is larger than the sheet drawn on it. Dragging to
+  // turn it (and pressing and holding for the bird's-eye view) works anywhere
+  // in the view; double-clicking to fold and the sheet's tooltip only apply on
+  // the sheet itself.
   const isOnSheet = (event) => {
     const [x, y] = toCanvasLayoutPoint(event.currentTarget, event.clientX, event.clientY);
     return Boolean(surfaceHitRef.current?.isOverSheet(x, y));
@@ -825,8 +827,7 @@ function FoldingSandbox() {
     return surfaceHitRef.current?.levelLabelAt(x, y) ?? null;
   };
   const surfaceCursor = (event) => {
-    if (levelAt(event) !== null) return "pointer";
-    return isOnSheet(event) ? "grab" : "";
+    return levelAt(event) !== null ? "pointer" : "grab";
   };
 
   // Turns the camera smoothly to a view.
@@ -859,7 +860,6 @@ function FoldingSandbox() {
 
   const handleSurfacePointerDown = (event) => {
     hideTip();
-    if (!isOnSheet(event)) return;
     cancelAnimationFrame(viewAnimationRef.current);
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.style.cursor = "grabbing";

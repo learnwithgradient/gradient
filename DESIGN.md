@@ -55,8 +55,9 @@ consistent everywhere, and use as few moving parts as possible.
   value, and a canvas crossfades from its old picture to its new one.
   Selection pills slide between options with a slight rubber-band; hover
   highlights grow and fade in and out. Nothing just blinks on or off.
-- Gestures and tooltips belong to the drawn object, not the box around it:
-  hit-test what's actually drawn (e.g. the sheet, not its canvas).
+- Actions on a thing (double-click to fold, its tooltip) belong to the drawn
+  object, not the box around it: hit-test what's actually drawn (the sheet,
+  not its canvas). Turning a view works anywhere in it, so it's easy to grab.
 - Text inside pills and buttons is exactly centered (all-caps labels are
   trimmed to their capital height).
 - Never show a focus outline on anything, anywhere on the site: not the
