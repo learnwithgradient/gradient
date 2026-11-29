@@ -229,6 +229,11 @@ button, input { font-family: inherit; }
   cursor: grabbing;
 }
 
+.projector-rope:focus,
+.projector-rope:focus-visible {
+  outline: none;
+}
+
 .projector-pull {
   position: absolute;
   left: 50%;
