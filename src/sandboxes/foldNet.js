@@ -309,6 +309,26 @@ export function evaluateGrid(model, extent, res) {
   return { res, extent, pre };
 }
 
+// Hidden neurons whose input is below zero all over the grid, as "layer:index"
+// keys. With ReLU such a neuron outputs 0 everywhere (Leaky ReLU: a tenth of
+// its input), so it has no crease and passes (almost) nothing on.
+export function findOffNeurons(model, grid) {
+  const off = [];
+  if (!ACTIVATIONS[model.activation].creases) return off;
+  const cells = grid.res * grid.res;
+  grid.pre.slice(0, -1).forEach((values, l) => {
+    const width = model.layers[l].fanOut;
+    for (let j = 0; j < width; j += 1) {
+      let isOff = true;
+      for (let cell = 0; cell < cells && isOff; cell += 1) {
+        if (values[cell * width + j] > 0) isOff = false;
+      }
+      if (isOff) off.push(`${l}:${j}`);
+    }
+  });
+  return off;
+}
+
 // Counts distinct on/off patterns of every hidden neuron across the grid,
 // which approximates how many flat pieces the network cut the plane into.
 export function countLinearRegions(model, grid) {

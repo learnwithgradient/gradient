@@ -8,6 +8,7 @@ import {
   countLinearRegions,
   createModel,
   createRng,
+  findOffNeurons,
   getAccuracy,
   trainSteps,
 } from "./foldNet";
@@ -177,8 +178,9 @@ function Stepper({ label, tip, value, min, max, onChange }) {
 }
 
 // Wiring diagram of the network. Hidden and output neurons are buttons that
-// choose which neuron the 3D view shows.
-function NetworkDiagram({ model, selected, onSelect }) {
+// choose which neuron the 3D view shows. Neurons that are off everywhere in
+// the input space fade, along with the lines they feed.
+function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
   // The viewBox hugs what's drawn (the outermost nodes and the labels), so the
   // map's visible edges are its box edges and it can sit evenly in a corner.
   const span = 248;
@@ -199,9 +201,11 @@ function NetworkDiagram({ model, selected, onSelect }) {
       for (let i = 0; i < layer.fanIn; i += 1) {
         const weight = layer.W[j * layer.fanIn + i];
         const strength = Math.min(1, Math.abs(weight) / 2);
+        const isFromOff = l > 0 && offNeurons.has(`${l - 1}:${i}`);
         edges.push(
           <line
             key={`${l}-${j}-${i}`}
+            className={`fold-sandbox-diagram-edge${isFromOff ? " is-off" : ""}`}
             x1={xOf(l)}
             y1={yOf(i, layer.fanIn)}
             x2={xOf(l + 1)}
@@ -222,6 +226,7 @@ function NetworkDiagram({ model, selected, onSelect }) {
       viewBox={viewBox}
       role="group"
       aria-label="Network diagram. Choose a neuron to inspect."
+      data-tip="map"
     >
       {edges}
       {[0, 1].map((i) => (
@@ -245,7 +250,7 @@ function NetworkDiagram({ model, selected, onSelect }) {
           return (
             <circle
               key={`${l}-${j}`}
-              className="fold-sandbox-diagram-node"
+              className={`fold-sandbox-diagram-node${offNeurons.has(`${l}:${j}`) ? " is-off" : ""}`}
               cx={xOf(l + 1)}
               cy={yOf(j, layer.fanOut)}
               r={radius}
@@ -378,6 +383,10 @@ function FoldingSandbox() {
   const [foldT, setFoldT] = useState(1);
   const [stats, setStats] = useState({ step: 0, accuracy: null, regions: null, status: "training" });
   const [tip, setTip] = useState(null);
+  // Hidden neurons that are off everywhere in the input space, as a
+  // comma-joined key so redraws that find the same ones don't re-render.
+  const [offKey, setOffKey] = useState("");
+  const offNeurons = useMemo(() => new Set(offKey ? offKey.split(",") : []), [offKey]);
 
   const planeCanvasRef = useRef(null);
   const surfaceCanvasRef = useRef(null);
@@ -436,13 +445,15 @@ function FoldingSandbox() {
     if (!canvas) return null;
     if (!fieldCanvasRef.current) fieldCanvasRef.current = document.createElement("canvas");
     const latest = latestRef.current;
-    return drawInputSpace(canvas, {
+    const grid = drawInputSpace(canvas, {
       model: latest.model,
       points: latest.points,
       extent: EXTENT,
       selected: latest.selected,
       fieldCanvas: fieldCanvasRef.current,
     });
+    setOffKey(findOffNeurons(latest.model, grid).join(","));
+    return grid;
   }, []);
 
   const publishStats = useCallback((grid, status) => {
@@ -689,6 +700,7 @@ function FoldingSandbox() {
   const neuronLabel = getNeuronLabel(safeSelected, outputLayer);
   // Only a hidden neuron with an activation has a fold to show.
   const canFold = !isOutputSelected && !activation.isLinear;
+  const isSelectedOff = offNeurons.has(`${safeSelected.layer}:${safeSelected.index}`);
 
   const getTipContent = (id) => {
     const [kind, first, second] = id.split(":");
@@ -698,10 +710,13 @@ function FoldingSandbox() {
           "This neuron's input drawn as a sheet over the input space. Its activation folds the part below zero flat along the coral crease.";
         if (isOutputSelected) {
           body =
-            "The network's output drawn as a sheet over the input space: gold above zero, teal below. The decision boundary is where it crosses zero.";
+            "The network's output drawn as a sheet over the input space: amber above zero, plum below. The decision boundary is where it crosses zero.";
         } else if (activation.isLinear) {
           body =
             "With no activation this neuron is a flat plane, and planes stacked on planes stay flat.";
+        } else if (isSelectedOff) {
+          body =
+            "This neuron's input drawn as a sheet over the input space. It's below zero everywhere, so its activation folds the whole sheet flat and there's no crease.";
         }
         const foldHint = canFold ? ` Double-click to ${foldT > 0.5 ? "unfold" : "fold"} it.` : "";
         return { title: neuronLabel, body: `${body}${foldHint} Drag to rotate.` };
@@ -742,15 +757,27 @@ function FoldingSandbox() {
         };
       case "neurons":
         return { title: "Neurons", body: "Neurons per layer. Each one adds a crease." };
+      case "map":
+        return {
+          title: "Network",
+          body: `Each line is a weight: solid adds, dashed subtracts, and darker, thicker lines are stronger.${
+            offNeurons.size > 0 ? " Faded neurons are off everywhere in the input space." : ""
+          } Click a neuron to see it in the 3D view.`,
+        };
       case "input":
         return { title: `Input x${first === "0" ? "₁" : "₂"}`, body: "One coordinate of a point." };
       case "node": {
         const layer = Number(first);
         const index = Number(second);
         const isPicked = safeSelected.layer === layer && safeSelected.index === index;
+        const offNote = offNeurons.has(`${layer}:${index}`)
+          ? `Off everywhere in the input space: its input stays below zero, so it has no crease and passes ${
+              activationId === "leaky" ? "on only a tenth of it" : "nothing on"
+            }. `
+          : "";
         return {
           title: getNeuronLabel({ layer, index }, outputLayer),
-          body: isPicked ? "Shown in the 3D view." : "Click to see it in the 3D view.",
+          body: `${offNote}${isPicked ? "Shown in the 3D view." : "Click to see it in the 3D view."}`,
         };
       }
       default:
@@ -776,7 +803,12 @@ function FoldingSandbox() {
       {/* Sits in the card's top-left corner, the same distance from the top
           and left edges, outside the centered sandbox layout. */}
       <div className="fold-sandbox-map">
-        <NetworkDiagram model={model} selected={safeSelected} onSelect={setSelected} />
+        <NetworkDiagram
+          model={model}
+          selected={safeSelected}
+          offNeurons={offNeurons}
+          onSelect={setSelected}
+        />
       </div>
     <div ref={sandboxRef} className="fold-sandbox">
       <div className="fold-sandbox-stage">
