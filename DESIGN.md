@@ -42,7 +42,7 @@ consistent everywhere, and use as few moving parts as possible.
     as a network's weights. Lines stay solid in both colors.
   - In explanations, each weight's number takes its line's color (green if it
     adds, red if it subtracts), and the word "weight" is split corner to
-    corner, red top-left and green bottom-right, since a weight can be either.
+    corner, green top-left and red bottom-right, since a weight can be either.
     A bias is orange (`--bias` `#e0702a`), as a word and as a number.
   - `--line` ink and `--surface` paper for everything else.
 - Each color means one thing everywhere. Data points are a lighter tint of
