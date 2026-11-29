@@ -494,8 +494,9 @@ function FoldingSandbox() {
   const [isTraining, setIsTraining] = useState(true);
   const [selected, setSelected] = useState({ layer: 0, index: 0 });
   const [foldT, setFoldT] = useState(1);
-  // How solid the zero plane in the 3D view is (0 = faint outline, 1 = shown).
-  const [zeroPlane, setZeroPlane] = useState(0);
+  // How solid each level's plane in the 3D view is, by value (0, and 1 or −1
+  // where the activation has them): 0 = not shown, 1 = shown.
+  const [planes, setPlanes] = useState({ 0: 0, 1: 0, "-1": 0 });
   // Bumped while training so the network map redraws with the new weights.
   const [, setTrainingFrame] = useState(0);
   const [tip, setTip] = useState(null);
@@ -521,7 +522,7 @@ function FoldingSandbox() {
   const heldFromRef = useRef(null);
   const viewAnimationRef = useRef(0);
   const foldAnimationRef = useRef(0);
-  const zeroPlaneAnimationRef = useRef(0);
+  const planeAnimationsRef = useRef({});
   const lossHistoryRef = useRef([]);
   const tipPointerRef = useRef({ id: null, x: 0, y: 0 });
   const surfaceHitRef = useRef(null);
@@ -545,7 +546,7 @@ function FoldingSandbox() {
       : { layer: 0, index: 0 };
 
   const latestRef = useRef({});
-  latestRef.current = { model, points, selected: safeSelected, foldT, zeroPlane };
+  latestRef.current = { model, points, selected: safeSelected, foldT, planes };
 
   const drawSurface = useCallback(() => {
     const canvas = surfaceCanvasRef.current;
@@ -559,7 +560,7 @@ function FoldingSandbox() {
       foldT: latest.foldT,
       yaw: viewRef.current.yaw,
       elevation: viewRef.current.elevation,
-      zeroPlane: latest.zeroPlane,
+      planes: latest.planes,
       // The sheet is drawn exactly as big as the input square beside it.
       unitScale: planeCanvasRef.current ? planeCanvasRef.current.offsetWidth / 2 : undefined,
     });
@@ -662,7 +663,7 @@ function FoldingSandbox() {
     if (isTraining) return;
     drawPlane();
     drawSurface();
-  }, [isTraining, safeSelected, foldT, zeroPlane, model, points, drawPlane, drawSurface]);
+  }, [isTraining, safeSelected, foldT, planes, model, points, drawPlane, drawSurface]);
 
   // The sandbox has one fixed layout (SANDBOX_WIDTH x SANDBOX_HEIGHT) that is
   // scaled as a whole to fit the card, so card and fullscreen show the same
@@ -696,7 +697,7 @@ function FoldingSandbox() {
   useEffect(
     () => () => {
       cancelAnimationFrame(foldAnimationRef.current);
-      cancelAnimationFrame(zeroPlaneAnimationRef.current);
+      Object.values(planeAnimationsRef.current).forEach(cancelAnimationFrame);
       cancelAnimationFrame(viewAnimationRef.current);
       window.clearTimeout(holdTimerRef.current);
       window.clearTimeout(tipTimerRef.current);
@@ -722,19 +723,21 @@ function FoldingSandbox() {
     foldAnimationRef.current = requestAnimationFrame(step);
   };
 
-  // Double-clicking the 0 in the 3D view fades the zero plane in or out.
-  const toggleZeroPlane = () => {
-    cancelAnimationFrame(zeroPlaneAnimationRef.current);
-    const from = zeroPlane;
-    const to = zeroPlane > 0.5 ? 0 : 1;
+  // Double-clicking a level's label in the 3D view (the 0, or a 1 or −1)
+  // fades that level's plane in or out.
+  const togglePlane = (value) => {
+    const key = String(value);
+    cancelAnimationFrame(planeAnimationsRef.current[key]);
+    const from = planes[key] ?? 0;
+    const to = from > 0.5 ? 0 : 1;
     const start = performance.now();
     const step = (now) => {
       const progress = Math.min(1, (now - start) / ZERO_PLANE_FADE_MS);
       const eased = progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2;
-      setZeroPlane(from + (to - from) * eased);
-      if (progress < 1) zeroPlaneAnimationRef.current = requestAnimationFrame(step);
+      setPlanes((current) => ({ ...current, [key]: from + (to - from) * eased }));
+      if (progress < 1) planeAnimationsRef.current[key] = requestAnimationFrame(step);
     };
-    zeroPlaneAnimationRef.current = requestAnimationFrame(step);
+    planeAnimationsRef.current[key] = requestAnimationFrame(step);
   };
 
   // ── Tooltips: one shared tooltip, shown a beat after the pointer settles on
@@ -776,7 +779,8 @@ function FoldingSandbox() {
     // itself (and the 0 beside it) shows a tooltip.
     if (id === "surface") {
       const [x, y] = toCanvasLayoutPoint(target, event.clientX, event.clientY);
-      if (surfaceHitRef.current?.isOverZeroLabel(x, y)) id = "zero";
+      const level = surfaceHitRef.current?.levelLabelAt(x, y);
+      if (level !== null && level !== undefined) id = `level:${level}`;
       else if (surfaceHitRef.current?.isOverHeightLabel(x, y)) id = "height";
       else if (!surfaceHitRef.current?.isOverSheet(x, y)) id = null;
     }
@@ -815,12 +819,13 @@ function FoldingSandbox() {
     const [x, y] = toCanvasLayoutPoint(event.currentTarget, event.clientX, event.clientY);
     return Boolean(surfaceHitRef.current?.isOverSheet(x, y));
   };
-  const isOnZeroLabel = (event) => {
+  // The level label (0, 1 or −1) under the pointer, or null.
+  const levelAt = (event) => {
     const [x, y] = toCanvasLayoutPoint(event.currentTarget, event.clientX, event.clientY);
-    return Boolean(surfaceHitRef.current?.isOverZeroLabel(x, y));
+    return surfaceHitRef.current?.levelLabelAt(x, y) ?? null;
   };
   const surfaceCursor = (event) => {
-    if (isOnZeroLabel(event)) return "pointer";
+    if (levelAt(event) !== null) return "pointer";
     return isOnSheet(event) ? "grab" : "";
   };
 
@@ -967,13 +972,26 @@ function FoldingSandbox() {
               : `${z}\n\nWhat you see on the sheet is $z$ itself, before ${activation.label}.`,
         };
       }
-      case "zero":
+      case "level": {
+        const value = Number(first);
+        const action = (planes[first] ?? 0) > 0.5 ? "hide" : "show";
+        if (value === 0) {
+          return {
+            title: "Zero",
+            body: `This is the zero level. Wherever the sheet is above it, the value is positive, and wherever it's below, the value is negative.\n\nYou can double-click the 0 to ${action} the zero level as a flat plane.`,
+          };
+        }
+        const label = value < 0 ? "−1" : "1";
+        const range = activationId === "tanh" ? "between −1 and 1" : "between 0 and 1";
+        const limit =
+          value < 0
+            ? `${activation.label} never goes below it`
+            : `${activation.label} never goes past it`;
         return {
-          title: "Zero",
-          body: `This is the zero level. Wherever the sheet is above it, the value is positive, and wherever it's below, the value is negative.\n\nYou can double-click the 0 to ${
-            zeroPlane > 0.5 ? "hide" : "show"
-          } the zero level as a flat plane.`,
+          title: value < 0 ? "Minus one" : "One",
+          body: `This is where the height is ${label}. ${limit}, so the whole folded sheet stays ${range}.\n\nYou can double-click the ${label} to ${action} this level as a flat plane.`,
         };
+      }
       case "input-space": {
         const lines = activation.isLinear
           ? "The dark line is where the network switches from {Class 1} to {Class 2}. Without an activation function, it can only ever be a straight line."
@@ -1083,16 +1101,17 @@ function FoldingSandbox() {
               onPointerCancel={handleSurfacePointerUp}
               onContextMenu={(event) => event.preventDefault()}
               onMouseDown={(event) => {
-                // Keep a double-click on the sheet or the 0 from also toggling
-                // fullscreen.
-                if (event.detail >= 2 && (isOnSheet(event) || isOnZeroLabel(event))) {
+                // Keep a double-click on the sheet or a level label from also
+                // toggling fullscreen.
+                if (event.detail >= 2 && (isOnSheet(event) || levelAt(event) !== null)) {
                   event.stopPropagation();
                 }
               }}
               onDoubleClick={(event) => {
-                if (isOnZeroLabel(event)) {
+                const level = levelAt(event);
+                if (level !== null) {
                   event.stopPropagation();
-                  toggleZeroPlane();
+                  togglePlane(level);
                   return;
                 }
                 if (!isOnSheet(event)) return;

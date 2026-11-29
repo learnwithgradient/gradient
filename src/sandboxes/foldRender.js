@@ -166,6 +166,29 @@ function strokeHalo(ctx, text, x, y, color) {
   ctx.restore();
 }
 
+// How big a run of math would be, without drawing it.
+export function measureMathRuns(ctx, runs, size = MATH_LABEL_SIZE) {
+  let advance = 0;
+  let left = Infinity;
+  let right = -Infinity;
+  let ascent = 0;
+  let descent = 0;
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  runs.forEach((run) => {
+    ctx.font = run.italic ? `italic ${size}px KaTeX_Math, serif` : `${size}px KaTeX_Main, serif`;
+    const m = ctx.measureText(run.text);
+    left = Math.min(left, advance - m.actualBoundingBoxLeft);
+    right = Math.max(right, advance + m.actualBoundingBoxRight);
+    ascent = Math.max(ascent, m.actualBoundingBoxAscent);
+    descent = Math.max(descent, m.actualBoundingBoxDescent);
+    advance += m.width;
+  });
+  ctx.restore();
+  return { halfWidth: (right - left) / 2, halfHeight: (ascent + descent) / 2 };
+}
+
 export function drawMathLabel(ctx, label, x, y, size = MATH_LABEL_SIZE, halo = null) {
   const layout = layoutMathLabel(label, size);
   ctx.textAlign = "left";
@@ -190,6 +213,9 @@ const AXIS_HEAD = 5;
 // The axes meet at the zero plane's corner between the x₁ edge (front) and the
 // x₂ edge (left), like a 3D plot's origin corner: the height axis stands there.
 const AXIS_CORNER = -1;
+// Fixed bounds an activation never goes past, marked on the height axis (and
+// given a plane you can show) once the sheet is folded.
+const LEVEL_BOUNDS = { sigmoid: [1], tanh: [-1, 1] };
 // How far (in radians of elevation) before straight-down the height axis
 // starts fading out.
 const HEIGHT_AXIS_FADE = 0.35;
@@ -199,6 +225,10 @@ const LABEL_HALO_WIDTH = 5;
 // gap from the edge, the gap between label and arrow, and the arrow's box
 // (28 × 10, its line running from 1 to 26 with a head 4.5 back and 3.5 out).
 const EDGE_LABEL_GAP = 9;
+// How much room x₁ and x₂ keep from the level labels (0, 1, −1), and how far
+// along their edge they may slide to get it.
+const LABEL_CLEARANCE = 3;
+const MAX_LABEL_SLIDE = 140;
 const EDGE_LABEL_ARROW_GAP = 4;
 const EDGE_ARROW_BOX_LENGTH = 28;
 const EDGE_ARROW_BOX_THICKNESS = 10;
@@ -482,7 +512,9 @@ export function drawNeuronSurface(
     elevation,
     palette,
     unitScale,
-    zeroPlane = 0,
+    // How solid each level's plane is, by value: 0 always; 1 for sigmoid; −1
+    // and 1 for tanh. 0 shows as a faint outline when not solid.
+    planes = {},
     // How the axis labels avoid running into each other: "edges-halo" (the
     // sandbox's: x₁ and x₂ beside their edges, with a paper halo behind every
     // label so lines behind it break around the text), "edges" (no halo),
@@ -511,12 +543,17 @@ export function drawNeuronSurface(
   const valueAt = (cell) => raw[cell * layer.fanOut + selected.index];
   const heightOf = (z) => (isOutput ? z : (1 - t) * z + t * activation.fn(z));
 
-  let maxAbs = 1e-6;
+  // The height scale fits what the sheet is showing: z when unfolded, the
+  // activation's output when folded, easing between them as it folds, so a
+  // folded sigmoid or tanh sheet isn't squashed flat by z's much bigger range.
+  let maxAbsZ = 1e-6;
+  let maxAbsF = 1e-6;
   for (let cell = 0; cell < n * n; cell += 1) {
     const z = valueAt(cell);
-    maxAbs = Math.max(maxAbs, Math.abs(z), Math.abs(isOutput ? z : activation.fn(z)));
+    maxAbsZ = Math.max(maxAbsZ, Math.abs(z));
+    maxAbsF = Math.max(maxAbsF, Math.abs(isOutput ? z : activation.fn(z)));
   }
-  const heightScale = SHEET_MAX_HEIGHT / maxAbs;
+  const heightScale = SHEET_MAX_HEIGHT / ((1 - t) * maxAbsZ + t * maxAbsF);
   const toUnit = (index) => -1 + (2 * index) / (n - 1);
   const items = [];
 
@@ -574,20 +611,74 @@ export function drawNeuronSurface(
 
   const hitPath = new Path2D();
   const frameEdges = [];
-  // The zero plane splits the drawing in two: everything below it is drawn
-  // first, then the plane, then everything on or above it. (The camera always
-  // looks from above, so that order is right.) Shown solid, the plane hides
-  // what's under it; otherwise it's a faint outline.
-  const isBelow = (v) => v.h < -1e-9;
-  // The pieces of a polyline on one side of the zero plane.
-  const traceSide = (points, below) => {
-    for (let k = 0; k < points.length - 1; k += 1) {
-      const a = points[k];
-      const b = points[k + 1];
-      if ((isBelow(a) || isBelow(b)) !== below) continue;
-      ctx.moveTo(a.sx, a.sy);
-      ctx.lineTo(b.sx, b.sy);
+  // Level planes split the drawing into bands: the zero plane always, and
+  // for activations that stay within fixed bounds (sigmoid's 1, tanh's −1
+  // and 1) those levels too while the sheet is folded. Bands are drawn bottom
+  // to top, each followed by its plane (the camera always looks from above,
+  // so that order is right), so a solid plane hides what's under it.
+  const boundValues = isOutput || t <= 0 ? [] : LEVEL_BOUNDS[model.activation] ?? [];
+  const levels = [0, ...boundValues]
+    .map((value) => ({ value, h: value * heightScale }))
+    .sort((a, b) => a.h - b.h);
+  const EPS = 1e-9;
+  // Which band a height is in; a height right on a level counts as above it.
+  const bandOf = (h) => levels.reduce((count, level) => count + (h >= level.h - EPS ? 1 : 0), 0);
+  // The point on a segment at a given height.
+  const atHeight = (a, b, h) => {
+    const k = (h - a.h) / (b.h - a.h);
+    const x = a.x + (b.x - a.x) * k;
+    const y = a.y + (b.y - a.y) * k;
+    const [sx, sy, depth] = project(x, y, h);
+    return { x, y, h, sx, sy, depth };
+  };
+  // A segment cut at every level it crosses, as pieces each within one band.
+  const segmentPieces = (a, b) => {
+    const cuts = levels
+      .filter((level) => (a.h - level.h) * (b.h - level.h) < 0)
+      .map((level) => atHeight(a, b, level.h))
+      .sort((p, q) => Math.abs(p.h - a.h) - Math.abs(q.h - a.h));
+    const stops = [a, ...cuts, b];
+    return stops.slice(1).map((end, k) => ({
+      a: stops[k],
+      b: end,
+      band: bandOf((stops[k].h + end.h) / 2),
+    }));
+  };
+  // The parts of a polyline within one band.
+  const traceBand = (polyline, band) => {
+    for (let k = 0; k < polyline.length - 1; k += 1) {
+      segmentPieces(polyline[k], polyline[k + 1]).forEach((piece) => {
+        if (piece.band !== band) return;
+        ctx.moveTo(piece.a.sx, piece.a.sy);
+        ctx.lineTo(piece.b.sx, piece.b.sy);
+      });
     }
+  };
+  // A flat polygon cut at every level, as parts each within one band.
+  const polygonParts = (polygon) => {
+    let parts = [polygon];
+    levels.forEach((level) => {
+      parts = parts.flatMap((part) => {
+        const below = [];
+        const above = [];
+        part.forEach((a, k) => {
+          const b = part[(k + 1) % part.length];
+          const aAbove = a.h >= level.h - EPS;
+          const bAbove = b.h >= level.h - EPS;
+          (aAbove ? above : below).push(a);
+          if (aAbove !== bAbove) {
+            const cut = atHeight(a, b, level.h);
+            below.push(cut);
+            above.push(cut);
+          }
+        });
+        return [below, above].filter((side) => side.length >= 3);
+      });
+    });
+    return parts.map((points) => ({
+      points,
+      band: bandOf(points.reduce((sum, v) => sum + v.h, 0) / points.length),
+    }));
   };
 
   for (let row = 0; row < n - 1; row += 1) {
@@ -620,11 +711,14 @@ export function drawNeuronSurface(
       if (row === 0) frameEdges.push(edgePath(corners[0], corners[1]));
       if (row === n - 2) frameEdges.push(edgePath(corners[3], corners[2]));
 
+      const parts = pieces.flatMap(({ points, fill }) =>
+        polygonParts(points).map((part) => ({ ...part, fill }))
+      );
       items.push({
         depth,
-        draw(below) {
-          pieces.forEach(({ points, fill }) => {
-            if (points.some(isBelow) !== below) return;
+        draw(band) {
+          parts.forEach(({ points, fill, band: partBand }) => {
+            if (partBand !== band) return;
             ctx.beginPath();
             tracePolyline(points);
             ctx.closePath();
@@ -639,8 +733,8 @@ export function drawNeuronSurface(
           ctx.strokeStyle = GRID_STROKE;
           ctx.lineWidth = GRID_WIDTH;
           ctx.beginPath();
-          if (col > 0 && col % SURFACE_CELLS_PER_GRID === 0) traceSide(edgePath(corners[0], corners[3]), below);
-          if (row > 0 && row % SURFACE_CELLS_PER_GRID === 0) traceSide(edgePath(corners[0], corners[1]), below);
+          if (col > 0 && col % SURFACE_CELLS_PER_GRID === 0) traceBand(edgePath(corners[0], corners[3]), band);
+          if (row > 0 && row % SURFACE_CELLS_PER_GRID === 0) traceBand(edgePath(corners[0], corners[1]), band);
           ctx.stroke();
         },
       });
@@ -659,16 +753,18 @@ export function drawNeuronSurface(
     const h = heightOf(valueAt(row * n + col)) * heightScale;
     const [fx, fy, depth] = project(x, y, 0);
     const [sx, sy] = project(x, y, h);
+    const drop = [
+      { x, y, h: 0, sx: fx, sy: fy },
+      { x, y, h, sx, sy },
+    ];
     items.push({
       depth: depth + 0.001,
-      draw(below) {
-        if (h < -1e-9 !== below) return;
+      draw(band) {
         ctx.setLineDash([3, 3]);
         ctx.strokeStyle = "rgba(31, 28, 24, 0.45)";
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.moveTo(fx, fy);
-        ctx.lineTo(sx, sy);
+        traceBand(drop, band);
         ctx.stroke();
         ctx.setLineDash([]);
       },
@@ -685,12 +781,18 @@ export function drawNeuronSurface(
     for (let cell = 0; cell < n * n; cell += 1) {
       lowest = Math.min(lowest, heightOf(valueAt(cell)) * heightScale);
     }
-    const [bx, by] = project(AXIS_CORNER, AXIS_CORNER, lowest - AXIS_OVERSHOOT);
+    const bottomH = lowest - AXIS_OVERSHOOT;
+    const topH = SHEET_MAX_HEIGHT + AXIS_TOP_ABOVE_SHEET;
+    const [bx, by] = project(AXIS_CORNER, AXIS_CORNER, bottomH);
     const [ox, oy, axisDepth] = project(AXIS_CORNER, AXIS_CORNER, 0);
-    const [tx, ty] = project(AXIS_CORNER, AXIS_CORNER, SHEET_MAX_HEIGHT + AXIS_TOP_ABOVE_SHEET);
+    const [tx, ty] = project(AXIS_CORNER, AXIS_CORNER, topH);
+    const axisLine = [
+      { x: AXIS_CORNER, y: AXIS_CORNER, h: bottomH, sx: bx, sy: by },
+      { x: AXIS_CORNER, y: AXIS_CORNER, h: topH, sx: tx, sy: ty },
+    ];
     items.push({
       depth: axisDepth,
-      draw(below) {
+      draw(band) {
         if (heightAxisAlpha <= 0) return;
         ctx.save();
         ctx.globalAlpha = heightAxisAlpha;
@@ -699,12 +801,8 @@ export function drawNeuronSurface(
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         ctx.beginPath();
-        if (below) {
-          ctx.moveTo(bx, by);
-          ctx.lineTo(ox, oy);
-        } else {
-          ctx.moveTo(ox, oy);
-          ctx.lineTo(tx, ty);
+        traceBand(axisLine, band);
+        if (bandOf(topH) === band) {
           const angle = Math.atan2(ty - oy, tx - ox);
           [-1, 1].forEach((side) => {
             ctx.moveTo(tx, ty);
@@ -731,11 +829,11 @@ export function drawNeuronSurface(
     heightOf(getNeuronInput(model, x * extent, y * extent, selected.layer, selected.index)) *
     heightScale;
   const slopeStep = dotRadius * 0.5;
-  const drawDots = (below) => points.forEach((point) => {
+  const drawDots = (band) => points.forEach((point) => {
     const cx = point.x / extent;
     const cy = point.y / extent;
     const ch = sheetHeight(cx, cy);
-    if (ch < -1e-9 !== below) return;
+    if (bandOf(ch) !== band) return;
     const hx = (sheetHeight(cx + slopeStep, cy) - sheetHeight(cx - slopeStep, cy)) / (2 * slopeStep);
     const hy = (sheetHeight(cx, cy + slopeStep) - sheetHeight(cx, cy - slopeStep)) / (2 * slopeStep);
     // Two perpendicular unit vectors in the tangent plane: u follows the x
@@ -770,8 +868,8 @@ export function drawNeuronSurface(
   const crease =
     isOutput || !activation.isLinear ? zeroContour(raw, n, 1, layer.fanOut, selected.index) : [];
 
-  const drawSide = (below) => {
-    items.forEach((item) => item.draw(below));
+  const drawBand = (band) => {
+    items.forEach((item) => item.draw(band));
     // The sheet's outer edge (the plot's frame), on top of the cells so
     // neighbouring cells can't nibble at it.
     ctx.strokeStyle = colors.ink;
@@ -779,165 +877,235 @@ export function drawNeuronSurface(
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.beginPath();
-    frameEdges.forEach((edge) => traceSide(edge, below));
+    frameEdges.forEach((edge) => traceBand(edge, band));
     ctx.stroke();
-    if (creaseHeight < -1e-9 === below) {
+    if (bandOf(creaseHeight) === band) {
       ctx.strokeStyle = isOutput ? colors.ink : colors.highlight;
       ctx.lineWidth = isOutput ? BOUNDARY_WIDTH : CREASE_WIDTH;
       strokeContour(ctx, crease, (x, y) => project(x, y, creaseHeight));
     }
-    drawDots(below);
+    drawDots(band);
   };
 
-  drawSide(true);
+  // A level's plane over the whole square: filled when shown, with a dashed
+  // outline.
+  const drawPlane = (h, fillAlpha, outlineAlpha) => {
+    const corners = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([x, y]) => project(x, y, h));
+    ctx.beginPath();
+    corners.forEach(([sx, sy], k) => (k === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy)));
+    ctx.closePath();
+    if (fillAlpha > 0) {
+      ctx.fillStyle = `rgba(31, 28, 24, ${fillAlpha})`;
+      ctx.fill();
+    }
+    if (outlineAlpha > 0) {
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = `rgba(31, 28, 24, ${0.35 * outlineAlpha})`;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  };
 
-  // The zero plane: a faint outline, or a solid gray plane when it's shown.
-  const floor = [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ].map(([x, y]) => project(x, y, 0));
-  ctx.beginPath();
-  floor.forEach(([sx, sy], k) => (k === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy)));
-  ctx.closePath();
-  ctx.fillStyle = `rgba(31, 28, 24, ${0.05 + 0.4 * zeroPlane})`;
-  ctx.fill();
-  ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = "rgba(31, 28, 24, 0.35)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Axis labels, matching the input square's: x₁ along the front edge and x₂
-  // along the left edge, each with an arrow pointing the way it grows. They lie
-  // on the zero plane, so they turn with the sheet and hide behind any part of
-  // it that's above them.
-  ctx.fillStyle = AXIS_INK;
-  ctx.strokeStyle = AXIS_INK;
-  ctx.lineWidth = AXIS_WIDTH;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
   const halo = axisStyle.endsWith("halo") ? colors.paper : null;
-  if (axisStyle.startsWith("corner")) {
-    // Like a classic 3D plot: the x₁ and x₂ axes run from the height axis's
-    // corner along the zero plane's front and left edges, a little past them,
-    // each labelled just beyond its arrowhead, so the three labels sit at the
-    // three far ends.
-    const drawCornerAxis = (label, tip) => {
-      const [ax, ay] = project(AXIS_CORNER, AXIS_CORNER, 0);
-      const [bx, by] = project(tip[0], tip[1], 0);
-      const angle = Math.atan2(by - ay, bx - ax);
-      ctx.beginPath();
-      ctx.moveTo(ax, ay);
-      ctx.lineTo(bx, by);
-      [-1, 1].forEach((side) => {
-        ctx.moveTo(bx, by);
-        ctx.lineTo(
-          bx - AXIS_HEAD * Math.cos(angle + side * 0.5),
-          by - AXIS_HEAD * Math.sin(angle + side * 0.5)
-        );
-      });
-      ctx.stroke();
-      // Kept inside the canvas so it's never cut off.
-      const size = layoutMathLabel(label);
-      const keepIn = (value, half, limit) => Math.min(limit - half - 2, Math.max(half + 2, value));
-      drawMathLabel(
-        ctx,
-        label,
-        keepIn(bx + Math.cos(angle) * TIP_LABEL_GAP, size.halfWidth, width),
-        keepIn(by + Math.sin(angle) * TIP_LABEL_GAP, size.halfHeight, height),
-        MATH_LABEL_SIZE,
-        halo
-      );
-    };
-    drawCornerAxis({ base: "x", sub: "1" }, [CORNER_AXIS_TIP, AXIS_CORNER]);
-    drawCornerAxis({ base: "x", sub: "2" }, [AXIS_CORNER, CORNER_AXIS_TIP]);
-  } else {
-    // Laid out exactly like the input square's labels, on screen: each
-    // label-and-arrow group is centered on its edge's middle, the same
-    // distance outside it, label first and then the same arrow pointing the
-    // way that input grows along the edge. Seen from straight above, the two
-    // views' labels line up one-to-one.
-    const [centerX, centerY] = project(0, 0, 0);
-    const boxWidth = (MATH_GLYPHS.x.width + MATH_GLYPHS[1].width * MATH_SUB_SCALE) * MATH_LABEL_SIZE;
-    const boxHeight = MATH_LABEL_SIZE;
-    const drawEdgeAxis = (label, edgeStart, edgeEnd) => {
-      const [ax, ay] = project(edgeStart[0], edgeStart[1], 0);
-      const [bx, by] = project(edgeEnd[0], edgeEnd[1], 0);
-      const length = Math.hypot(bx - ax, by - ay) || 1;
-      const dx = (bx - ax) / length;
-      const dy = (by - ay) / length;
-      const mx = (ax + bx) / 2;
-      const my = (ay + by) / 2;
-      // Outward: across the edge, away from the square's center.
-      let nx = -dy;
-      let ny = dx;
-      if (nx * (mx - centerX) + ny * (my - centerY) < 0) {
-        nx = -nx;
-        ny = -ny;
-      }
-      const labelAlong = Math.abs(dx) * boxWidth + Math.abs(dy) * boxHeight;
-      const labelAcross = Math.abs(nx) * boxWidth + Math.abs(ny) * boxHeight;
-      const across = EDGE_LABEL_GAP + Math.max(labelAcross, EDGE_ARROW_BOX_THICKNESS) / 2;
-      const groupLength = labelAlong + EDGE_LABEL_ARROW_GAP + EDGE_ARROW_BOX_LENGTH;
-      const gx = mx + nx * across;
-      const gy = my + ny * across;
-      const along = (offset) => [gx + dx * offset, gy + dy * offset];
-      const groupStart = -groupLength / 2;
-      const arrowBox = groupStart + labelAlong + EDGE_LABEL_ARROW_GAP;
-      const [fx, fy] = along(arrowBox + EDGE_ARROW_INSET);
-      const [tx, ty] = along(arrowBox + EDGE_ARROW_BOX_LENGTH - EDGE_ARROW_TIP_INSET);
-      const angle = Math.atan2(dy, dx);
-      ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(tx, ty);
-      [-1, 1].forEach((side) => {
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(
-          tx - EDGE_ARROW_HEAD * Math.cos(angle + side * EDGE_ARROW_HEAD_ANGLE),
-          ty - EDGE_ARROW_HEAD * Math.sin(angle + side * EDGE_ARROW_HEAD_ANGLE)
-        );
-      });
-      ctx.stroke();
-      const [lx, ly] = along(groupStart + labelAlong / 2);
-      drawMathLabel(ctx, label, lx, ly, MATH_LABEL_SIZE, halo);
-    };
-    drawEdgeAxis({ base: "x", sub: "1" }, [-1, -1], [1, -1]);
-    drawEdgeAxis({ base: "x", sub: "2" }, [-1, -1], [-1, 1]);
-  }
-
-  // The 0 is drawn with the zero plane, so the sheet hides it wherever the
-  // sheet is in front of it.
-  // 0 marks the zero plane's height, just outside the corner where the
-  // height axis stands.
-  const [ccx, ccy] = project(0, 0, 0);
-  const [zx, zy] = project(AXIS_CORNER, AXIS_CORNER, 0);
-  const zLength = Math.hypot(zx - ccx, zy - ccy) || 1;
-  // Kept inside the canvas so it's never cut off.
-  const zeroSize = layoutMathLabel({ base: "0" });
   const clampTo = (value, half, limit) => Math.min(limit - half - 2, Math.max(half + 2, value));
-  const zeroX = clampTo(zx + ((zx - ccx) / zLength) * ZERO_LABEL_GAP, zeroSize.halfWidth, width);
-  const zeroY = clampTo(zy + ((zy - ccy) / zLength) * ZERO_LABEL_GAP, zeroSize.halfHeight, height);
-  ctx.fillStyle = AXIS_INK;
-  ctx.save();
-  ctx.globalAlpha = heightAxisAlpha;
-  const zeroLayout = drawMathLabel(ctx, { base: "0", upright: true }, zeroX, zeroY, MATH_LABEL_SIZE, halo);
-  ctx.restore();
-  const zeroHalfWidth = zeroLayout.halfWidth + 6;
-  const zeroHalfHeight = zeroLayout.halfHeight + 6;
 
-  drawSide(false);
-
-
-  // What the height is, above the height axis: z (everything feeding into the
-  // neuron, added up) unfolded, fading into ReLU(z) (or the activation's own
-  // name) as the sheet folds. The output's height is the network's output.
+  // Each level's value (0, and 1 or −1 where they apply) labels its height on
+  // the height axis, just outside the corner where the axis stands, in a
+  // column. A label is drawn with its plane, so the sheet hides it wherever
+  // the sheet is in front of it. The bounds only mean something folded, so
+  // they fade in as the sheet folds.
+  const [centerX0, centerY0] = project(0, 0, 0);
+  const [cornerX0, cornerY0] = project(AXIS_CORNER, AXIS_CORNER, 0);
+  const cornerLength = Math.hypot(cornerX0 - centerX0, cornerY0 - centerY0) || 1;
+  const outX = (cornerX0 - centerX0) / cornerLength;
+  const outY = (cornerY0 - centerY0) / cornerLength;
+  const levelSpots = levels.map((level) => {
+    const [px, py] = project(AXIS_CORNER, AXIS_CORNER, level.h);
+    const text = level.value < 0 ? `−${-level.value}` : String(level.value);
+    const halfWidth = (text.length * 0.5 * MATH_LABEL_SIZE) / 2;
+    const halfHeight = (0.7 * MATH_LABEL_SIZE) / 2;
+    return {
+      value: level.value,
+      text,
+      x: clampTo(px + outX * ZERO_LABEL_GAP, halfWidth, width),
+      y: clampTo(py + outY * ZERO_LABEL_GAP, halfHeight, height),
+      halfWidth,
+      halfHeight,
+      alpha: heightAxisAlpha * (level.value === 0 ? 1 : t),
+    };
+  });
+  // The height label's spot (see below), which x₁ and x₂ keep clear of too.
   const [topX, topY] = project(AXIS_CORNER, AXIS_CORNER, SHEET_MAX_HEIGHT + AXIS_TOP_ABOVE_SHEET);
   const unfolded = isOutput ? [{ text: "output" }] : [{ text: "z", italic: true }];
   const folded = isOutput || activation.isLinear ? null : HEIGHT_LABELS[model.activation];
   const heightLabelX = clampTo(topX, HEIGHT_LABEL_HALF_WIDTH, width);
   const heightLabelY = clampTo(topY - HEIGHT_LABEL_GAP, 10, height);
+  const heightLabelSize = measureMathRuns(ctx, folded && t > 0.5 ? folded : unfolded);
+  const avoidSpots = [
+    ...levelSpots,
+    {
+      x: heightLabelX,
+      y: heightLabelY,
+      halfWidth: heightLabelSize.halfWidth,
+      halfHeight: heightLabelSize.halfHeight,
+      alpha: heightAxisAlpha,
+    },
+  ];
+  const levelLabels = [];
+  const drawLevelLabel = (level) => {
+    const spot = levelSpots.find((candidate) => candidate.value === level.value);
+    ctx.save();
+    ctx.globalAlpha = spot.alpha;
+    ctx.fillStyle = AXIS_INK;
+    const box = drawMathRuns(ctx, [{ text: spot.text }], spot.x, spot.y, MATH_LABEL_SIZE, halo);
+    ctx.restore();
+    levelLabels.push({
+      value: spot.value,
+      x: spot.x,
+      y: spot.y,
+      halfWidth: box.halfWidth + 6,
+      halfHeight: box.halfHeight + 6,
+      alpha: spot.alpha,
+    });
+  };
+
+  // Axis labels, matching the input square's: x₁ along the front edge and x₂
+  // along the left edge, each with an arrow pointing the way it grows. They lie
+  // on the zero plane, so they turn with the sheet and hide behind any part of
+  // it that's above them.
+  const drawInputAxes = () => {
+    ctx.fillStyle = AXIS_INK;
+    ctx.strokeStyle = AXIS_INK;
+    ctx.lineWidth = AXIS_WIDTH;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (axisStyle.startsWith("corner")) {
+      // Like a classic 3D plot: the x₁ and x₂ axes run from the height axis's
+      // corner along the zero plane's front and left edges, a little past them,
+      // each labelled just beyond its arrowhead, so the three labels sit at the
+      // three far ends.
+      const drawCornerAxis = (label, tip) => {
+        const [ax, ay] = project(AXIS_CORNER, AXIS_CORNER, 0);
+        const [bx, by] = project(tip[0], tip[1], 0);
+        const angle = Math.atan2(by - ay, bx - ax);
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(bx, by);
+        [-1, 1].forEach((side) => {
+          ctx.moveTo(bx, by);
+          ctx.lineTo(
+            bx - AXIS_HEAD * Math.cos(angle + side * 0.5),
+            by - AXIS_HEAD * Math.sin(angle + side * 0.5)
+          );
+        });
+        ctx.stroke();
+        // Kept inside the canvas so it's never cut off.
+        const size = layoutMathLabel(label);
+        const keepIn = (value, half, limit) => Math.min(limit - half - 2, Math.max(half + 2, value));
+        drawMathLabel(
+          ctx,
+          label,
+          keepIn(bx + Math.cos(angle) * TIP_LABEL_GAP, size.halfWidth, width),
+          keepIn(by + Math.sin(angle) * TIP_LABEL_GAP, size.halfHeight, height),
+          MATH_LABEL_SIZE,
+          halo
+        );
+      };
+      drawCornerAxis({ base: "x", sub: "1" }, [CORNER_AXIS_TIP, AXIS_CORNER]);
+      drawCornerAxis({ base: "x", sub: "2" }, [AXIS_CORNER, CORNER_AXIS_TIP]);
+    } else {
+      // Laid out exactly like the input square's labels, on screen: each
+      // label-and-arrow group is centered on its edge's middle, the same
+      // distance outside it, label first and then the same arrow pointing the
+      // way that input grows along the edge. Seen from straight above, the two
+      // views' labels line up one-to-one.
+      const [centerX, centerY] = project(0, 0, 0);
+      const boxWidth = (MATH_GLYPHS.x.width + MATH_GLYPHS[1].width * MATH_SUB_SCALE) * MATH_LABEL_SIZE;
+      const boxHeight = MATH_LABEL_SIZE;
+      const drawEdgeAxis = (label, edgeStart, edgeEnd) => {
+        const [ax, ay] = project(edgeStart[0], edgeStart[1], 0);
+        const [bx, by] = project(edgeEnd[0], edgeEnd[1], 0);
+        const length = Math.hypot(bx - ax, by - ay) || 1;
+        const dx = (bx - ax) / length;
+        const dy = (by - ay) / length;
+        const mx = (ax + bx) / 2;
+        const my = (ay + by) / 2;
+        // Outward: across the edge, away from the square's center.
+        let nx = -dy;
+        let ny = dx;
+        if (nx * (mx - centerX) + ny * (my - centerY) < 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+        const labelAlong = Math.abs(dx) * boxWidth + Math.abs(dy) * boxHeight;
+        const labelAcross = Math.abs(nx) * boxWidth + Math.abs(ny) * boxHeight;
+        const across = EDGE_LABEL_GAP + Math.max(labelAcross, EDGE_ARROW_BOX_THICKNESS) / 2;
+        const groupLength = labelAlong + EDGE_LABEL_ARROW_GAP + EDGE_ARROW_BOX_LENGTH;
+        // Slides along the edge, away from the height axis's corner, just far
+        // enough to clear the level labels there (it moves smoothly as they do).
+        const thickness = Math.max(labelAcross, EDGE_ARROW_BOX_THICKNESS);
+        const halfX = (Math.abs(dx) * groupLength + Math.abs(nx) * thickness) / 2;
+        const halfY = (Math.abs(dy) * groupLength + Math.abs(ny) * thickness) / 2;
+        const baseX = mx + nx * across;
+        const baseY = my + ny * across;
+        const blocked = (shift) =>
+          avoidSpots.some(
+            (spot) =>
+              spot.alpha > 0.05 &&
+              Math.abs(baseX + dx * shift - spot.x) < halfX + spot.halfWidth + LABEL_CLEARANCE &&
+              Math.abs(baseY + dy * shift - spot.y) < halfY + spot.halfHeight + LABEL_CLEARANCE
+          );
+        let shift = 0;
+        while (shift < MAX_LABEL_SLIDE && blocked(shift)) shift += 1;
+        const gx = baseX + dx * shift;
+        const gy = baseY + dy * shift;
+        const along = (offset) => [gx + dx * offset, gy + dy * offset];
+        const groupStart = -groupLength / 2;
+        const arrowBox = groupStart + labelAlong + EDGE_LABEL_ARROW_GAP;
+        const [fx, fy] = along(arrowBox + EDGE_ARROW_INSET);
+        const [tx, ty] = along(arrowBox + EDGE_ARROW_BOX_LENGTH - EDGE_ARROW_TIP_INSET);
+        const angle = Math.atan2(dy, dx);
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        ctx.lineTo(tx, ty);
+        [-1, 1].forEach((side) => {
+          ctx.moveTo(tx, ty);
+          ctx.lineTo(
+            tx - EDGE_ARROW_HEAD * Math.cos(angle + side * EDGE_ARROW_HEAD_ANGLE),
+            ty - EDGE_ARROW_HEAD * Math.sin(angle + side * EDGE_ARROW_HEAD_ANGLE)
+          );
+        });
+        ctx.stroke();
+        const [lx, ly] = along(groupStart + labelAlong / 2);
+        drawMathLabel(ctx, label, lx, ly, MATH_LABEL_SIZE, halo);
+      };
+      drawEdgeAxis({ base: "x", sub: "1" }, [-1, -1], [1, -1]);
+      drawEdgeAxis({ base: "x", sub: "2" }, [-1, -1], [-1, 1]);
+    }
+  };
+
+  levels.forEach((level, k) => {
+    drawBand(k);
+    if (level.value === 0) {
+      drawPlane(0, 0.05 + 0.4 * (planes[0] ?? 0), 1);
+      drawInputAxes();
+    } else {
+      const shown = (planes[level.value] ?? 0) * t;
+      drawPlane(level.h, 0.4 * shown, shown);
+    }
+    drawLevelLabel(level);
+  });
+  drawBand(levels.length);
+
+  // What the height is, above the height axis: z (everything feeding into the
+  // neuron, added up) unfolded, fading into ReLU(z) (or the activation's own
+  // name) as the sheet folds. The output's height is the network's output.
   ctx.fillStyle = AXIS_INK;
   ctx.save();
   ctx.globalAlpha = (folded ? 1 - t : 1) * heightAxisAlpha;
@@ -966,13 +1134,17 @@ export function drawNeuronSurface(
       heightAxisAlpha > 0.5 &&
       Math.abs(x - heightLabelX) <= heightLabel.halfWidth + 6 &&
       Math.abs(y - heightLabelY) <= heightLabel.halfHeight + 6,
-    // Over the "0" label (with a little room around it), where the sheet
-    // isn't in front of it.
-    isOverZeroLabel: (x, y) =>
-      heightAxisAlpha > 0.5 &&
-      Math.abs(x - zeroX) <= zeroHalfWidth &&
-      Math.abs(y - zeroY) <= zeroHalfHeight &&
-      !isOverSheetAt(x, y),
+    // The value of the level label (0, 1 or −1) at a point, with a little room
+    // around it, or null. Hidden labels and ones the sheet covers don't count.
+    levelLabelAt: (x, y) => {
+      const hit = levelLabels.find(
+        (label) =>
+          label.alpha > 0.5 &&
+          Math.abs(x - label.x) <= label.halfWidth &&
+          Math.abs(y - label.y) <= label.halfHeight
+      );
+      return hit && !isOverSheetAt(x, y) ? hit.value : null;
+    },
     isOverSheet: isOverSheetAt,
   };
 }
