@@ -1,0 +1,93 @@
+"use client";
+
+// How far through each lesson entry the learner is, 0 to 1, from what each
+// kind of entry remembers in this browser:
+// - a lecture: the share of the video actually played (seconds watched, so
+//   skipping ahead doesn't count), with VIDEO_DONE_SHARE counting as all of
+//   it, since videos end on credits;
+// - a reading: how far through its part to read it's been scrolled;
+// - a hands-on: the share of its checklist that's done.
+// The intro and Next Up have nothing to finish.
+
+export const VIDEO_DONE_SHARE = 0.95;
+
+export const checklistStorageKey = (lesson, entry) =>
+  `gradient.checklist.${lesson.section}.${lesson.topic}.${lesson.subtopic}.${entry.id}`;
+export const readingStorageKey = (entry) => `gradient.reading.${entry.id}`;
+const videoStorageKey = (entry) => `gradient.video.${entry.id}`;
+
+export function isTrackedEntry(entry) {
+  if (entry?.kind === "video" || entry?.kind === "reading") return true;
+  return entry?.kind === "sandbox" && Boolean(entry.checklist?.length);
+}
+
+function readStorage(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Remembering is a nicety; without storage progress just doesn't stick.
+  }
+}
+
+const clampShare = (value) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0);
+
+// ── Lectures: which seconds have been watched ──
+
+export function loadVideoWatch(entry) {
+  try {
+    const saved = JSON.parse(readStorage(videoStorageKey(entry)) ?? "null");
+    if (saved && saved.duration > 0 && typeof saved.watched === "string") {
+      const seconds = new Uint8Array(Math.ceil(saved.duration));
+      for (let k = 0; k < seconds.length && k < saved.watched.length; k += 1) {
+        seconds[k] = saved.watched[k] === "1" ? 1 : 0;
+      }
+      return { duration: saved.duration, seconds };
+    }
+  } catch {
+    // Unreadable: start over.
+  }
+  return { duration: 0, seconds: new Uint8Array(0) };
+}
+
+export function saveVideoWatch(entry, watch) {
+  if (!watch.duration) return;
+  writeStorage(videoStorageKey(entry), JSON.stringify({ duration: watch.duration, watched: watch.seconds.join("") }));
+}
+
+// Marks the seconds played between two moments of the video.
+export function markWatched(watch, from, to) {
+  for (let k = Math.max(0, Math.floor(from)); k <= Math.floor(to) && k < watch.seconds.length; k += 1) {
+    watch.seconds[k] = 1;
+  }
+}
+
+export function videoShare(watch) {
+  if (!watch.duration) return 0;
+  let watched = 0;
+  watch.seconds.forEach((second) => (watched += second));
+  return clampShare(watched / watch.seconds.length / VIDEO_DONE_SHARE);
+}
+
+// ── Any entry ──
+
+export function loadEntryProgress(lesson, entry) {
+  if (!isTrackedEntry(entry)) return 0;
+  if (entry.kind === "video") return videoShare(loadVideoWatch(entry));
+  if (entry.kind === "reading") return clampShare(Number(readStorage(readingStorageKey(entry))));
+  try {
+    const done = JSON.parse(readStorage(checklistStorageKey(lesson, entry)) ?? "[]");
+    const ids = new Set(entry.checklist.map((task) => task.id));
+    const count = Array.isArray(done) ? done.filter((id) => ids.has(id)).length : 0;
+    return count / entry.checklist.length;
+  } catch {
+    return 0;
+  }
+}

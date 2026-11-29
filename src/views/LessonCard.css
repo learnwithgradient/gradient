@@ -170,6 +170,52 @@
   overflow: hidden;
 }
 
+/* How far through the entry the learner is: a bar growing along the box's
+   bottom edge, and once it reaches the end, a small check that draws itself
+   in the box's top-right corner (as far from the top as from the right).
+   Both are the box's text color, so they turn paper on the picked one. */
+.lesson-card-plan-item {
+  position: relative;
+}
+
+.lesson-card-plan-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: currentColor;
+  border-radius: 0 999px 999px 0;
+  pointer-events: none;
+  transition:
+    width 260ms ease,
+    border-radius 260ms ease;
+}
+
+.lesson-card-plan-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    stroke-dashoffset 320ms ease,
+    opacity 160ms ease;
+}
+
+.lesson-card-plan-check.is-done {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
 .lesson-card-plan-item:hover,
 .lesson-card-plan-item:focus-visible {
   background: rgba(0, 0, 0, 0.04);

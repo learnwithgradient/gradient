@@ -89,6 +89,15 @@ The behaviors below were each tuned through several rounds of feedback, so
 keep them as they are.
 
 **Lesson plan (left).**
+- Each entry with something to finish (lectures, readings, hands-ons with a
+  checklist) shows its progress as a bar along its box's bottom edge, and a
+  small check that draws itself in the box's top-right corner once done
+  (both in the box's text color). `src/engine/lessonProgress.js` works it
+  out from what each entry remembers: a lecture, the seconds actually
+  played (95% counts as all of it, since videos end on credits); a reading,
+  how far through its part it's been scrolled; a hands-on, the share of its
+  checklist done. It only ever grows. The options were compared on
+  `/dev/plan-progress`.
 - Picking an entry other than the intro collapses the plan, but only once
   the pointer reaches the main area (`collapseOnMainRef`). It never
   collapses on the click itself, and never while the pointer stays over the

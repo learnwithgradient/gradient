@@ -5,6 +5,16 @@ import { getLessonEntries } from "../engine/lessonContent";
 import { findNextLesson } from "../engine/lessonRouting";
 import BuildSandbox, { BuildSpaceSandbox } from "../sandboxes/BuildSandbox";
 import { createTaskReporter, useTaskProgress } from "../engine/lessonTasks";
+import {
+  checklistStorageKey,
+  isTrackedEntry,
+  loadEntryProgress,
+  loadVideoWatch,
+  markWatched,
+  readingStorageKey,
+  saveVideoWatch,
+  videoShare,
+} from "../engine/lessonProgress";
 import FoldingSandbox, { FoldingLineSandbox } from "../sandboxes/FoldingSandbox";
 
 const SANDBOXES = {
@@ -196,12 +206,15 @@ function withYouTubeJsApi(src) {
   return `${src}${src.includes("?") ? "&" : "?"}enablejsapi=1`;
 }
 
-// Listens for the embedded YouTube player reaching the end of the video. The
-// player only reports state after a "listening" handshake, which is retried
-// until it answers because the iframe may still be loading.
-function useYouTubeEnded(frameRef, entryKey, onEnded) {
+// Listens for the embedded YouTube player reaching the end of the video, and
+// passes on what it reports as it plays (its time and the video's length) to
+// `onInfo`. The player only reports after a "listening" handshake, which is
+// retried until it answers because the iframe may still be loading.
+function useYouTubeEnded(frameRef, entryKey, onEnded, onInfo) {
   const onEndedRef = useRef(onEnded);
   onEndedRef.current = onEnded;
+  const onInfoRef = useRef(onInfo);
+  onInfoRef.current = onInfo;
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -230,6 +243,7 @@ function useYouTubeEnded(frameRef, entryKey, onEnded) {
         return;
       }
       hasAnswered = true;
+      if (data?.event === "infoDelivery" && data.info) onInfoRef.current?.(data.info);
       const state =
         data?.event === "onStateChange"
           ? data.info
@@ -248,17 +262,65 @@ function useYouTubeEnded(frameRef, entryKey, onEnded) {
   }, [frameRef, entryKey]);
 }
 
-function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, onVideoEnded, onTaskState }) {
+// How often what's been watched of a lecture is saved while it plays.
+const VIDEO_SAVE_EVERY_MS = 3000;
+
+function LessonContent({
+  entry,
+  metadataByWatchUrl,
+  lesson,
+  onLessonNavigate,
+  onVideoEnded,
+  onTaskState,
+  onEntryProgress,
+}) {
   const videoLoadFrameRef = useRef(0);
   const videoLoadFallbackRef = useRef(0);
   const lectureFrameRef = useRef(null);
   const isLectureVideo = entry?.kind === "video";
   const [isLectureVideoLoaded, setIsLectureVideoLoaded] = useState(false);
 
+  // Which seconds of the lecture have been played: each time update a
+  // little after the last one (not a jump, which is skipping) marks the
+  // seconds in between as watched.
+  const watchRef = useRef(null);
+  const lastTimeRef = useRef(null);
+  const lastSaveRef = useRef(0);
+  useEffect(() => {
+    watchRef.current = isLectureVideo ? loadVideoWatch(entry) : null;
+    lastTimeRef.current = null;
+    return () => {
+      if (isLectureVideo && watchRef.current) saveVideoWatch(entry, watchRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLectureVideo, entry?.id]);
+  const handleVideoInfo = (info) => {
+    const watch = watchRef.current;
+    if (!watch) return;
+    if (info.duration > 0 && Math.ceil(info.duration) !== watch.seconds.length) {
+      const seconds = new Uint8Array(Math.ceil(info.duration));
+      seconds.set(watch.seconds.subarray(0, seconds.length));
+      watch.duration = info.duration;
+      watch.seconds = seconds;
+    }
+    if (typeof info.currentTime !== "number") return;
+    const last = lastTimeRef.current;
+    lastTimeRef.current = info.currentTime;
+    if (last === null || info.currentTime <= last || info.currentTime - last > 2) return;
+    markWatched(watch, last, info.currentTime);
+    onEntryProgress?.(entry.id, videoShare(watch));
+    const now = performance.now();
+    if (now - lastSaveRef.current > VIDEO_SAVE_EVERY_MS) {
+      lastSaveRef.current = now;
+      saveVideoWatch(entry, watch);
+    }
+  };
+
   useYouTubeEnded(
     lectureFrameRef,
     isLectureVideo ? `${entry.id}-${entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC}` : null,
-    onVideoEnded
+    onVideoEnded,
+    handleVideoInfo
   );
 
   useEffect(() => {
@@ -345,7 +407,7 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
   }
 
   if (entry.kind === "reading") {
-    return <LessonReading entry={entry} />;
+    return <LessonReading entry={entry} onProgress={(value) => onEntryProgress?.(entry.id, value)} />;
   }
 
   const selectedVideoTitle = getVideoDisplayTitle(entry, metadataByWatchUrl, lesson);
@@ -405,11 +467,14 @@ function readReadingProgress(storageKey) {
   }
 }
 
-function LessonReading({ entry }) {
+function LessonReading({ entry, onProgress }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const frameRef = useRef(null);
-  const storageKey = `gradient.reading.${entry.id}`;
+  const storageKey = readingStorageKey(entry);
   const [progress, setProgress] = useState(() => readReadingProgress(storageKey));
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
+  useEffect(() => onProgressRef.current?.(progress), [progress]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setIsLoaded(true), READING_LOAD_FALLBACK_MS);
@@ -438,7 +503,6 @@ function LessonReading({ entry }) {
     return () => window.removeEventListener("message", handleMessage);
   }, [storageKey]);
 
-  const anchor = entry.from ? `#${encodeURIComponent(entry.from)}` : "";
   return (
     <div className="lesson-card-reading">
       <iframe
@@ -764,6 +828,21 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   const hasChecklist = Boolean(selectedEntry?.checklist?.length);
   // Carries the sandbox's state to its checklist, fresh for each entry.
   const taskReporter = useMemo(() => createTaskReporter(), [selectedEntry?.id]);
+  // How far through each entry the learner is (0 to 1), for the plan: read
+  // from what each entry remembers, then kept up to date as they go. It only
+  // ever grows.
+  const [entryProgress, setEntryProgress] = useState({});
+  useEffect(() => {
+    setEntryProgress(
+      Object.fromEntries(playlist.filter(isTrackedEntry).map((entry) => [entry.id, loadEntryProgress(lesson, entry)]))
+    );
+  }, [playlist, lesson]);
+  const handleEntryProgress = useCallback((entryId, value) => {
+    setEntryProgress((current) => ((current[entryId] ?? 0) >= value ? current : { ...current, [entryId]: value }));
+  }, []);
+  const playlistRef = useRef(playlist);
+  playlistRef.current = playlist;
+
   // Tasks just done, each shown in turn as a note in the corner, and the task
   // a clicked note asked the checklist to show.
   const [taskToasts, setTaskToasts] = useState([]);
@@ -772,12 +851,14 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   const selectedEntryIdRef = useRef(selectedEntry?.id);
   selectedEntryIdRef.current = selectedEntry?.id;
   const handleTaskDone = useCallback((task) => {
+    const entry = playlistRef.current.find((candidate) => candidate.id === selectedEntryIdRef.current);
+    if (entry) handleEntryProgress(entry.id, loadEntryProgress(lesson, entry));
     toastCountRef.current += 1;
     setTaskToasts((current) => [
       ...current,
       { key: toastCountRef.current, task, entryId: selectedEntryIdRef.current },
     ]);
-  }, []);
+  }, [handleEntryProgress, lesson]);
   const handleToastFinish = useCallback(() => setTaskToasts((current) => current.slice(1)), []);
   const isChecklistShown = isChecklistOpen && hasChecklist;
 
@@ -979,6 +1060,13 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
             <div className="lesson-card-plan-scroller" ref={planScrollerRef}>
               {playlist.map((video, index) => {
                 const isActive = video.id === selectedEntry?.id;
+                const isTracked = isTrackedEntry(video);
+                const progress = entryProgress[video.id] ?? 0;
+                const progressLabel = isTracked
+                  ? progress >= 1
+                    ? ", done"
+                    : `, ${Math.floor(progress * 100)}% done`
+                  : "";
 
                 return (
                   <button
@@ -986,7 +1074,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
                     type="button"
                     className={`lesson-card-plan-item${isActive ? " is-active" : ""}`}
                     aria-pressed={isActive}
-                    aria-label={`${index}. ${getLessonPlanEntryLabel(video)}`}
+                    aria-label={`${index}. ${getLessonPlanEntryLabel(video)}${progressLabel}`}
                     onClick={() => handlePlanSelect(video)}
                   >
                     <span className="lesson-card-plan-index" aria-hidden="true">
@@ -995,6 +1083,22 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
                     <span className="lesson-card-plan-title" title={getLessonPlanEntryLabel(video)}>
                       {getLessonPlanEntryLabel(video)}
                     </span>
+                    {isTracked ? (
+                      <>
+                        <span
+                          className="lesson-card-plan-progress"
+                          style={{ width: `${progress * 100}%` }}
+                          aria-hidden="true"
+                        />
+                        <svg
+                          className={`lesson-card-plan-check${progress >= 1 ? " is-done" : ""}`}
+                          viewBox="0 0 12 12"
+                          aria-hidden="true"
+                        >
+                          <path d="M2.5 6.4 L5 8.8 L9.6 3.4" />
+                        </svg>
+                      </>
+                    ) : null}
                   </button>
                 );
               })}
@@ -1063,6 +1167,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
             onLessonNavigate={onLessonNavigate}
             onVideoEnded={handleVideoEnded}
             onTaskState={taskReporter.report}
+            onEntryProgress={handleEntryProgress}
           />
         </section>
 
@@ -1083,7 +1188,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
               ref={checklistPaneRef}
               tasks={selectedEntry.checklist}
               reporter={taskReporter}
-              storageKey={`gradient.checklist.${lesson.section}.${lesson.topic}.${lesson.subtopic}.${selectedEntry.id}`}
+              storageKey={checklistStorageKey(lesson, selectedEntry)}
               isOpen={isChecklistShown}
               onTaskDone={handleTaskDone}
               focus={checklistFocus?.entryId === selectedEntry.id ? checklistFocus : null}
