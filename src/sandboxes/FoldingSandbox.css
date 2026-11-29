@@ -20,6 +20,9 @@
 }
 
 .fold-sandbox {
+  /* Control bar height + the gap above it + the bottom padding. */
+  --fold-bar-height: 38px;
+  --fold-bottom-band: calc(var(--fold-bar-height) + 12px + 10px);
   position: absolute;
   left: 50%;
   top: 50%;
@@ -35,8 +38,9 @@
     "stage"
     "controls";
   row-gap: 12px;
-  /* The top band is left free for the corner map. */
-  padding: 112px 16px 10px;
+  /* The top padding matches the control bar's band at the bottom (bar, gap
+     and padding), so the views sit centered on the card. */
+  padding: var(--fold-bottom-band) 16px 10px;
   text-align: left;
 }
 
@@ -146,6 +150,7 @@
 .fold-sandbox-controls {
   --fold-bar-gap: 14px;
   grid-area: controls;
+  height: var(--fold-bar-height);
   display: flex;
   align-items: stretch;
   justify-content: center;
