@@ -40,6 +40,14 @@ function writeStorage(key, value) {
 
 const clampShare = (value) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0);
 
+// A reading counts as read from here on (a hair short of the very end still
+// means the last lines were on screen).
+const READING_DONE_SHARE = 0.99;
+export const readingShare = (value) => {
+  const share = clampShare(value);
+  return share >= READING_DONE_SHARE ? 1 : share;
+};
+
 // ── Lectures: which seconds have been watched ──
 
 export function loadVideoWatch(entry) {
@@ -87,7 +95,7 @@ export function videoShare(watch, entry) {
 export function loadEntryProgress(lesson, entry) {
   if (!isTrackedEntry(entry)) return 0;
   if (entry.kind === "video") return videoShare(loadVideoWatch(entry), entry);
-  if (entry.kind === "reading") return clampShare(Number(readStorage(readingStorageKey(entry))));
+  if (entry.kind === "reading") return readingShare(Number(readStorage(readingStorageKey(entry))));
   try {
     const done = JSON.parse(readStorage(checklistStorageKey(lesson, entry)) ?? "[]");
     const ids = new Set(entry.checklist.map((task) => task.id));

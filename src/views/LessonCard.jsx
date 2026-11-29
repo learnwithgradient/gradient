@@ -11,6 +11,7 @@ import {
   loadEntryProgress,
   loadVideoWatch,
   markWatched,
+  readingShare,
   readingStorageKey,
   saveVideoWatch,
   videoShare,
@@ -460,8 +461,7 @@ const READING_LOAD_FALLBACK_MS = 2500;
 
 function readReadingProgress(storageKey) {
   try {
-    const saved = Number(window.localStorage.getItem(storageKey));
-    return Number.isFinite(saved) ? Math.min(1, Math.max(0, saved)) : 0;
+    return readingShare(Number(window.localStorage.getItem(storageKey)));
   } catch {
     return 0;
   }
@@ -495,7 +495,7 @@ function LessonReading({ entry, onProgress }) {
       const reported = Number(event.data.progress);
       if (!Number.isFinite(reported)) return;
       setProgress((current) => {
-        const next = Math.max(current, Math.min(1, Math.max(0, reported)));
+        const next = Math.max(current, readingShare(reported));
         if (next !== current) {
           try {
             window.localStorage.setItem(storageKey, String(next));

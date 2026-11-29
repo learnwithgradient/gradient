@@ -38,13 +38,20 @@ function reporterScript(from, to) {
       return null;
     }
   }
+  // The gap the page leaves above an element: its top margin, or the bottom
+  // margin of what comes before it.
+  function gapAbove(element) {
+    var before = element.previousElementSibling;
+    return Math.max(
+      parseFloat(window.getComputedStyle(element).marginTop) || 0,
+      before ? parseFloat(window.getComputedStyle(before).marginBottom) || 0 : 0
+    );
+  }
   function openAtStart() {
     if (hasMoved) return;
     var element = find(from);
     if (!element) return;
-    var style = window.getComputedStyle(element);
-    var before = element.previousElementSibling;
-    var gap = Math.max(parseFloat(style.marginTop) || 0, before ? parseFloat(window.getComputedStyle(before).marginBottom) || 0 : 0, 24);
+    var gap = Math.max(gapAbove(element), 24);
     window.scrollTo(0, Math.max(0, element.getBoundingClientRect().top + window.scrollY - gap));
   }
   ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (name) {
@@ -59,7 +66,10 @@ function reporterScript(from, to) {
     var start = topOf(from);
     var end = topOf(to);
     if (start === null) start = 0;
+    // The part ends where its last line does: above the gap before the next
+    // part's heading.
     if (end === null) end = page;
+    else end -= gapAbove(find(to));
     end = Math.min(end, page);
     var seen = window.scrollY + window.innerHeight;
     var progress = end > start ? (seen - start) / (end - start) : 1;
