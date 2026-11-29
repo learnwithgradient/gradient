@@ -604,8 +604,10 @@ export function useSandboxTooltip({ resolveId = (id) => id, isBusy = () => false
 // A sandbox has one fixed layout (width x height) that is scaled as a whole
 // to fit the card, so card and fullscreen show the same arrangement at
 // different sizes. Sets the scale on the viewport (as --fold-scale, so the
-// sandbox and the corner map share it) and calls `redraw` after each size
-// change, so canvases stay sharp at the new scale.
+// sandbox and the corner map share it) and the room left above and below
+// the scaled layout (as --fold-spare-y, in the layout's own pixels, so a
+// piece can slide out to the card's edge), and calls `redraw` after each
+// size change, so canvases stay sharp at the new scale.
 export function useSandboxScale(viewportRef, width, height, redraw) {
   const redrawRef = useRef(redraw);
   redrawRef.current = redraw;
@@ -614,8 +616,9 @@ export function useSandboxScale(viewportRef, width, height, redraw) {
     if (!viewport || typeof ResizeObserver === "undefined") return undefined;
     let frameId = 0;
     const observer = new ResizeObserver(() => {
-      const scale = Math.min(viewport.clientWidth / width, viewport.clientHeight / height);
-      viewport.style.setProperty("--fold-scale", String(Math.max(scale, 0.01)));
+      const scale = Math.max(Math.min(viewport.clientWidth / width, viewport.clientHeight / height), 0.01);
+      viewport.style.setProperty("--fold-scale", String(scale));
+      viewport.style.setProperty("--fold-spare-y", `${Math.max(0, (viewport.clientHeight / scale - height) / 2)}px`);
       cancelAnimationFrame(frameId);
       frameId = requestAnimationFrame(() => redrawRef.current());
     });

@@ -318,28 +318,51 @@
    Three columns, cause to effect: the network (pick a neuron), the picked
    neuron (its graph and its formula), and the answer on the number line,
    which is as wide as the graph and sits level with its zero line. */
+/* With no map in the corner, the content can use all the room above the
+   control bar: as much space above it as between it and the bar. The bar
+   sits at the card's bottom edge (sliding down into any room left below
+   the layout, as in fullscreen), so the content is centered between the
+   card's top and the bar. */
+.fold-sandbox.is-build {
+  padding-top: 12px;
+}
+
+.fold-sandbox.is-build .fold-sandbox-controls {
+  translate: 0 var(--fold-spare-y, 0px);
+}
+
+/* Three rows: room for the graph's height label, the row the map, the graph
+   and the number line share (so the number line is level with the graph's
+   zero line), and the formula. The rows are centered as one group. */
 .fold-sandbox-stage.is-build {
   --fold-panel-size: 184px;
   --fold-line-height: 40px;
   grid-template-columns: 0.95fr 1.15fr 0.95fr;
+  grid-template-rows: 28px auto auto;
+  align-content: center;
+  /* The card's frame and padding sit above the content but below the bar's
+     row, so half of them comes back off the top to even out the two gaps. */
+  translate: 0
+    calc(-0.5 * (var(--info-card-padding-resolved, 0px) + var(--lesson-card-frame-width, 0px)) / var(--fold-scale, 1));
 }
 
 .fold-build-map {
+  grid-column: 1;
+  grid-row: 2;
   width: 200px;
 }
 
-/* Only the graph takes up room (the formula hangs below it), so the graph is
-   what's centered and its zero line sits level with the number line. */
-.fold-build-neuron {
-  position: relative;
-  display: grid;
-  justify-items: center;
-}
-
 .fold-build-graph {
+  grid-column: 2;
+  grid-row: 2;
   position: relative;
   width: var(--fold-panel-size);
   height: var(--fold-panel-size);
+}
+
+.fold-build-answer {
+  grid-column: 3;
+  grid-row: 2;
 }
 
 .fold-build-graph > svg {
@@ -451,10 +474,9 @@
 /* The formula, under the graph's x₁ label: plain LaTeX whose numbers you
    drag sideways. */
 .fold-build-formula {
-  position: absolute;
-  top: calc(100% + 44px);
-  left: 50%;
-  translate: -50% 0;
+  grid-column: 2;
+  grid-row: 3;
+  margin-top: 44px;
   font-size: 16px;
   white-space: nowrap;
   touch-action: none;
@@ -485,7 +507,12 @@
   text-underline-offset: 3px;
 }
 
+.fold-build-restart {
+  padding: 0.28rem;
+}
+
 .fold-build-restart svg {
+  display: block;
   width: 0.95rem;
   height: 0.95rem;
 }
@@ -509,10 +536,19 @@
   gap: var(--fold-bar-gap);
 }
 
+/* Every section is the same height: its label, then a control row of one
+   fixed height with the controls centered in it. So all the labels in the
+   bar share one line, and all the controls another, whatever they are
+   (choices, steppers, a button). */
 .fold-sandbox-section {
   flex: none;
   display: grid;
+  grid-template-rows: auto 26px;
   gap: 0.3rem;
+}
+
+.fold-sandbox-section > .fold-sandbox-choices {
+  align-self: center;
 }
 
 .fold-sandbox-section-label {

@@ -36,7 +36,9 @@ with as few moving parts as possible.
 
 - Never along the top, and not in a side rail.
 - One centered bar of multiple-choice sections (for example Data, Activation,
-  Layers), each with a short label, separated by thin vertical lines.
+  Layers), each with a short label, separated by thin vertical lines. Every
+  section's label sits on one shared line and every section's controls on
+  another, whatever the controls are.
 - No buttons for things that already happen on their own: changing a setting
   retrains, and clicking the option that's already selected reruns it.
 - Fold actions into the views themselves (drag to rotate, double-click to

@@ -465,15 +465,14 @@ function BuildSandbox() {
 
   return (
     <div className="fold-sandbox-viewport" ref={viewportRef} role="group" aria-label="Build a classifier sandbox" {...tipHandlers}>
-      <div className="fold-sandbox">
+      <div className="fold-sandbox is-build">
         <div className="fold-sandbox-stage is-build">
           {/* The network: pick a neuron to work on. */}
           <div className="fold-build-map">
             <NetworkDiagram model={model} selected={safe} offNeurons={offNeurons} onSelect={setPicked} />
           </div>
 
-          {/* The picked neuron: its graph and its formula. */}
-          <div className="fold-build-neuron">
+          {/* The picked neuron: its graph, and its formula under it. */}
             <div className="fold-build-graph" ref={graphRef}>
               <span className="fold-build-label is-height" data-tip="height" aria-hidden="true">
                 <Tex tex={heightTex} />
@@ -617,10 +616,9 @@ function BuildSandbox() {
               }}
               dangerouslySetInnerHTML={{ __html: katex.renderToString(formula, KATEX_TRUST) }}
             />
-          </div>
 
           {/* The answer: the number line, like Hands-On 1's. */}
-          <figure className="fold-sandbox-panel">
+          <figure className="fold-sandbox-panel fold-build-answer">
             <div className="fold-sandbox-canvas-shell is-line">
               <canvas
                 ref={lineCanvasRef}
