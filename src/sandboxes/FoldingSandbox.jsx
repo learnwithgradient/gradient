@@ -181,6 +181,8 @@ function Stepper({ label, tip, value, min, max, onChange }) {
 // choose which neuron the 3D view shows. Neurons that are off everywhere in
 // the input space fade, along with the lines they feed.
 function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
+  const fadeIf = (isOff, color) =>
+    isOff ? `color-mix(in srgb, ${color} 40%, var(--surface))` : color;
   // The viewBox hugs what's drawn (the outermost nodes and the labels), so the
   // map's visible edges are its box edges and it can sit evenly in a corner.
   const span = 248;
@@ -245,18 +247,21 @@ function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
       {model.layers.map((layer, l) =>
         Array.from({ length: layer.fanOut }, (_, j) => {
           const isSelected = selected.layer === l && selected.index === j;
+          const isOff = offNeurons.has(`${l}:${j}`);
           const label =
             l === model.layers.length - 1 ? "Output" : `Layer ${l + 1}, neuron ${j + 1}`;
           return (
             <circle
               key={`${l}-${j}`}
-              className={`fold-sandbox-diagram-node${offNeurons.has(`${l}:${j}`) ? " is-off" : ""}`}
+              className={`fold-sandbox-diagram-node${isOff ? " is-off" : ""}`}
               cx={xOf(l + 1)}
               cy={yOf(j, layer.fanOut)}
               r={radius}
+              // An off neuron fades by mixing its colors toward the paper,
+              // not by turning see-through, so the lines under it stay hidden.
               style={{
-                fill: isSelected ? "var(--highlight)" : "var(--surface)",
-                stroke: "var(--line)",
+                fill: isSelected ? fadeIf(isOff, "var(--highlight)") : "var(--surface)",
+                stroke: fadeIf(isOff, "var(--line)"),
               }}
               strokeWidth={1.6}
               role="button"

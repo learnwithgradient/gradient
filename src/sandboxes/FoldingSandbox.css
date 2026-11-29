@@ -73,18 +73,15 @@
   /* Selecting another neuron fades the colors over instead of swapping them. */
   transition:
     fill 260ms ease,
-    opacity 260ms ease;
+    stroke 260ms ease;
 }
 
 .fold-sandbox-diagram-edge {
   transition: opacity 260ms ease;
 }
 
-/* A neuron that is off everywhere in the input space, and the lines it feeds. */
-.fold-sandbox-diagram-node.is-off {
-  opacity: 0.4;
-}
-
+/* The lines fed by a neuron that is off everywhere in the input space (the
+   neuron itself fades through its colors, set inline). */
 .fold-sandbox-diagram-edge.is-off {
   opacity: 0.3;
 }
