@@ -8,7 +8,7 @@ same pieces and avoids bugs that have already been fixed once.
 Folding Space comes in two versions from one component, chosen by its
 `space` prop. `"line"` (Hands-On 1, `FoldingLineSandbox`) has one input, so
 each neuron is a graph (`drawNeuronGraph`) over the number line
-(`drawNumberLine`). `"plane"` (Hands-On 2) has two inputs, so each neuron is
+(`drawNumberLine`). `"plane"` (Hands-On 3) has two inputs, so each neuron is
 a sheet over the grid. A simpler or harder variant of an existing sandbox
 should be a mode of it like this, not a copy: it keeps one set of controls,
 one tooltip system, one training loop and one map.
@@ -17,11 +17,14 @@ A sandbox that works differently (no training) gets its own component but
 reuses the shared pieces in `src/sandboxes/sandboxUI.jsx` (controls, map,
 readout, tooltip and its `useSandboxTooltip` hook, `useSandboxScale`,
 canvas helpers) and the copy in `foldCopy.js`. Hands-On 2,
-`BuildSandbox.jsx`, does this: the learner builds the network by hand.
-Each press-and-drag on the graph adds a neuron (`buildModel` in
-`foldNet.js` turns the bends into a real network), and the renderer's
-`range`, `activePiece` and `tips` options draw it without rescaling, with
-the picked bend in cyan.
+`BuildSandbox.jsx`, does this: the learner sets a real network's weights
+and biases by hand. The network is plain arrays (`handNet`, `withWeight`,
+`withNeuron`, `withDepth` in `foldNet.js`), turned into a model by
+`handNetModel` so the shared map, number line and accuracy work on it. Its
+graph is SVG (dots to drag), and its formula is KaTeX with `\htmlData`
+markers on the numbers so dragging one finds which weight it is. The
+weight-setting and layout choices were made on `/dev/build-ux` and
+`/dev/build-layout`.
 
 ## Contents
 - Structure

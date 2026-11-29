@@ -124,17 +124,27 @@ with as few moving parts as possible.
 
 ## Building by hand
 
-- When learners build something themselves (Hands-On 2 builds a classifier
-  by bending the graph), they work directly on the picture: press anywhere
-  on the graph and drag to bend it there, so the graph follows the pointer.
-  Each bend is a real neuron, and the map grows with them.
-- A thing you placed can be moved, reshaped and removed on the picture too
-  (drag its dashed line, drag its dot, double-click either). No add, remove
-  or reset buttons: clicking the selected dataset again starts over.
-- The view never rescales under the pointer while you build.
-- Changing a setting keeps what was built where that makes sense: a new
-  activation reshapes the bends so the graph still passes through every dot
-  the learner placed.
+- What learners build by hand works exactly like a real network, never a
+  simplified stand-in: every neuron adds up its inputs, each times its
+  weight, plus its bias, then passes the total through the activation, and
+  the layers are fully connected.
+- Hands-On 2 (building a classifier) is laid out in three columns, cause to
+  effect: the network (click a neuron to pick it), the picked neuron, and
+  the answer on the number line. The picked neuron's graph shows each input
+  times its weight (green or red) and its bias (orange) as thin lines, each
+  with one dot to drag up or down, their sum as a thin gray line, and what
+  the neuron passes on in cyan (the picked thing). Its formula sits under
+  the graph in plain LaTeX, and dragging a number in it sideways changes the
+  same weight or bias. Only the dots and the formula's numbers drag; neurons
+  are only clicked.
+- Parts nobody has touched pass things through: Layer 1 starts at zero,
+  later layers start as identity, and the output starts by adding up the
+  last layer. So what you build reaches the answer right away, and adding a
+  layer changes nothing until you change it.
+- The graph never rescales under the pointer.
+- A Restart button sits after Neurons in the control bar (clicking the
+  selected dataset again does the same). Delete or Backspace removes the
+  picked hidden neuron.
 
 ## Size and spacing
 
