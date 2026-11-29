@@ -72,6 +72,10 @@ const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect
 - Read the console errors (`read_console_messages`, `onlyErrors`) after
   exercising the change.
 - When the change is visual and Aryan isn't watching, send him a screenshot.
+- Claude in Chrome is Aryan's own browser, so its `localStorage` (checklist
+  ticks, reading and lecture progress) is his. To test from a clean slate,
+  save the `gradient.*` keys first and put them back after, or use the
+  chrome-devtools MCP's `new_page` with an `isolatedContext`.
 - To show him an animation, record it: open the page with the
   chrome-devtools MCP (`new_page` in an isolated context for clean storage),
   `screencast_start` with no path (it only writes to its own temp folder),
