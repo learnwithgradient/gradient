@@ -161,6 +161,11 @@ function Stepper({ label, tip, value, min, max, onChange }) {
   );
 }
 
+// Instrument Sans's "x": its height and half its width, as fractions of the
+// font size, for centering it in the map's input squares.
+const INPUT_LABEL_X_HEIGHT = 0.51;
+const INPUT_LABEL_HALF_X = 0.28;
+
 // Wiring diagram of the network. Hidden and output neurons are buttons that
 // choose which neuron the 3D view shows. Neurons that are off everywhere in
 // the input space fade, along with the lines they feed.
@@ -227,6 +232,23 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
           data-tip={`input:${i}`}
         />
       ))}
+      {/* x₁ and x₂ in the input squares. The "x" itself is centered in its
+          square (its x-height, not its em box), and the subscript hangs off
+          to its right without pulling it off center. */}
+      {[0, 1].map((i) => {
+        const fontSize = radius * 1.1;
+        const baseline = yOf(i, 2) + fontSize * INPUT_LABEL_X_HEIGHT * 0.5;
+        return (
+          <g key={`input-label-${i}`} className="fold-sandbox-diagram-input-label" style={{ fontSize }}>
+            <text x={xOf(0)} y={baseline} textAnchor="middle">
+              x
+            </text>
+            <text x={xOf(0) + fontSize * INPUT_LABEL_HALF_X} y={baseline} textAnchor="start">
+              {i === 0 ? "₁" : "₂"}
+            </text>
+          </g>
+        );
+      })}
       {model.layers.map((layer, l) =>
         Array.from({ length: layer.fanOut }, (_, j) => {
           const isSelected = selected.layer === l && selected.index === j;

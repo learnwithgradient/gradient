@@ -86,6 +86,14 @@
   opacity: 0.3;
 }
 
+/* x₁ and x₂ inside the input squares; the squares keep the pointer. */
+.fold-sandbox-diagram-input-label {
+  font-family: var(--font-body);
+  font-weight: 600;
+  fill: var(--line);
+  pointer-events: none;
+}
+
 .fold-sandbox-diagram-label {
   font-family: var(--font-body);
   font-size: 8.5px;
