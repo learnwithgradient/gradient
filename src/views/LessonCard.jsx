@@ -46,6 +46,8 @@ function getLessonPlanEntryLabel(entry) {
       return "Next Up";
     case "document":
       return "Document";
+    case "reading":
+      return "Reading";
     case "problem-set":
       return "Problem Set";
     case "lab-problem":
@@ -342,6 +344,10 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
     return Sandbox ? <Sandbox onTaskState={onTaskState} /> : null;
   }
 
+  if (entry.kind === "reading") {
+    return <LessonReading entry={entry} />;
+  }
+
   const selectedVideoTitle = getVideoDisplayTitle(entry, metadataByWatchUrl, lesson);
   const playerShellClassName = [
     "lesson-card-player-shell",
@@ -377,6 +383,31 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
       </div>
 
       <p className="lesson-card-video-label">{getLessonPlanEntryLabel(entry)}</p>
+    </div>
+  );
+}
+
+// A reading is the page itself, filling the card right out to its edges,
+// opened at the section to read (the anchor in its URL). It fades in once
+// it has loaded. The page runs sandboxed: it can't steer the lesson away.
+const READING_LOAD_FALLBACK_MS = 2500;
+
+function LessonReading({ entry }) {
+  const [isLoaded, setIsLoaded] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setIsLoaded(true), READING_LOAD_FALLBACK_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <div className="lesson-card-reading">
+      <iframe
+        className={`lesson-card-reading-frame${isLoaded ? " is-loaded" : ""}`}
+        src={entry.url}
+        title={entry.title}
+        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        referrerPolicy="strict-origin-when-cross-origin"
+        onLoad={() => setIsLoaded(true)}
+      />
     </div>
   );
 }

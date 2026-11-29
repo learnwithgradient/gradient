@@ -53,6 +53,12 @@
   gives video links, order the lectures as he lists them.
 - A new sandbox is a component in `src/sandboxes/`, registered in
   `SANDBOXES`, and referenced by `sandbox:`. See `sandboxes.md`.
+- A reading is `reading(id, label, title, url, section)` ("Reading 1", …):
+  the page itself in a sandboxed iframe that fills the card right out to
+  its frame (and over to the plan's divider while the plan is open), with
+  nothing around it, opened at `section`, an anchor on the page (check the
+  page allows framing and has that anchor). Readings go right before what
+  they prepare for.
 - A checklist is a list of tasks the learner can't tick: each is
   `{ id, text, test }`, and it ticks itself once its `test` has passed on
   the sandbox's report for 3 seconds straight (`TASK_HOLD_MS` in
