@@ -1,0 +1,354 @@
+.fold-sandbox {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(0.4rem, 1.3cqw, 0.75rem);
+  padding-top: clamp(0.15rem, 0.8cqw, 0.45rem);
+  text-align: left;
+  font-family: var(--font-body);
+  color: var(--text);
+  user-select: none;
+}
+
+.fold-sandbox-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.45rem 0.85rem;
+}
+
+.fold-sandbox-field {
+  display: grid;
+  gap: 0.22rem;
+}
+
+.fold-sandbox-field-label,
+.fold-sandbox-stats dt {
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-fade);
+}
+
+.fold-sandbox-segments,
+.fold-sandbox-stepper {
+  display: inline-flex;
+  align-items: stretch;
+  border: var(--frame);
+  border-radius: 0.4rem;
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: var(--underlay-shadow-sm);
+}
+
+.fold-sandbox-segment,
+.fold-sandbox-stepper button {
+  appearance: none;
+  border: 0;
+  border-left: 1.5px solid var(--line);
+  background: transparent;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.fold-sandbox-segment {
+  padding: 0.24rem 0.5rem;
+}
+
+.fold-sandbox-segment:first-child,
+.fold-sandbox-stepper button:first-child {
+  border-left: 0;
+}
+
+.fold-sandbox-segment:hover:not(.is-active),
+.fold-sandbox-stepper button:hover:not(:disabled) {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.fold-sandbox-segment.is-active {
+  background: var(--text);
+  color: var(--surface);
+}
+
+.fold-sandbox-stepper button {
+  width: 1.5rem;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.fold-sandbox-stepper button:disabled {
+  color: var(--text-fade);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fold-sandbox-stepper span {
+  min-width: 1.35rem;
+  border-left: 1.5px solid var(--line);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+  text-align: center;
+}
+
+.fold-sandbox-stepper span + button {
+  border-left: 1.5px solid var(--line);
+}
+
+.fold-sandbox-actions {
+  display: flex;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.fold-sandbox-button {
+  appearance: none;
+  border: var(--frame);
+  border-radius: 0.4rem;
+  background: var(--surface);
+  box-shadow: var(--underlay-shadow-sm);
+  padding: 0.26rem 0.62rem;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.fold-sandbox-button.is-primary {
+  background: var(--projector-pull-accent);
+}
+
+.fold-sandbox-button:active {
+  transform: translate(1px, 1px);
+  box-shadow: none;
+}
+
+.fold-sandbox-stage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.5rem, 1.8cqw, 1rem);
+  min-height: 0;
+}
+
+.fold-sandbox-panel {
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0.3rem;
+}
+
+.fold-sandbox-panel-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.fold-sandbox-legend,
+.fold-sandbox-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-fade);
+}
+
+.fold-sandbox-hint {
+  display: inline-block;
+  text-overflow: ellipsis;
+}
+
+.fold-sandbox-legend i {
+  display: inline-block;
+  width: 0.95rem;
+  border-top: 1px solid rgba(31, 28, 24, 0.45);
+}
+
+.fold-sandbox-legend i.is-boundary {
+  margin-left: 0.35rem;
+  border-top: 2.5px solid var(--line);
+}
+
+.fold-sandbox-canvas-shell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+.fold-sandbox-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fold-sandbox-canvas.is-draggable {
+  cursor: grab;
+  touch-action: none;
+}
+
+.fold-sandbox-canvas.is-draggable:active {
+  cursor: grabbing;
+}
+
+.fold-sandbox-fold {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.6rem;
+}
+
+.fold-sandbox-fold .fold-sandbox-button {
+  flex: none;
+  width: 4.6rem;
+}
+
+.fold-sandbox-fold input[type="range"] {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  accent-color: var(--text);
+}
+
+.fold-sandbox-fold-label {
+  flex: none;
+  width: 3.7rem;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-fade);
+}
+
+.fold-sandbox-fold-note {
+  margin: 0;
+  min-height: 1.6rem;
+  font-size: 0.68rem;
+  line-height: 1.6rem;
+  text-align: center;
+  color: var(--text-fade);
+}
+
+.fold-sandbox-footer {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12.5rem) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(0.6rem, 1.8cqw, 1.1rem);
+  padding-left: calc(var(--lesson-card-toggle-size, 0px) + 0.6rem);
+}
+
+.fold-sandbox-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.fold-sandbox-diagram-node {
+  cursor: pointer;
+}
+
+.fold-sandbox-diagram-node:focus-visible {
+  outline: none;
+  stroke-width: 3px;
+}
+
+.fold-sandbox-diagram-label {
+  font-family: var(--font-body);
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  fill: var(--text-fade);
+}
+
+.fold-sandbox-readout {
+  display: grid;
+  gap: 0.22rem;
+  min-width: 0;
+}
+
+.fold-sandbox-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.fold-sandbox-stats div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.fold-sandbox-stats dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.fold-sandbox-status {
+  margin: 0;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.fold-sandbox-note {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+@container (max-width: 420px) {
+  .fold-sandbox {
+    grid-template-rows: auto auto auto;
+    overflow-y: auto;
+  }
+
+  .fold-sandbox-stage,
+  .fold-sandbox-footer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .fold-sandbox-canvas-shell {
+    aspect-ratio: 1;
+  }
+
+  .fold-sandbox-actions {
+    margin-left: 0;
+  }
+}
