@@ -433,16 +433,13 @@ const LessonChecklist = React.forwardRef(function LessonChecklist({ tasks, repor
       inert={!isOpen}
     >
       <div className="lesson-card-checklist-inner">
-      <div className="lesson-card-checklist-header">
+      <div className={`lesson-card-checklist-header${isScrolled ? " is-over-list" : ""}`}>
         <p className="lesson-card-pane-label">Checklist</p>
         <p className="lesson-card-pane-label lesson-card-checklist-progress">
           {doneCount} of {tasks.length}
         </p>
       </div>
-      <ul
-        ref={listRef}
-        className={`lesson-card-checklist${isScrolled ? " has-top-fade" : ""}`}
-      >
+      <ul ref={listRef} className="lesson-card-checklist">
         {tasks.map((task) => {
           const isDone = done.has(task.id);
           return (
@@ -716,6 +713,20 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     setIsChecklistOpen((current) => !current);
   };
   const checklistPaneRef = useRef(null);
+
+  // The checklist's header sits level with the checklist's toggle. The
+  // toggle's size follows the content area's width, which the checklist
+  // can't see from CSS, so its size is copied over.
+  useEffect(() => {
+    const toggle = checklistToggleRef.current;
+    const pane = checklistPaneRef.current;
+    if (!toggle || !pane || typeof ResizeObserver === "undefined") return undefined;
+    const sync = () => pane.style.setProperty("--checklist-toggle-size", getComputedStyle(toggle).height);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(toggle);
+    return () => observer.disconnect();
+  }, [hasChecklist, selectedEntry?.id]);
   const rightEdgeTimerRef = useRef(0);
   const cancelRightEdgeOpen = () => {
     window.clearTimeout(rightEdgeTimerRef.current);

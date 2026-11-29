@@ -632,11 +632,14 @@
 }
 
 .lesson-card-checklist-pane {
+  /* How far it reaches past the card's padding, up to the card's top edge
+     and down to its bottom edge (like the plan), so its list scrolls on
+     into both. */
+  --checklist-bleed-y: calc(var(--info-card-padding-resolved) + var(--info-card-extra-y, 0px));
   position: absolute;
-  top: 0;
+  top: calc(-1 * var(--checklist-bleed-y));
   right: 0;
-  /* Down to the card's bottom edge, like the plan. */
-  bottom: calc(-1 * (var(--info-card-padding-resolved) + var(--info-card-extra-y, 0px)));
+  bottom: calc(-1 * var(--checklist-bleed-y));
   z-index: 4;
   /* Opens like the plan: its width grows in from the card's edge (its
      contents stay put at full width, revealed as it grows), the divider
@@ -660,8 +663,25 @@
   pointer-events: auto;
 }
 
-/* The contents, at the pane's full width and anchored to the card's edge. */
+/* The contents, at the pane's full width and anchored to the card's edge.
+   The header sits at the top, level with the corner toggle (as far from the
+   card's top edge as the toggle is), and the list scrolls up under it. */
 .lesson-card-checklist-inner {
+  --checklist-header-top: calc(
+    var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) +
+      var(--lesson-card-toggle-bleed-compensation)
+  );
+  --checklist-header-fade: 1.1rem;
+  /* Where the list comes to rest: just under the header, and clear of the
+     projector rope, whose pull hangs about this far into the card in
+     fullscreen (where the card always scales up by about the same amount). */
+  --checklist-rope-clearance: 4.25rem;
+  /* The toggle's size, as LessonCard copies it over. */
+  --checklist-row: var(--checklist-toggle-size, var(--lesson-card-toggle-size));
+  --checklist-list-top: max(
+    calc(var(--checklist-header-top) + var(--checklist-row) + 0.75rem),
+    var(--checklist-rope-clearance)
+  );
   position: absolute;
   top: 0;
   right: 0;
@@ -669,11 +689,7 @@
   width: var(--lesson-card-checklist-width);
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  /* Starts below the top-right corner, which the projector rope owns (as the
-     plan toggle owns the top-left). */
-  padding: calc(var(--lesson-card-toggle-edge-gap) + var(--lesson-card-toggle-size)) 0 0
-    calc(var(--lesson-card-toggle-edge-gap) + 1px);
+  padding-left: calc(var(--lesson-card-toggle-edge-gap) + 1px);
 }
 
 /* Its divider, like the plan's. */
@@ -681,40 +697,69 @@
   content: "";
   position: absolute;
   left: 0;
-  top: var(--lesson-card-divider-y-inset);
-  bottom: calc(
-    var(--lesson-card-divider-y-inset) + var(--info-card-padding-resolved) +
-      var(--info-card-extra-y, 0px)
-  );
+  top: calc(var(--lesson-card-divider-y-inset) + var(--checklist-bleed-y));
+  bottom: calc(var(--lesson-card-divider-y-inset) + var(--checklist-bleed-y));
   width: 2px;
   border-radius: 999px;
   background: var(--line);
 }
 
+/* Its row is as tall as the toggle, so the labels sit level with it. Once
+   the list is scrolled, paper fades in behind it, down to where the list
+   rests and fading out just above that, so items scrolling up slide under
+   the labels (and clear of the rope) instead of running into them. It
+   starts just right of the divider. */
 .lesson-card-checklist-header {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 2px;
+  right: 0;
+  box-sizing: content-box;
+  height: var(--checklist-row);
+  padding: var(--checklist-header-top) 0 0 calc(var(--lesson-card-toggle-edge-gap) - 1px);
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+  pointer-events: none;
+}
+
+.lesson-card-checklist-header::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--checklist-list-top);
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    var(--surface) calc(100% - var(--checklist-header-fade)),
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.lesson-card-checklist-header.is-over-list::before {
+  opacity: 1;
 }
 
 .lesson-card-checklist-progress {
   font-variant-numeric: tabular-nums;
 }
 
-/* The items scroll when they outrun the pane, without a scrollbar, fading
-   at the top where they slide under the label and running on into the
-   card's edge at the bottom (like the plan). The list sits out to the left
-   by the items' padding, so the boxes line up with the label. */
+/* The items scroll when they outrun the pane, without a scrollbar, up
+   under the header at the top and on into the card's edge at the bottom
+   (like the plan). At rest, the first item sits just under the header. The
+   list sits out to the left by the items' padding, so the boxes line up
+   with the label. */
 .lesson-card-checklist {
-  --fade-top: 0px;
+  flex: 1 1 auto;
   min-height: 0;
   margin: 0 0 0 -0.3rem;
-  padding: 0 0
-    calc(
-      var(--lesson-card-divider-y-inset) + var(--info-card-padding-resolved) +
-        var(--info-card-extra-y, 0px)
-    );
+  padding: var(--checklist-list-top) 0 calc(var(--lesson-card-divider-y-inset) + var(--checklist-bleed-y));
   list-style: none;
   display: grid;
   align-content: start;
@@ -722,16 +767,10 @@
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top));
-  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--fade-top));
 }
 
 .lesson-card-checklist::-webkit-scrollbar {
   display: none;
-}
-
-.lesson-card-checklist.has-top-fade {
-  --fade-top: 1.35rem;
 }
 
 

@@ -115,8 +115,13 @@ keep them as they are.
   until the toggle closes it.
 - Done tasks are saved in `localStorage` per lesson entry (by task id),
   with every access wrapped in try/catch. The header shows "Checklist" and
-  "N of M", and each item's box fills with ink while its check draws itself
-  in when the task ticks. Done items fade to `--text-fade`. Items aren't
+  "N of M" at the card's top edge, level with the checklist's toggle (its
+  row is the toggle's size, which LessonCard copies over, since the toggle
+  sizes to the content area). The list scrolls up under it; once scrolled,
+  paper fades in behind the header and fades out just above where the list
+  rests. The list rests clear of the projector rope, which hangs into the
+  card in fullscreen. Each item's box fills with ink while its check draws
+  itself in when the task ticks. Done items fade to `--text-fade`. Items aren't
   buttons: there's nothing to click.
 
 **Scrolling lists (plan and checklist).** They scroll with no scrollbar. The
