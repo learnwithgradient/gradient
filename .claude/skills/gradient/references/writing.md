@@ -1,0 +1,100 @@
+# Writing for learners
+
+Covers tooltips, explanations, checklist items, and any other words a learner
+reads. The audience is a curious beginner. Write the way a good Khan Academy
+teacher talks while pointing at the picture: plain everyday words, natural
+sentences, and the reasoning walked through one step at a time. Be concise,
+but never terse or full of jargon, and never write an essay.
+
+## Shape of a tooltip
+
+1. What you're looking at.
+2. What it means and why, walked through step by step ("this, so that,
+   which means…").
+3. Optionally, what you can do with it, in its own paragraph after a blank
+   line (`\n\n`), starting "You can …".
+
+Two or three sentences is typical. Add a displayed equation where the idea
+has a formula.
+
+**Example: the sheet, folded with ReLU**
+> Each spot on this sheet matches a spot on the grid on the right, and its
+> height is this neuron's value there. ReLU flattens everything below zero,
+> so the sheet folds along the cyan line.
+>
+> You can double-click to unfold it, drag to turn it around, or press and
+> hold to see it from above, lined up with the grid.
+
+## Walk through the reasoning
+
+Aryan's model rewrite shows the pattern. Before:
+> With no activation nothing bends it, so it stays flat, and flat sheets
+> stacked on flat sheets stay flat.
+
+After (his version):
+> Without an activation function, there's no crease along the sheet, so
+> there's no way to separate points. Thus, our final sheet will also be flat.
+
+Each clause leads to the next one, and the cause comes before the effect.
+
+## Rules, with the reason for each
+
+- **Describe what's on screen.** If the graph shows ReLU(z), say "what you see
+  on the sheet is ReLU(z)", not "the height goes from z to ReLU(z)". The
+  learner can only see what's drawn.
+- **Explain surprises.** If a neuron is zero everywhere, say why: everything
+  feeding into it adds up to a negative number at every spot, so ReLU
+  flattens all of it.
+- **Use an analogy when the idea is abstract**, and check that it's accurate.
+  For example, no activation is like stacking ramps, since you only ever get
+  another ramp, and ReLU is like pressing a sheet of paper onto a table. If
+  Aryan offers an analogy that's slightly wrong ("averaging slopes"), correct
+  it and use the right one.
+- **Explain, never coach.** Say "Small networks get stuck here." Don't say
+  "Try adding more layers." Learners work out the fix themselves.
+- **No statistics in tooltips.** Step counts, region counts, loss, and
+  accuracy turn an explanation into a dashboard.
+- **No jargon.** Avoid "pre-activation" and "input space". Say "the grid on
+  the right" and "everything feeding into this neuron".
+- **One name per thing, everywhere.** The 3D view is "the sheet" and the 2D
+  view is "the grid", never "the square". Classes are "Class 1" and
+  "Class 2", written `{Class 1}` / `{Class 2}` so they show in their colors.
+  Never say "amber" or "plum".
+- **Color the terms.** Write `{weight}` / `{weights}` (the word splits
+  diagonally, green top-left and red bottom-right) and `{bias}` (orange). In a
+  formula, color each weight's number by its sign and the bias orange (see
+  `neuronFormula`).
+
+## Math
+
+- Use KaTeX for all math: `$z$` inline, and a displayed equation as
+  `$$…$$` on its own centered line, with its closing punctuation inside the
+  math.
+- Introduce a formula naturally. Write "The formula for sigmoid is
+  $$\sigma(z) = \frac{1}{1+e^{-z}}.$$" rather than "In symbols:". After a
+  first sentence that names a quantity, add the specific one, as in "For this
+  neuron, that's $$z = 1.3x_1 - 0.8x_2 + 0.2.$$"
+- Hidden neurons say "Here's what that looks like:" before their formula.
+  The output neuron explains that it adds up the last layer the same way and
+  then applies sigmoid ($\hat{y} = \sigma(z)$) for two classes, noting that
+  many classes would use softmax instead.
+- Show every term, even one that rounds to 0.0, so the formula always has
+  each weight and the bias the text mentions.
+
+## Punctuation and typography
+
+- **Colons:** use one only when a complete sentence introduces something,
+  like a displayed equation ("Here's what that looks like:"). Never use one
+  to bolt an explanation onto a sentence. Write "…is ReLU(z), which is z with
+  everything below zero flattened", not "…is ReLU(z): z with…". When the
+  equation finishes the sentence ("The formula for ReLU is …"), it needs no
+  colon.
+- **No middle dot "·" anywhere.** Use a comma instead: "Layer 1, Neuron 1".
+- **Capitalize** neuron titles as "Layer 1, Neuron 1" and the output's as
+  "Output".
+
+## Checklist items
+
+These are short, concrete things to try or notice, one per line, in the same
+voice. They state what to look at or do. They don't give away the conclusion
+or coach the answer, and they stay within the lesson's topic.

@@ -1,0 +1,119 @@
+# Lessons, lesson cards, and the sidebars
+
+## Where things live
+
+- `src/engine/Lessons.js`: the curriculum. `PROJECTOR_SECTIONS` holds the
+  five sections (Fundamentals, Data Science, Machine Learning, Research,
+  Engineering). `PROJECTOR_TOPICS[section]` holds each section's chapters
+  (`{ topic, subtopics }`), and the subtopics are the lessons. An empty
+  section shows "Coming soon!".
+- `src/engine/lessonContent.js`: `LESSON_CONTENT`, keyed by
+  `section/topic/subtopic` in kebab case (`toKebabCase` in
+  `lessonRouting.js`, so `&` becomes `and`). A lesson with no key shows the
+  "Coming soon" card.
+- `src/views/LessonCard.jsx` / `.css`: the lesson card. It holds the plan
+  on the left, the entry's content in the middle, and the checklist on the
+  right. `SANDBOXES` at the top maps a sandbox key to its component.
+- `src/components/InfoCard.jsx`: the card shell. It deals the card in,
+  toggles fullscreen on double-click, scales the content, and reports
+  `--info-card-extra-x/-y` (spare room in fullscreen).
+- `src/components/Navbar.jsx`: the projector (section menu, whiteboard,
+  rope). It deals the next card, and when a card is fullscreen it first
+  dispatches `EXIT_FULLSCREEN_EVENT` and waits `FULLSCREEN_ANIMATION_MS`,
+  so the old card never stays fullscreen underneath the new one.
+
+## Adding a lesson's content
+
+```js
+"machine-learning/neural-networks/activation-functions": [
+  { id: "intro", kind: "intro", label: "Intro" },
+  youtubeLecture("e5xKayCBOeU", "Lecture 1"),
+  youtubeLecture("qx7hirqgfuU", "Lecture 2"),
+  {
+    id: "folding-sandbox",
+    kind: "sandbox",
+    label: "Hands-On 1",
+    sandbox: "folding-space",          // key in SANDBOXES (LessonCard.jsx)
+    checklist: ["…", "…"],             // optional: the right-side drawer
+  },
+],
+```
+
+- Name the entries "Intro", "Lecture 1", "Lecture 2", …, and "Hands-On 1",
+  "Hands-On 2", …. Never "Sandbox" and never the video's own title. The
+  plan shows them in capitals, and "Next Up" is added at the end
+  automatically.
+- Lectures are `youtubeLecture(id, "Lecture N", startSeconds?)`. When Aryan
+  gives video links, order the lectures as he lists them.
+- A new sandbox is a component in `src/sandboxes/`, registered in
+  `SANDBOXES`, and referenced by `sandbox:`. See `sandboxes.md`.
+- A checklist is a list of plain-language things to try or notice. Each
+  item is a short sentence a learner can act on. Keep the items in the
+  lesson's scope, explain rather than coach (see `writing.md`), and decide
+  the exercises with Aryan if he hasn't given them.
+
+## How the lesson card behaves
+
+Read `DESIGN.md` ("Lesson plan sidebar", "Card mode and fullscreen") first.
+The behaviors below were each tuned through several rounds of feedback, so
+keep them as they are.
+
+**Lesson plan (left).**
+- Picking an entry other than the intro collapses the plan, but only once
+  the pointer reaches the main area (`collapseOnMainRef`). It never
+  collapses on the click itself, and never while the pointer stays over the
+  plan. Picking the intro never collapses it.
+- When a lecture video ends, the plan opens again so the next entry is easy
+  to pick.
+- With the plan collapsed, resting the pointer against the card's left edge
+  opens it. The edge strip is the frame plus about 12px (wide enough to hit,
+  narrow enough to stay clear of content), and the pointer has to dwell
+  there 240ms. The edge stays inert for 500ms after any press or release.
+  It never opens during a drag, and never when the pointer only sweeps past.
+- It collapses again only on a real pointer move into the main area, clear
+  of the plan. A synthetic or zero-distance move doesn't count, which fixed
+  "clicking the sandbox collapses the sidebar by itself".
+- The toggle in the top-left corner shows only when the pointer comes near.
+  It's a chevron.
+- Opening the plan slides the content right when there's room (fullscreen)
+  instead of shrinking it. In card mode the content fits beside the plan.
+
+**Checklist (right).** It's on hands-on entries that have a `checklist`.
+- It mirrors the plan exactly. It opens when the pointer rests at the right
+  edge, with the same strip width, dwell, and press guards. It closes when
+  the pointer moves into the main area, and it closes when you pick another
+  entry. It grows in from the edge (its width animates, while its contents
+  stay put at full width, fading and sliding in), with a 2px divider like the
+  plan's. It pushes the content left rather than covering it.
+- Its open state is derived from whether the current entry has a checklist
+  (`isChecklistShown`), so no path that switches entries (the plan, a
+  playlist reset, Fast Refresh) can leave the content making room for a
+  checklist that isn't there.
+- Checks are saved in `localStorage` per lesson entry, with every access
+  wrapped in try/catch. The header shows "Checklist" and "N of M", and each
+  item is a checkbox that fills with ink while its check draws itself in.
+  Done items fade to `--text-fade`.
+
+**Scrolling lists (plan and checklist).** They scroll with no scrollbar. The
+top edge fades once scrolled, where items slide under the label or toggle.
+At the bottom there is no fade: the list runs into the card's edge, and at
+the end of the scroll the last item rests where the list used to stop
+(extra bottom padding equal to the card padding plus `--info-card-extra-y`).
+
+**Lectures.** The video fills the card's width with black bars above and
+below. Its label ("Lecture 1") sits bottom-right in white, at the same
+distance from both edges. The card mustn't flash black while the video loads.
+In fullscreen the black screen stretches to the card's edges.
+
+**Intro.** The title is centered in the content area, so check it stays
+centered when sidebars open and close and after switching entries.
+
+## The projector and section menu (Navbar)
+
+- Hovering the section names browses them, with hover intent: a fast slide
+  across items toward the menu bar mustn't switch sections, but a slow
+  hover does.
+- Clicking a section locks it. Clicking the empty whiteboard area unlocks
+  hover browsing again.
+- The rope hangs at the top-right. It has no box or outline around it, and
+  nothing goes under it.
