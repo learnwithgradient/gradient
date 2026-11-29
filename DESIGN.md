@@ -71,3 +71,7 @@ consistent everywhere, and use as few moving parts as possible.
   edge opens it; it closes again back in the main area. It never opens while
   a button is held, right after a press or release, or when the pointer only
   sweeps past.
+- Opening the plan never shrinks the lesson's content when there's room: the
+  content keeps its size and slides right, beside the plan. In fullscreen,
+  content (lectures, sandboxes) reaches out to the card's edges, so it has
+  that room. In card mode there's no spare space, so it fits beside the plan.

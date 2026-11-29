@@ -14,6 +14,11 @@
   align-self: stretch;
   min-width: 0;
   min-height: 0;
+  /* In fullscreen the sandbox reaches out to the card's edges (by the spare
+     space InfoCard reports), like a lecture's screen. So opening the lesson
+     plan doesn't shrink it: it keeps its size and slides over beside the
+     plan. */
+  margin: calc(-1 * var(--info-card-extra-y, 0px)) calc(-1 * var(--info-card-extra-x, 0px));
   font-family: var(--font-body);
   color: var(--text);
   user-select: none;
@@ -57,8 +62,6 @@
   );
   top: calc(var(--lesson-card-corner-inset) - var(--lesson-card-frame-width) - var(--info-card-padding-resolved));
   width: calc(200px * var(--fold-scale));
-  /* Stays in the corner in fullscreen too (see InfoCard's extra space). */
-  translate: calc(-1 * var(--info-card-extra-x, 0px)) calc(-1 * var(--info-card-extra-y, 0px));
 }
 
 .fold-sandbox-diagram {
