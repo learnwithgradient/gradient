@@ -272,7 +272,18 @@
   overflow: hidden;
   z-index: 101;
   box-shadow: var(--underlay-shadow-sm);
-  transition: background-color 180ms ease;
+  transition:
+    left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease;
+}
+
+/* With the plan collapsed, sit as far from the card's left edge as from its
+   bottom edge: undo the card padding and the 1px divider column. */
+.lesson-card-split.is-plan-collapsed .lesson-card-plan-toggle {
+  left: calc(
+    var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) -
+      var(--info-card-padding) - 1px + var(--lesson-card-toggle-bleed-compensation)
+  );
 }
 
 .lesson-card.is-card-fullscreen {
