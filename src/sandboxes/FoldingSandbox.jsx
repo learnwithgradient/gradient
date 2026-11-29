@@ -511,8 +511,10 @@ function neuronFormula(model, layerIndex, index) {
   // Every term is shown, even one that rounds to 0.0, so the formula always
   // has each weight and the bias the text talks about.
   return terms.reduce((tex, { value, symbol: name }, k) => {
-    // Weights in green, the bias (the term with no input) in orange.
-    const magnitude = `\\htmlClass{${name ? "tip-weight" : "tip-bias"}}{${Math.abs(value).toFixed(1)}}`;
+    // Each weight in its line's color (green if it adds, red if it
+    // subtracts), and the bias (the term with no input) in orange.
+    const kind = name ? (value < 0 ? "tip-weight-negative" : "tip-weight-positive") : "tip-bias";
+    const magnitude = `\\htmlClass{${kind}}{${Math.abs(value).toFixed(1)}}`;
     if (k === 0) return `${tex} ${value < 0 ? "-" : ""}${magnitude}${name}`;
     return `${tex} ${value < 0 ? "-" : "+"} ${magnitude}${name}`;
   }, "z =");

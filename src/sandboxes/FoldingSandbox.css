@@ -455,14 +455,32 @@
 /* Class names wear their class's color, lifted toward the paper so they
    read on the dark tooltip, like the light fill of the points themselves. */
 /* A neuron's weights and bias, named in words or written in a formula, in
-   their colors, lifted toward the paper so they read on the dark tooltip. */
+   their colors, lifted toward the paper so they read on the dark tooltip.
+   A weight's number takes its line's color (green adds, red subtracts); the
+   word "weight", which can be either, is split corner to corner, red in the
+   top-left half and green in the bottom-right. */
+.fold-sandbox-tooltip {
+  --tip-positive: color-mix(in srgb, var(--positive) 70%, var(--surface));
+  --tip-negative: color-mix(in srgb, var(--negative) 72%, var(--surface));
+}
+
 .fold-sandbox-tooltip-term {
   font-weight: 700;
 }
 
-.fold-sandbox-tooltip-term.is-weight,
-.fold-sandbox-tooltip .tip-weight {
-  color: color-mix(in srgb, var(--positive) 70%, var(--surface));
+.fold-sandbox-tooltip .tip-weight-positive {
+  color: var(--tip-positive);
+}
+
+.fold-sandbox-tooltip .tip-weight-negative {
+  color: var(--tip-negative);
+}
+
+.fold-sandbox-tooltip-term.is-weight {
+  background-image: linear-gradient(to bottom right, var(--tip-negative) 50%, var(--tip-positive) 50%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .fold-sandbox-tooltip-term.is-bias,
