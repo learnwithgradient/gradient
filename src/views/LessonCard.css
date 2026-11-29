@@ -35,12 +35,12 @@
 .lesson-card-edge-zone {
   position: absolute;
   z-index: 100;
-  /* Only right up against the edge: the card's border plus a few pixels
-     inside it, well clear of anything near the edge like the network map. */
+  /* Only near the edge: the card's border plus a little inside it, clear of
+     anything near the edge like the network map. */
   left: calc(
     -1 * (var(--info-card-padding-resolved) + var(--info-card-extra-x, 0px) + var(--lesson-card-frame-width))
   );
-  width: calc(var(--lesson-card-frame-width) + 6px);
+  width: calc(var(--lesson-card-frame-width) + 12px);
   top: calc(
     var(--lesson-card-toggle-edge-gap) + var(--lesson-card-toggle-size) + 8px -
       var(--lesson-card-frame-width) - var(--info-card-padding-resolved) -
