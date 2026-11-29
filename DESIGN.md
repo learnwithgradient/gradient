@@ -40,6 +40,9 @@ consistent everywhere, and use as few moving parts as possible.
   - `--highlight` cyan `#1a9bb8`: the currently selected thing.
   - `--positive` green `#3b8a4a` and `--negative` red `#c4382f`: signs, such
     as a network's weights. Lines stay solid in both colors.
+  - In explanations, a neuron's weights are green (`--positive`) and its bias
+    is orange (`--bias` `#e0702a`): both the words and their numbers in an
+    equation.
   - `--line` ink and `--surface` paper for everything else.
 - Each color means one thing everywhere. Data points are a lighter tint of
   their class color with a slightly darker border of the same hue.

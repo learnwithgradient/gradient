@@ -431,6 +431,22 @@
 
 /* Class names wear their class's color, lifted toward the paper so they
    read on the dark tooltip, like the light fill of the points themselves. */
+/* A neuron's weights and bias, named in words or written in a formula, in
+   their colors, lifted toward the paper so they read on the dark tooltip. */
+.fold-sandbox-tooltip-term {
+  font-weight: 700;
+}
+
+.fold-sandbox-tooltip-term.is-weight,
+.fold-sandbox-tooltip .tip-weight {
+  color: color-mix(in srgb, var(--positive) 70%, var(--surface));
+}
+
+.fold-sandbox-tooltip-term.is-bias,
+.fold-sandbox-tooltip .tip-bias {
+  color: color-mix(in srgb, var(--bias) 85%, var(--surface));
+}
+
 /* Math in tooltips, typeset by KaTeX; it takes the tooltip's color and never
    breaks across lines. */
 .fold-sandbox-tooltip-math {

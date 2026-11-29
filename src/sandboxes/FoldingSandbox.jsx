@@ -44,7 +44,7 @@ const DATASET_TIPS = {
     "{Class 1} and {Class 2} wind around each other, so the network has to fold space many times to pull them apart. Small networks get stuck here.",
 };
 
-const RERUN_TIP = "\n\nYou can click it again to start over with new random weights.";
+const RERUN_TIP = "\n\nYou can click it again to start over with new random {weights}.";
 
 // Each one says what the activation does, then its formula on its own
 // centered line ("The formula for sigmoid is $$…$$"), like a displayed
@@ -421,13 +421,30 @@ function crossfadeCanvas(canvas, layer) {
 
 // The shared tooltip. It fades in, follows the pointer, and when it's
 // dismissed keeps its last content just long enough to fade back out.
-// Tooltip text: "{Class 1}" and "{Class 2}" are shown in that class's color,
+// KaTeX may add CSS classes (\htmlClass), which color a formula's weights and
+// bias like the words that name them.
+const KATEX_OPTIONS = {
+  throwOnError: false,
+  trust: (context) => context.command === "\\htmlClass",
+};
+
+// Tooltip text: "{weight}" and "{bias}" (or plurals) are shown in their
+// colors, like the numbers in formulas;
+// "{Class 1}" and "{Class 2}" are shown in that class's color,
 // so the words match the points they name; $...$ is inline math and $$...$$
 // is an equation on its own centered line, both typeset like LaTeX by KaTeX.
 function renderTipText(text) {
-  return text.split(/(\{Class [12]\}|\$\$[^$]+\$\$|\$[^$]+\$)/).map((part, i) => {
+  return text.split(/(\{Class [12]\}|\{(?:weights?|bias(?:es)?)\}|\$\$[^$]+\$\$|\$[^$]+\$)/).map((part, i) => {
+    const termMatch = /^\{((weight)s?|(bias)(?:es)?)\}$/.exec(part);
+    if (termMatch) {
+      return (
+        <span key={i} className={`fold-sandbox-tooltip-term is-${termMatch[2] ? "weight" : "bias"}`}>
+          {termMatch[1]}
+        </span>
+      );
+    }
     if (/^\$\$[^$]+\$\$$/.test(part)) {
-      const html = katex.renderToString(part.slice(2, -2), { throwOnError: false, displayMode: true });
+      const html = katex.renderToString(part.slice(2, -2), { ...KATEX_OPTIONS, displayMode: true });
       return <span key={i} className="fold-sandbox-tooltip-display" dangerouslySetInnerHTML={{ __html: html }} />;
     }
     const classMatch = /^\{Class ([12])\}$/.exec(part);
@@ -439,7 +456,7 @@ function renderTipText(text) {
       );
     }
     if (/^\$[^$]+\$$/.test(part)) {
-      const html = katex.renderToString(part.slice(1, -1), { throwOnError: false });
+      const html = katex.renderToString(part.slice(1, -1), KATEX_OPTIONS);
       return <span key={i} className="fold-sandbox-tooltip-math" dangerouslySetInnerHTML={{ __html: html }} />;
     }
     return part;
@@ -457,11 +474,11 @@ function neuronFormula(model, layerIndex, index) {
     symbol: symbol(i),
   }));
   terms.push({ value: layer.b[index], symbol: "" });
-  // Terms that round to 0.0 are left out, like you'd write it by hand.
-  const shown = terms.filter(({ value }) => Math.abs(value) >= 0.05);
-  if (shown.length === 0) return "z = 0";
-  return shown.reduce((tex, { value, symbol: name }, k) => {
-    const magnitude = Math.abs(value).toFixed(1);
+  // Every term is shown, even one that rounds to 0.0, so the formula always
+  // has each weight and the bias the text talks about.
+  return terms.reduce((tex, { value, symbol: name }, k) => {
+    // Weights in green, the bias (the term with no input) in orange.
+    const magnitude = `\\htmlClass{${name ? "tip-weight" : "tip-bias"}}{${Math.abs(value).toFixed(1)}}`;
     if (k === 0) return `${tex} ${value < 0 ? "-" : ""}${magnitude}${name}`;
     return `${tex} ${value < 0 ? "-" : "+"} ${magnitude}${name}`;
   }, "z =");
@@ -1061,7 +1078,7 @@ function FoldingSandbox() {
       case "map":
         return {
           title: "Network",
-          body: `Each line is a weight. Green ones add to the next neuron and red ones subtract from it, and darker, thicker lines count for more.${
+          body: `Each line is a {weight}. Green ones add to the next neuron and red ones subtract from it, and darker, thicker lines count for more.${
             offNeurons.size > 0
               ? " Faded neurons add up to a negative number everywhere on the grid, so they're turned off and pass nothing on."
               : ""
@@ -1097,7 +1114,7 @@ function FoldingSandbox() {
           const instead = activation.isLinear ? "It then" : `Instead of ${activation.label}, it then`;
           return {
             title: "Output",
-            body: `The output neuron adds up what the last layer passes on, the same way the other neurons do. For this network, that's $$z = ${sum},$$ where $h_1$ to $h_{${fanIn}}$ are what Layer ${layer}'s neurons pass on.\n\n${instead} uses sigmoid to squeeze $z$ between 0 and 1: $$\\hat{y} = \\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That's how likely the network thinks the point is {Class 1}. Sigmoid fits because there are two classes. With more, networks use softmax instead, which turns one score per class into chances that add up to 1.\n\n${action}`,
+            body: `The output neuron adds up what the last layer passes on, each times its {weight}, plus a {bias}, the same way the other neurons do. For this network, that's $$z = ${sum},$$ where $h_1$ to $h_{${fanIn}}$ are what Layer ${layer}'s neurons pass on.\n\n${instead} uses sigmoid to squeeze $z$ between 0 and 1: $$\\hat{y} = \\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That's how likely the network thinks the point is {Class 1}. Sigmoid fits because there are two classes. With more, networks use softmax instead, which turns one score per class into chances that add up to 1.\n\n${action}`,
           };
         }
         const inputs =
@@ -1106,8 +1123,8 @@ function FoldingSandbox() {
           ? `$$${sum}.$$`
           : `$$${HEIGHT_LABEL_NAMES[activationId]}(${sum}).$$`;
         const what = activation.isLinear
-          ? "This neuron adds up everything feeding into it, each times its weight, plus a bias. Here's what that looks like:"
-          : `This neuron adds up everything feeding into it, each times its weight, plus a bias, and then passes the total through ${activation.label}. Here's what that looks like:`;
+          ? "This neuron adds up everything feeding into it, each times its {weight}, plus a {bias}. Here's what that looks like:"
+          : `This neuron adds up everything feeding into it, each times its {weight}, plus a {bias}, and then passes the total through ${activation.label}. Here's what that looks like:`;
         return {
           title: getNeuronLabel({ layer, index }, outputLayer),
           body: `${what} ${formula}${inputs}${offNote}\n\n${action}`,

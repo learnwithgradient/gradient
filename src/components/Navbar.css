@@ -84,6 +84,9 @@
   /* Signs, e.g. of a network's weights: green adds, red subtracts. */
   --positive: #3b8a4a; /* green */
   --negative: #c4382f; /* red */
+  /* The parts of a neuron's sum, wherever they're named or written out: its
+     weights in green, its bias in orange. */
+  --bias: #e0702a; /* orange */
   --frame: 2px solid var(--line);
   --frame-strong: 3px solid var(--line);
   --shadow-ink: rgba(31, 28, 24, 0.34);
