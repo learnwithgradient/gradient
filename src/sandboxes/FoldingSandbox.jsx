@@ -39,7 +39,7 @@ const DATASET_TIPS = {
     "Two interlocking spirals. Shallow networks often get stuck; more layers untangle them.",
 };
 
-const RERUN_TIP = " Click again to rerun with new random weights.";
+const RERUN_TIP = "\n\nYou can click it again to rerun with new random weights.";
 
 const ACTIVATION_TIPS = {
   none:
@@ -370,7 +370,16 @@ function Tooltip({ tip, content }) {
       {shown.content.title ? (
         <strong className="fold-sandbox-tooltip-title">{shown.content.title}</strong>
       ) : null}
-      <span>{shown.content.body}</span>
+      {/* A blank line in the text ("\n\n") starts a new paragraph, e.g. to
+          set what you can do apart from what you're looking at. */}
+      {shown.content.body
+        .split("\n\n")
+        .filter(Boolean)
+        .map((paragraph) => (
+          <span key={paragraph} className="fold-sandbox-tooltip-paragraph">
+            {paragraph}
+          </span>
+        ))}
     </div>,
     document.body
   );
@@ -734,8 +743,8 @@ function FoldingSandbox() {
           body = `${sheet} ${activation.label} squeezes the sheet between a floor and a ceiling, so it curves gently instead of folding. The cyan line runs along the middle of the bend.`;
         }
         const gestures = canFold
-          ? ` Double-click to ${foldT > 0.5 ? "unfold" : "fold"} it, and drag to turn it around.`
-          : " Drag to turn it around.";
+          ? `\n\nYou can double-click to ${foldT > 0.5 ? "unfold" : "fold"} it, and drag to turn it around.`
+          : "\n\nYou can drag to turn it around.";
         return { title: neuronLabel, body: `${body}${gestures}` };
       }
       case "arrow":
@@ -779,7 +788,7 @@ function FoldingSandbox() {
           title: "Network",
           body: `Each line is a weight: green adds, red subtracts, and darker, thicker lines are stronger.${
             offNeurons.size > 0 ? " Faded neurons are off everywhere in the input space." : ""
-          } Click a neuron to see it in the 3D view.`,
+          }\n\nYou can click a neuron to see it in the 3D view.`,
         };
       case "input":
         return { title: `Input x${first === "0" ? "₁" : "₂"}`, body: "One coordinate of a point." };
@@ -790,11 +799,13 @@ function FoldingSandbox() {
         const offNote = offNeurons.has(`${layer}:${index}`)
           ? `Off everywhere in the input space: its input stays below zero, so it has no crease and passes ${
               activationId === "leaky" ? "on only a tenth of it" : "nothing on"
-            }. `
+            }.`
           : "";
         return {
           title: getNeuronLabel({ layer, index }, outputLayer),
-          body: `${offNote}${isPicked ? "Shown in the 3D view." : "Click to see it in the 3D view."}`,
+          body: `${offNote}\n\n${
+            isPicked ? "It's the one shown in the 3D view." : "You can click it to see it in the 3D view."
+          }`,
         };
       }
       default:

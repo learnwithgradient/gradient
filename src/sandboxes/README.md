@@ -51,7 +51,8 @@ with as few moving parts as possible.
 - Write tooltips for beginners, the way a friendly teacher (think Khan
   Academy) would point at the picture and explain it: plain everyday words,
   natural sentences, two or three at most. Say what they're looking at, then
-  what it means, then what they can do with it. Avoid jargon like
+  what it means, then what they can do with it. What they can do goes in its
+  own paragraph after a blank line ("\n\n"), starting "You can …". Avoid jargon like
   "pre-activation" or "input space"; say "the square on the right".
 
 ## Direction carries meaning

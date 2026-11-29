@@ -330,6 +330,14 @@
   opacity: 0.75;
 }
 
+.fold-sandbox-tooltip-paragraph {
+  display: block;
+}
+
+.fold-sandbox-tooltip-paragraph + .fold-sandbox-tooltip-paragraph {
+  margin-top: 0.5em;
+}
+
 .fold-sandbox-tooltip.is-leaving {
   animation: fold-tip-out 160ms ease both;
 }
