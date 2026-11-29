@@ -175,27 +175,52 @@
 }
 
 .fold-sandbox-choices {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   gap: 0.15rem;
 }
 
+/* The selected option's pill, behind the labels; SlidingPill animates it. */
+.fold-sandbox-choice-pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--text);
+  pointer-events: none;
+}
+
 .fold-sandbox-choice {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   border-radius: 999px;
-  padding: 0.26rem 0.42rem;
+  padding: 0.36rem 0.5rem;
   background: transparent;
   font: inherit;
   font-size: 0.64rem;
   font-weight: 700;
   letter-spacing: 0.06em;
-  line-height: 1.1;
+  line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
   color: var(--muted);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, color 180ms ease;
+}
+
+/* Trim the label to its capital height and baseline so equal padding above
+   and below centers the all-caps text exactly. The letter spacing after the
+   last letter is offset so it's centered horizontally too. */
+.fold-sandbox-choice-label {
+  display: block;
+  margin-right: -0.06em;
+  text-box: trim-both cap alphabetic;
 }
 
 .fold-sandbox-choice:hover:not(:disabled):not(.is-active) {
@@ -204,7 +229,6 @@
 }
 
 .fold-sandbox-choice.is-active {
-  background: var(--text);
   color: var(--surface);
 }
 

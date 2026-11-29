@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   ACTIVATIONS,
@@ -74,6 +74,48 @@ function getNeuronLabel(selected, outputLayer) {
 }
 
 // One labelled multiple-choice section of the control bar.
+const PILL_LEAD_MS = 360;
+const PILL_TRAIL_DELAY_MS = 70;
+const PILL_EASE = "cubic-bezier(0.3, 1.45, 0.55, 1)";
+
+// The selected option's pill. When the choice changes it slides over with a
+// rubber-band feel: the edge facing the new option sets off first, the other
+// follows a beat later, so the pill stretches toward its target and both
+// edges overshoot slightly before settling.
+function SlidingPill({ value }) {
+  const pillRef = useRef(null);
+  const [box, setBox] = useState(null);
+
+  useLayoutEffect(() => {
+    const container = pillRef.current?.parentElement;
+    const active = container?.querySelector(`[data-choice="${CSS.escape(String(value))}"]`);
+    if (!container || !active) return;
+    const left = active.offsetLeft;
+    const right = container.clientWidth - (active.offsetLeft + active.offsetWidth);
+    setBox((previous) => ({
+      left,
+      right,
+      direction: previous ? Math.sign(left - previous.left) : 0,
+    }));
+  }, [value]);
+
+  let transition = "none";
+  if (box && box.direction !== 0) {
+    const leading = box.direction > 0 ? "right" : "left";
+    const trailing = box.direction > 0 ? "left" : "right";
+    transition = `${leading} ${PILL_LEAD_MS}ms ${PILL_EASE}, ${trailing} ${PILL_LEAD_MS}ms ${PILL_EASE} ${PILL_TRAIL_DELAY_MS}ms`;
+  }
+
+  return (
+    <span
+      ref={pillRef}
+      className="fold-sandbox-choice-pill"
+      style={box ? { left: box.left, right: box.right, transition } : { visibility: "hidden" }}
+      aria-hidden="true"
+    />
+  );
+}
+
 function ChoiceGroup({ label, tipPrefix, options, value, onChange, onReselect }) {
   return (
     <div
@@ -84,6 +126,7 @@ function ChoiceGroup({ label, tipPrefix, options, value, onChange, onReselect })
     >
       <span className="fold-sandbox-section-label">{label}</span>
       <div className="fold-sandbox-choices">
+        <SlidingPill value={value} />
         {options.map((option) => (
           <button
             key={option.id}
@@ -91,9 +134,10 @@ function ChoiceGroup({ label, tipPrefix, options, value, onChange, onReselect })
             className={`fold-sandbox-choice${option.id === value ? " is-active" : ""}`}
             aria-pressed={option.id === value}
             data-tip={`${tipPrefix}:${option.id}`}
+            data-choice={option.id}
             onClick={() => (option.id === value ? onReselect?.() : onChange(option.id))}
           >
-            {option.label}
+            <span className="fold-sandbox-choice-label">{option.label}</span>
           </button>
         ))}
       </div>
