@@ -40,14 +40,14 @@ const DATASET_TIPS = {
   circle:
     "{Class 1} is surrounded by {Class 2}, so a straight line won't work. The network has to fold space enough to draw a loop around the middle.",
   spiral:
-    "{Class 1} and {Class 2} wind around each other, so the network has to fold space many times to pull them apart. Small networks often get stuck here, so try adding layers.",
+    "{Class 1} and {Class 2} wind around each other, so the network has to fold space many times to pull them apart. Small networks get stuck here.",
 };
 
 const RERUN_TIP = "\n\nYou can click it again to start over with new random weights.";
 
 const ACTIVATION_TIPS = {
-  none: "Without an activation function, each neuron is just a flat, tilted sheet. Stacking flat sheets only gives another flat sheet, so however many layers you add, the network can only draw one straight line.",
-  relu: "ReLU flattens everything below zero, so each neuron's sheet gets folded along a straight crease. Later layers fold the already-folded sheet again, so their creases can bend.",
+  none: "Without an activation function, each neuron is just a flat, tilted sheet. Adding flat sheets together is like stacking ramps: you only ever get another flat ramp, tilted a new way. So however many layers you add, the network can only draw one straight line.",
+  relu: "ReLU flattens everything below zero. It's like pressing a tilted sheet of paper onto a table: the part that would go under the table lies flat on it, and the sheet creases where it meets the table. Later layers fold the already-folded sheet again, so their creases can bend.",
   leaky:
     "Leaky ReLU is like ReLU, but instead of flattening everything below zero, it just makes it much shallower. So there's still a crease, but nothing gets squashed completely flat.",
   tanh: "Tanh squeezes each neuron's sheet between a floor and a ceiling. Instead of a sharp crease, the sheet bends smoothly, so the dividing line comes out curved with no sharp corners.",
@@ -802,7 +802,7 @@ function FoldingSandbox() {
         } else if (activation.isLinear) {
           body = `${sheet} Without an activation function, there's no crease along the sheet, so there's no way to separate points. Thus, our final sheet will also be flat.`;
         } else if (isSelectedOff) {
-          body = `${sheet} This neuron is below zero everywhere, so ${
+          body = `${sheet} Everything feeding into this neuron adds up to a negative number at every spot in the square, so ${
             activationId === "leaky"
               ? "Leaky ReLU makes the whole sheet much shallower"
               : "ReLU flattens the whole sheet"
@@ -863,7 +863,7 @@ function FoldingSandbox() {
           title: "Network",
           body: `Each line is a weight. Green ones add to the next neuron and red ones subtract from it, and darker, thicker lines count for more.${
             offNeurons.size > 0
-              ? " Faded neurons are below zero everywhere, so they don't pass anything on."
+              ? " Faded neurons add up to a negative number everywhere in the square, so they're turned off and pass nothing on."
               : ""
           }\n\nYou can click a neuron to see its sheet on the left.`,
         };
@@ -879,10 +879,10 @@ function FoldingSandbox() {
         const index = Number(second);
         const isPicked = safeSelected.layer === layer && safeSelected.index === index;
         const offNote = offNeurons.has(`${layer}:${index}`)
-          ? `This neuron is below zero everywhere, so ${
+          ? `Everything feeding into this neuron adds up to a negative number at every spot in the square. ${
               activationId === "leaky"
-                ? "Leaky ReLU turns it almost off. That means it has no crease and passes on only a little."
-                : "ReLU turns it off completely. That means it has no crease and passes nothing on."
+                ? "Leaky ReLU shrinks negative numbers to a tenth, so it's almost off everywhere. That means it has no crease and passes on only a little."
+                : "ReLU turns negative numbers into zero, so it's off everywhere. That means it has no crease, passes nothing on, and gets nothing to learn from, so it stays off."
             }`
           : "";
         return {
