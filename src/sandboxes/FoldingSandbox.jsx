@@ -789,6 +789,9 @@ function FoldingSandbox() {
       const level = surfaceHitRef.current?.levelLabelAt(x, y);
       if (level !== null && level !== undefined) id = `level:${level}`;
       else if (surfaceHitRef.current?.isOverHeightLabel(x, y)) id = "height";
+      else if (surfaceHitRef.current?.inputLabelAt(x, y) != null) {
+        id = `input:${surfaceHitRef.current.inputLabelAt(x, y)}`;
+      }
       else if (!surfaceHitRef.current?.isOverSheet(x, y)) id = null;
     }
     const pointer = tipPointerRef.current;
@@ -1038,13 +1041,16 @@ function FoldingSandbox() {
               : ""
           }\n\nYou can click a neuron to see its sheet on the left.`,
         };
-      case "input":
+      // The map's input squares and both views' x₁ and x₂ labels.
+      case "input": {
+        const n = first === "0" ? 1 : 2;
         return {
-          title: `Input x${first === "0" ? "₁" : "₂"}`,
-          body: `One of the two numbers that place a point in the square. It says how far ${
-            first === "0" ? "left or right" : "up or down"
-          } the point is.`,
+          title: `Input x${n === 1 ? "₁" : "₂"}`,
+          body: `$x_${n}$ is your ${n === 1 ? "first" : "second"} input neuron's value. Here, we use each point's coordinates as its inputs, so $x_${n}$ is how far ${
+            n === 1 ? "left or right" : "up or down"
+          } the point sits in the square.`,
         };
+      }
       case "node": {
         const layer = Number(first);
         const index = Number(second);
@@ -1149,13 +1155,13 @@ function FoldingSandbox() {
             />
             <canvas ref={planeFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
             {/* Axis labels, each with an arrow pointing the way it grows. */}
-            <span className="fold-sandbox-axis is-x1" aria-hidden="true">
+            <span className="fold-sandbox-axis is-x1" aria-hidden="true" data-tip="input:0">
               <MathLabel base="x" sub="1" />
               <svg viewBox="0 0 28 10">
                 <path d="M1 5 H26 M21.5 1.5 L26 5 L21.5 8.5" />
               </svg>
             </span>
-            <span className="fold-sandbox-axis is-x2" aria-hidden="true">
+            <span className="fold-sandbox-axis is-x2" aria-hidden="true" data-tip="input:1">
               <svg viewBox="0 0 10 28">
                 <path d="M5 27 V2 M1.5 6.5 L5 2 L8.5 6.5" />
               </svg>

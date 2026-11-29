@@ -203,7 +203,6 @@
   font-size: 15px;
   line-height: 1;
   color: rgba(31, 28, 24, 0.7);
-  pointer-events: none;
 }
 
 .fold-sandbox-axis svg {

@@ -960,6 +960,8 @@ export function drawNeuronSurface(
     },
   ];
   const levelLabels = [];
+  // Where x₁ and x₂ were drawn, for their tooltips.
+  const inputLabels = [];
   const drawLevelLabel = (level) => {
     const spot = levelSpots.find((candidate) => candidate.value === level.value);
     ctx.save();
@@ -1086,6 +1088,7 @@ export function drawNeuronSurface(
         ctx.stroke();
         const [lx, ly] = along(groupStart + labelAlong / 2);
         drawMathLabel(ctx, label, lx, ly, MATH_LABEL_SIZE, halo);
+        inputLabels.push({ index: Number(label.sub) - 1, x: lx, y: ly });
       };
       drawEdgeAxis({ base: "x", sub: "1" }, [-1, -1], [1, -1]);
       drawEdgeAxis({ base: "x", sub: "2" }, [-1, -1], [-1, 1]);
@@ -1138,6 +1141,16 @@ export function drawNeuronSurface(
       Math.abs(y - heightLabelY) <= heightLabel.halfHeight + 6,
     // The value of the level label (0, 1 or −1) at a point, with a little room
     // around it, or null. Hidden labels and ones the sheet covers don't count.
+    // Which input's label (0 for x₁, 1 for x₂) is at a point, with a little
+    // room around it, or null. One the sheet covers doesn't count.
+    inputLabelAt: (x, y) => {
+      const halfWidth = (MATH_GLYPHS.x.width + MATH_GLYPHS[1].width * MATH_SUB_SCALE) * MATH_LABEL_SIZE * 0.5 + 6;
+      const halfHeight = MATH_LABEL_SIZE * 0.5 + 4;
+      const hit = inputLabels.find(
+        (label) => Math.abs(x - label.x) <= halfWidth && Math.abs(y - label.y) <= halfHeight
+      );
+      return hit && !isOverSheetAt(x, y) ? hit.index : null;
+    },
     levelLabelAt: (x, y) => {
       const hit = levelLabels.find(
         (label) =>
