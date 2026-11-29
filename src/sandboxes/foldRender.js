@@ -1,4 +1,12 @@
-import { ACTIVATIONS, evaluateGrid, getNeuronInput, sigmoid, zeroContour } from "./foldNet";
+import {
+  ACTIVATIONS,
+  evaluateGrid,
+  evaluateLine,
+  getNeuronInput,
+  sigmoid,
+  zeroContour,
+  zeroCrossings,
+} from "./foldNet";
 
 // Fallbacks only: the real values are the site's color tokens in
 // Navbar.css (:root), read by siteColors() below.
@@ -1263,5 +1271,373 @@ export function drawNeuronSurface(
       return hit && !isOverSheetAt(x, y) ? hit.value : null;
     },
     isOverSheet: isOverSheetAt,
+    // Whether the neuron's crease falls on the sheet, and if not, whether the
+    // sheet is all above zero (1) or all below (-1).
+    hasCrease: crease.length > 0,
+    side: valueAt(0) > 0 ? 1 : -1,
   };
+}
+
+// ── The line: one input ──
+//
+// The one-input sandbox is the plane's sandbox with a dimension taken away.
+// A neuron's value over the number line is a graph (a line ReLU bends, where
+// the plane's sandbox has a sheet it folds), and the input space is the
+// number line itself (where the plane's has the grid). The two views share
+// their width, their grid lines and their points, so the graph reads as the
+// number line with each spot lifted to its height.
+
+// Spots sampled across the line: enough that a bend lands within a fraction
+// of a pixel of where it really is.
+const LINE_SAMPLES = 481;
+// Room kept inside the graph's frame above its highest point and below its
+// lowest, in layout pixels.
+const GRAPH_HEIGHT_PAD = 14;
+// The height axis carries on up from the graph's top-left corner, with its
+// label above the arrow's tip.
+const GRAPH_AXIS_RISE = 22;
+const GRAPH_AXIS_LABEL_GAP = 11;
+// A hidden neuron's line, where its input is above zero (ink) and where it's
+// below, the part ReLU flattens (the folded tan, darkened to read as a line).
+const GRAPH_LINE_WIDTH = 2;
+const FOLDED_LINE = "rgb(138, 127, 109)";
+
+// One neuron's value over the number line, as a graph. For a hidden neuron,
+// `foldT` blends its raw input (a straight line, or one already bent by the
+// layers before) into its activation, so the part below zero visibly flattens.
+// `plotSize` is the graph's width (the number line's), centered in the canvas.
+export function drawNeuronGraph(canvas, { model, points, extent, selected, foldT, plotSize, palette }) {
+  const colors = resolvePalette(palette);
+  const { ctx, width, height } = prepareCanvas(canvas);
+  ctx.clearRect(0, 0, width, height);
+  const halo = colors.paper;
+
+  const size = plotSize || Math.min(width, height);
+  const left = (width - size) / 2;
+  const top = (height - size) / 2;
+  const isOutput = selected.layer === model.layers.length - 1;
+  const layer = model.layers[selected.layer];
+  const activation = ACTIVATIONS[model.activation];
+  const t = isOutput ? 0 : foldT;
+  const heightOf = (z) => (isOutput ? z : (1 - t) * z + t * activation.fn(z));
+
+  const line = evaluateLine(model, extent, LINE_SAMPLES);
+  const raw = line.pre[selected.layer];
+  const valueAt = (col) => raw[col * layer.fanOut + selected.index];
+
+  // The height scale fits what the graph is showing, easing from z's range to
+  // the activation's as it folds (like the sheet's).
+  let maxAbsZ = 1e-6;
+  let maxAbsF = 1e-6;
+  for (let col = 0; col < LINE_SAMPLES; col += 1) {
+    const z = valueAt(col);
+    maxAbsZ = Math.max(maxAbsZ, Math.abs(z));
+    maxAbsF = Math.max(maxAbsF, Math.abs(isOutput ? z : activation.fn(z)));
+  }
+  const heightScale = (size / 2 - GRAPH_HEIGHT_PAD) / ((1 - t) * maxAbsZ + t * maxAbsF);
+  const zeroY = top + size / 2;
+  const toX = (x) => left + ((x + extent) / (2 * extent)) * size;
+  const toY = (h) => zeroY - h * heightScale;
+
+  // Everything inside the frame is clipped to it, and the frame goes on last.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, size, size);
+  ctx.clip();
+
+  // The number line's grid lines, at the same spots.
+  ctx.lineWidth = GRID_WIDTH;
+  ctx.strokeStyle = GRID_STROKE;
+  ctx.beginPath();
+  const gridLines = Math.round((2 * extent) / GRID_STEP);
+  for (let k = 1; k < gridLines; k += 1) {
+    const gx = toX(-extent + k * GRID_STEP);
+    ctx.moveTo(gx, top);
+    ctx.lineTo(gx, top + size);
+  }
+  ctx.stroke();
+
+  // The zero level, and once folded, any bound the activation never passes.
+  ctx.strokeStyle = AXIS_INK;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(left, zeroY);
+  ctx.lineTo(left + size, zeroY);
+  ctx.stroke();
+  const bounds = isOutput ? [] : LEVEL_BOUNDS[model.activation] ?? [];
+  if (bounds.length && t > 0) {
+    ctx.save();
+    ctx.globalAlpha = t;
+    ctx.strokeStyle = GRID_STROKE;
+    ctx.beginPath();
+    bounds.forEach((value) => {
+      ctx.moveTo(left, toY(value));
+      ctx.lineTo(left + size, toY(value));
+    });
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Every hidden neuron's bend (dashed), then the selected neuron's (cyan),
+  // or the output's switches between classes (ink): straight up and down, at
+  // the same spots as on the number line.
+  const verticalAt = (x) => {
+    ctx.moveTo(toX(x), top);
+    ctx.lineTo(toX(x), top + size);
+  };
+  if (!activation.isLinear) {
+    ctx.strokeStyle = "rgba(31, 28, 24, 0.32)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash(OTHER_CREASE_DASH);
+    ctx.beginPath();
+    model.layers.slice(0, -1).forEach((hidden, l) => {
+      for (let j = 0; j < hidden.fanOut; j += 1) {
+        if (l === selected.layer && j === selected.index) continue;
+        zeroCrossings(line.pre[l], LINE_SAMPLES, extent, hidden.fanOut, j).forEach(verticalAt);
+      }
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  const crossings = zeroCrossings(raw, LINE_SAMPLES, extent, layer.fanOut, selected.index);
+  if (isOutput || !activation.isLinear) {
+    ctx.strokeStyle = isOutput ? colors.ink : colors.highlight;
+    ctx.lineWidth = isOutput ? BOUNDARY_WIDTH : CREASE_WIDTH;
+    ctx.beginPath();
+    crossings.forEach(verticalAt);
+    ctx.stroke();
+  }
+
+  // The graph itself, split where the neuron's input crosses zero: for a
+  // hidden neuron, ink above zero and folded tan below (the part its
+  // activation flattens); for the output, each class's color on its side.
+  const colorFor = (positive) => {
+    if (isOutput) return positive ? colors.classA : colors.classB;
+    return positive || activation.isLinear ? colors.ink : FOLDED_LINE;
+  };
+  const step = (2 * extent) / (LINE_SAMPLES - 1);
+  ctx.lineWidth = GRAPH_LINE_WIDTH;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  let runPositive = valueAt(0) > 0;
+  ctx.beginPath();
+  ctx.moveTo(toX(-extent), toY(heightOf(valueAt(0))));
+  for (let col = 1; col < LINE_SAMPLES; col += 1) {
+    const a = valueAt(col - 1);
+    const b = valueAt(col);
+    const x = -extent + col * step;
+    if (a > 0 !== b > 0) {
+      // Finish the run exactly where it crosses zero, and start the next there.
+      const crossX = x - step + (a / (a - b)) * step;
+      ctx.lineTo(toX(crossX), toY(heightOf(0)));
+      ctx.strokeStyle = colorFor(runPositive);
+      ctx.stroke();
+      runPositive = b > 0;
+      ctx.beginPath();
+      ctx.moveTo(toX(crossX), toY(heightOf(0)));
+    }
+    ctx.lineTo(toX(x), toY(heightOf(b)));
+  }
+  ctx.strokeStyle = colorFor(runPositive);
+  ctx.stroke();
+
+  // The points, sitting on the graph above their spots on the number line.
+  points.forEach((point) => {
+    const z = getNeuronInput(model, point.x, 0, selected.layer, selected.index);
+    drawPoint(ctx, toX(point.x), toY(heightOf(z)), point.label, colors);
+  });
+
+  ctx.restore();
+
+  ctx.lineWidth = FRAME_WIDTH;
+  ctx.strokeStyle = colors.ink;
+  ctx.strokeRect(left + FRAME_WIDTH / 2, top + FRAME_WIDTH / 2, size - FRAME_WIDTH, size - FRAME_WIDTH);
+
+  // ── Labels outside the frame, in LaTeX, matching the number line's ──
+  ctx.fillStyle = AXIS_INK;
+  ctx.strokeStyle = AXIS_INK;
+  ctx.lineWidth = AXIS_WIDTH;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  // The height axis: up from the top-left corner, with what the height is
+  // above its tip (z unfolded, fading into ReLU(z) and the like as it folds).
+  const tipY = top - GRAPH_AXIS_RISE;
+  ctx.beginPath();
+  ctx.moveTo(left, top);
+  ctx.lineTo(left, tipY);
+  [-1, 1].forEach((side) => {
+    ctx.moveTo(left, tipY);
+    ctx.lineTo(
+      left + side * EDGE_ARROW_HEAD * Math.sin(EDGE_ARROW_HEAD_ANGLE),
+      tipY + EDGE_ARROW_HEAD * Math.cos(EDGE_ARROW_HEAD_ANGLE)
+    );
+  });
+  ctx.stroke();
+  const unfolded = [{ text: "z", italic: true }];
+  const folded = isOutput || activation.isLinear ? null : HEIGHT_LABELS[model.activation];
+  const heightLabelY = tipY - GRAPH_AXIS_LABEL_GAP;
+  ctx.save();
+  ctx.globalAlpha = folded ? 1 - t : 1;
+  const unfoldedBox = drawMathRuns(ctx, unfolded, left, heightLabelY, MATH_LABEL_SIZE, halo);
+  let heightBox = unfoldedBox;
+  if (folded) {
+    ctx.globalAlpha = t;
+    const foldedBox = drawMathRuns(ctx, folded, left, heightLabelY, MATH_LABEL_SIZE, halo);
+    if (t > 0.5) heightBox = foldedBox;
+  }
+  ctx.restore();
+
+  // The levels on the left: 0 always, and once folded, 1 (and −1) where the
+  // activation stops.
+  const levelLabels = [{ value: 0, alpha: 1 }, ...bounds.map((value) => ({ value, alpha: t }))]
+    .filter((level) => level.alpha > 0.01)
+    .map((level) => {
+      const text = level.value < 0 ? "−1" : String(level.value);
+      const { halfWidth, halfHeight } = measureMathRuns(ctx, [{ text }]);
+      const x = left - ZERO_LABEL_GAP - halfWidth;
+      const y = toY(level.value);
+      ctx.save();
+      ctx.globalAlpha = level.alpha;
+      drawMathRuns(ctx, [{ text }], x, y, MATH_LABEL_SIZE, halo);
+      ctx.restore();
+      return { value: level.value, x, y, halfWidth: halfWidth + 6, halfHeight: halfHeight + 6 };
+    });
+
+  // x₁ under the graph with an arrow pointing the way it grows, the same as
+  // under the number line.
+  const labelLayout = layoutMathLabel({ base: "x", sub: "1" });
+  const labelWidth = labelLayout.halfWidth * 2;
+  const groupWidth = labelWidth + EDGE_LABEL_ARROW_GAP + EDGE_ARROW_BOX_LENGTH;
+  const groupLeft = left + size / 2 - groupWidth / 2;
+  const axisY = top + size + EDGE_LABEL_GAP + EDGE_ARROW_BOX_THICKNESS / 2;
+  const labelX = groupLeft + labelLayout.halfWidth;
+  drawMathLabel(ctx, { base: "x", sub: "1" }, labelX, axisY, MATH_LABEL_SIZE, halo);
+  const arrowFrom = groupLeft + labelWidth + EDGE_LABEL_ARROW_GAP + EDGE_ARROW_INSET;
+  const arrowTo = groupLeft + labelWidth + EDGE_LABEL_ARROW_GAP + EDGE_ARROW_BOX_LENGTH - EDGE_ARROW_TIP_INSET;
+  ctx.beginPath();
+  ctx.moveTo(arrowFrom, axisY);
+  ctx.lineTo(arrowTo, axisY);
+  [-1, 1].forEach((side) => {
+    ctx.moveTo(arrowTo, axisY);
+    ctx.lineTo(
+      arrowTo - EDGE_ARROW_HEAD * Math.cos(EDGE_ARROW_HEAD_ANGLE),
+      axisY + side * EDGE_ARROW_HEAD * Math.sin(EDGE_ARROW_HEAD_ANGLE)
+    );
+  });
+  ctx.stroke();
+
+  const within = (x, y, box, cx, cy) =>
+    Math.abs(x - cx) <= box.halfWidth + 4 && Math.abs(y - cy) <= box.halfHeight + 4;
+  const isOverPlot = (x, y) => x >= left && x <= left + size && y >= top && y <= top + size;
+  return {
+    isOverSheet: isOverPlot,
+    levelLabelAt(x, y) {
+      const hit = levelLabels.find(
+        (label) => Math.abs(x - label.x) <= label.halfWidth && Math.abs(y - label.y) <= label.halfHeight
+      );
+      return hit ? hit.value : null;
+    },
+    isOverHeightLabel: (x, y) => within(x, y, heightBox, left, heightLabelY),
+    inputLabelAt: (x, y) => (within(x, y, labelLayout, labelX, axisY) ? 0 : null),
+    // Whether the neuron's bend falls on the number line, and if not, whether
+    // the line is all above zero (1) or all below (-1).
+    hasCrease: crossings.length > 0,
+    side: valueAt(0) > 0 ? 1 : -1,
+  };
+}
+
+// The number line: the class the network would guess at each spot (shaded
+// by how sure it is), every hidden neuron's bend (dashed), the selected one's
+// (cyan), where the answer switches (ink), and the points. Returns the
+// network evaluated along the line.
+export function drawNumberLine(canvas, { model, points, extent, selected, fieldCanvas, palette }) {
+  const colors = resolvePalette(palette);
+  const { ctx, width, height } = prepareCanvas(canvas);
+  ctx.clearRect(0, 0, width, height);
+  const toX = (x) => ((x + extent) / (2 * extent)) * width;
+
+  const line = evaluateLine(model, extent, LINE_SAMPLES);
+  const logits = line.pre[line.pre.length - 1];
+
+  fieldCanvas.width = LINE_SAMPLES;
+  fieldCanvas.height = 1;
+  const fieldCtx = fieldCanvas.getContext("2d");
+  const image = fieldCtx.createImageData(LINE_SAMPLES, 1);
+  for (let col = 0; col < LINE_SAMPLES; col += 1) {
+    const p = sigmoid(logits[col]);
+    const rgb = p > 0.5 ? colors.classARgb : colors.classBRgb;
+    const strength = 0.1 + 0.32 * Math.abs(2 * p - 1);
+    for (let c = 0; c < 3; c += 1) {
+      image.data[col * 4 + c] = PAPER_RGB[c] + (rgb[c] - PAPER_RGB[c]) * strength;
+    }
+    image.data[col * 4 + 3] = 255;
+  }
+  fieldCtx.putImageData(image, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(fieldCanvas, 0, 0, width, height);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, width, height);
+  ctx.clip();
+
+  ctx.lineWidth = GRID_WIDTH;
+  ctx.strokeStyle = GRID_STROKE;
+  ctx.beginPath();
+  const gridLines = Math.round((2 * extent) / GRID_STEP);
+  for (let k = 1; k < gridLines; k += 1) {
+    const gx = toX(-extent + k * GRID_STEP);
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx, height);
+  }
+  ctx.stroke();
+
+  const verticalAt = (x) => {
+    ctx.moveTo(toX(x), 0);
+    ctx.lineTo(toX(x), height);
+  };
+  const activation = ACTIVATIONS[model.activation];
+  const hiddenLayers = model.layers.slice(0, -1);
+  if (!activation.isLinear) {
+    ctx.strokeStyle = "rgba(31, 28, 24, 0.32)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash(OTHER_CREASE_DASH);
+    ctx.beginPath();
+    hiddenLayers.forEach((layer, l) => {
+      for (let j = 0; j < layer.fanOut; j += 1) {
+        if (l === selected.layer && j === selected.index) continue;
+        zeroCrossings(line.pre[l], LINE_SAMPLES, extent, layer.fanOut, j).forEach(verticalAt);
+      }
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (selected.layer < hiddenLayers.length) {
+      const layer = model.layers[selected.layer];
+      ctx.strokeStyle = colors.highlight;
+      ctx.lineWidth = CREASE_WIDTH;
+      ctx.beginPath();
+      zeroCrossings(line.pre[selected.layer], LINE_SAMPLES, extent, layer.fanOut, selected.index).forEach(
+        verticalAt
+      );
+      ctx.stroke();
+    }
+  }
+
+  ctx.strokeStyle = colors.ink;
+  ctx.lineWidth = BOUNDARY_WIDTH;
+  ctx.beginPath();
+  zeroCrossings(logits, LINE_SAMPLES, extent).forEach(verticalAt);
+  ctx.stroke();
+
+  points.forEach((point) => drawPoint(ctx, toX(point.x), height / 2, point.label, colors));
+
+  ctx.restore();
+
+  ctx.lineWidth = FRAME_WIDTH;
+  ctx.strokeStyle = colors.ink;
+  ctx.strokeRect(FRAME_WIDTH / 2, FRAME_WIDTH / 2, width - FRAME_WIDTH, height - FRAME_WIDTH);
+
+  return line;
 }

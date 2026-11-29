@@ -21,9 +21,23 @@ const LESSON_CONTENT = {
     // Welch Labs, "Why Deep Learning Works Unreasonably Well".
     youtubeLecture("qx7hirqgfuU", "Lecture 2"),
     {
-      id: "folding-sandbox",
+      id: "folding-line",
       kind: "sandbox",
       label: "Hands-On 1",
+      sandbox: "folding-line",
+      // Things to try before the sandbox is done (filler for now).
+      checklist: [
+        "Filler exercise one. Something to try with the graph.",
+        "Filler exercise two. Something to try with the number line.",
+        "Filler exercise three. Something to try with the activations.",
+        "Filler exercise four. Something to try with layers and neurons.",
+        "Filler exercise five. Something to try with the data.",
+      ],
+    },
+    {
+      id: "folding-sandbox",
+      kind: "sandbox",
+      label: "Hands-On 2",
       sandbox: "folding-space",
       // Things to try before the sandbox is done (filler for now).
       checklist: [

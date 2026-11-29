@@ -6,13 +6,21 @@ import {
   ACTIVATION_IDS,
   DATASETS,
   DATASET_IDS,
+  LINE_DATASETS,
+  LINE_DATASET_IDS,
   createModel,
   createRng,
   findOffNeurons,
   getAccuracy,
   trainSteps,
 } from "./foldNet";
-import { drawInputSpace, drawNeuronSurface, layoutMathLabel } from "./foldRender";
+import {
+  drawInputSpace,
+  drawNeuronGraph,
+  drawNeuronSurface,
+  drawNumberLine,
+  layoutMathLabel,
+} from "./foldRender";
 // KaTeX's fonts, for axis labels typeset the way LaTeX sets them.
 import "katex/dist/katex.min.css";
 
@@ -45,6 +53,16 @@ const DATASET_TIPS = {
     "{Class 1} and {Class 2} wind around each other, so the network has to fold space many times to pull them apart. Small networks get stuck here.",
 };
 
+// The same, for the one-input sandbox, where the points sit on a number line.
+const LINE_DATASET_TIPS = {
+  split:
+    "{Class 1} is on the left and {Class 2} is on the right, so the network only has to split the line in one place. That means even a network without an activation function can get this one right.",
+  middle:
+    "{Class 1} sits in the middle with {Class 2} on both sides, so the network has to split the line in two places. A straight line can only cross zero once, so the network has to bend it to get this one right.",
+  stripes:
+    "{Class 1} and {Class 2} take turns along the line, so the network has to split it in many places. That takes a lot of bends, so small networks get stuck here.",
+};
+
 const RERUN_TIP = "\n\nYou can click it again to start over with new random {weights}.";
 
 // Each one says what the activation does, then its formula on its own
@@ -59,6 +77,19 @@ const ACTIVATION_TIPS = {
   sigmoid:
     "Sigmoid bends smoothly like Tanh, but squeezes every value between 0 and 1. The formula for sigmoid is $$\\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That makes the sheets flatter, so the network usually learns more slowly.",
   gelu: "GELU is like a smooth ReLU. Instead of a sharp crease, it rounds the bend, and just below zero it dips a little before flattening out. The formula for GELU is $$\\mathrm{GELU}(z) = z\\,\\Phi(z),$$ where $\\Phi(z)$ is how much of a bell curve lies to the left of $z$. It's what most language models, like GPT, use.",
+  silu: "SiLU, also called Swish, is another smooth ReLU, with almost the same shape as GELU. The formula for SiLU is $$\\mathrm{SiLU}(z) = z\\,\\sigma(z),$$ which is $z$ times the sigmoid of $z$. It's the activation inside SwiGLU, the layer that models like LLaMA use.",
+};
+
+// The activations, for the one-input sandbox, where each neuron is a line.
+const LINE_ACTIVATION_TIPS = {
+  none: "Without an activation function, each neuron passes on $z$, the sum of everything feeding into it, unchanged. The formula is just $$f(z) = z.$$ So each neuron's graph is a straight line. Adding straight lines together is like stacking ramps. You only ever get another straight ramp, so the network can only split the number line in one place.",
+  relu: "ReLU flattens everything below zero. The formula for ReLU is $$\\mathrm{ReLU}(z) = \\max(0, z).$$ So each neuron's straight line gets one bend where it crosses zero, like a hockey stick. Adding bent lines together lets the network's answer go up and down, so it can cross zero in many places.",
+  leaky:
+    "Leaky ReLU is like ReLU, but instead of flattening everything below zero, it just makes it much shallower. The formula for Leaky ReLU is $$\\mathrm{LeakyReLU}(z) = \\max(0.1z, z).$$ So each line still bends, but nothing gets squashed completely flat.",
+  tanh: "Tanh squeezes each neuron's line between a floor and a ceiling. The formula for tanh is $$\\tanh(z) = \\frac{e^{z} - e^{-z}}{e^{z} + e^{-z}}.$$ Instead of bending sharply, the line curves smoothly, like a stretched-out letter S.",
+  sigmoid:
+    "Sigmoid curves smoothly like Tanh, but squeezes every value between 0 and 1. The formula for sigmoid is $$\\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That makes the curves flatter, so the network usually learns more slowly.",
+  gelu: "GELU is like a smooth ReLU. Instead of a sharp bend, it rounds the corner, and just below zero it dips a little before flattening out. The formula for GELU is $$\\mathrm{GELU}(z) = z\\,\\Phi(z),$$ where $\\Phi(z)$ is how much of a bell curve lies to the left of $z$. It's what most language models, like GPT, use.",
   silu: "SiLU, also called Swish, is another smooth ReLU, with almost the same shape as GELU. The formula for SiLU is $$\\mathrm{SiLU}(z) = z\\,\\sigma(z),$$ which is $z$ times the sigmoid of $z$. It's the activation inside SwiGLU, the layer that models like LLaMA use.",
 };
 
@@ -243,7 +274,9 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
   const xOf = (column) => (column * span) / (columns - 1);
   const yOf = (index, count) => (index - (count - 1) / 2) * spacing;
   const pad = 1.5;
-  const nodeExtent = Math.max(((widest - 1) / 2) * spacing + radius, spacing / 2 + inputHalf) + pad;
+  const inputCount = model.sizes[0];
+  const nodeExtent =
+    Math.max(((widest - 1) / 2) * spacing + radius, ((inputCount - 1) / 2) * spacing + inputHalf) + pad;
   const labelY = nodeExtent + 16;
   const viewBox = [
     -inputHalf - pad,
@@ -285,11 +318,11 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
       data-tip="map"
     >
       {edges}
-      {[0, 1].map((i) => (
+      {Array.from({ length: inputCount }, (_, i) => (
         <rect
           key={`input-${i}`}
           x={xOf(0) - inputHalf}
-          y={yOf(i, 2) - inputHalf}
+          y={yOf(i, inputCount) - inputHalf}
           width={inputHalf * 2}
           height={inputHalf * 2}
           rx={2}
@@ -300,11 +333,11 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
       ))}
       {/* x₁ and x₂ in the input squares, typeset like LaTeX and centered as
           a whole (subscript included) by their ink. */}
-      {[0, 1].map((i) => {
+      {Array.from({ length: inputCount }, (_, i) => {
         const sub = String(i + 1);
         const layout = layoutMathLabel({ base: "x", sub }, inputHalf * 1.3);
         const cx = xOf(0);
-        const cy = yOf(i, 2);
+        const cy = yOf(i, inputCount);
         return (
           <g key={`input-label-${i}`} className="fold-sandbox-diagram-input-label">
             <text
@@ -589,10 +622,17 @@ function Tooltip({ tip, content }) {
   );
 }
 
-function FoldingSandbox() {
-  const [datasetId, setDatasetId] = useState("xor");
+// `space` is what the network's inputs are: "plane" (two inputs, x₁ and x₂:
+// each neuron is a sheet over the grid) or "line" (one input, x₁: each neuron
+// is a graph over the number line). Everything else works the same way.
+function FoldingSandbox({ space = "plane" }) {
+  const isLine = space === "line";
+  const datasets = isLine ? LINE_DATASETS : DATASETS;
+  const datasetIds = isLine ? LINE_DATASET_IDS : DATASET_IDS;
+  const [datasetId, setDatasetId] = useState(isLine ? "middle" : "xor");
   const [activationId, setActivationId] = useState("relu");
-  const [depth, setDepth] = useState(2);
+  // The line starts with one layer, where each neuron's graph is one bend.
+  const [depth, setDepth] = useState(isLine ? 1 : 2);
   const [width, setWidth] = useState(4);
   const [seed, setSeed] = useState(1);
   const [isTraining, setIsTraining] = useState(true);
@@ -637,13 +677,13 @@ function FoldingSandbox() {
   const tipTimerRef = useRef(0);
 
   const points = useMemo(
-    () => DATASETS[datasetId].generate(createRng(7 + DATASET_IDS.indexOf(datasetId))),
+    () => datasets[datasetId].generate(createRng(7 + datasetIds.indexOf(datasetId))),
     [datasetId]
   );
 
   // Changing anything about the setup starts again from fresh weights.
   const model = useMemo(
-    () => createModel({ depth, width, activation: activationId, seed }),
+    () => createModel({ depth, width, activation: activationId, seed, inputs: isLine ? 1 : 2 }),
     [depth, width, activationId, seed, points]
   );
 
@@ -660,6 +700,18 @@ function FoldingSandbox() {
     const canvas = surfaceCanvasRef.current;
     if (!canvas) return;
     const latest = latestRef.current;
+    if (isLine) {
+      surfaceHitRef.current = drawNeuronGraph(canvas, {
+        model: latest.model,
+        points: latest.points,
+        extent: EXTENT,
+        selected: latest.selected,
+        foldT: latest.foldT,
+        // The graph is exactly as wide as the number line beside it.
+        plotSize: planeCanvasRef.current ? planeCanvasRef.current.offsetWidth : undefined,
+      });
+      return;
+    }
     surfaceHitRef.current = drawNeuronSurface(canvas, {
       model: latest.model,
       points: latest.points,
@@ -681,7 +733,7 @@ function FoldingSandbox() {
     if (!canvas) return null;
     if (!fieldCanvasRef.current) fieldCanvasRef.current = document.createElement("canvas");
     const latest = latestRef.current;
-    const grid = drawInputSpace(canvas, {
+    const grid = (isLine ? drawNumberLine : drawInputSpace)(canvas, {
       model: latest.model,
       points: latest.points,
       extent: EXTENT,
@@ -841,6 +893,7 @@ function FoldingSandbox() {
   // Double-clicking a level's label in the 3D view (the 0, or a 1 or −1)
   // fades that level's plane in or out.
   const togglePlane = (value) => {
+    if (isLine) return;
     const key = String(value);
     cancelAnimationFrame(planeAnimationsRef.current[key]);
     const from = planes[key] ?? 0;
@@ -978,6 +1031,7 @@ function FoldingSandbox() {
 
   const handleSurfacePointerDown = (event) => {
     hideTip();
+    if (isLine) return;
     cancelAnimationFrame(viewAnimationRef.current);
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.style.cursor = "grabbing";
@@ -987,6 +1041,7 @@ function FoldingSandbox() {
   };
 
   const handleSurfacePointerMove = (event) => {
+    if (isLine) return;
     const drag = dragRef.current;
     if (!drag) {
       event.currentTarget.style.cursor = surfaceCursor(event);
@@ -1008,6 +1063,7 @@ function FoldingSandbox() {
   };
 
   const handleSurfacePointerUp = (event) => {
+    if (isLine) return;
     dragRef.current = null;
     window.clearTimeout(holdTimerRef.current);
     holdTimerRef.current = 0;
@@ -1028,10 +1084,53 @@ function FoldingSandbox() {
   const canFold = !isOutputSelected && !activation.isLinear;
   const isSelectedOff = offNeurons.has(`${safeSelected.layer}:${safeSelected.index}`);
 
+  // The graph's tooltip in the one-input sandbox: what you're looking at, what
+  // the activation does to it, and what you can do.
+  const lineGraphTip = () => {
+    const graph =
+      "Each spot on this graph lines up with a spot on the number line on the right, and its height is this neuron's value there.";
+    let body;
+    if (isOutputSelected) {
+      body =
+        "This graph is the network's final answer. Where it's above zero, the network says {Class 1}, and where it's below zero, it says {Class 2}. The dark lines mark where the answer switches.";
+    } else if (activation.isLinear) {
+      body = `${graph} Without an activation function, nothing bends the line, so it stays straight. A straight line can only cross zero once, so the network can only split the number line in one place.`;
+    } else if (!surfaceHitRef.current?.hasCrease && !isSelectedOff) {
+      // Its bend is off past the end of the number line.
+      body = `${graph} This neuron's line stays ${
+        surfaceHitRef.current?.side < 0 ? "below" : "above"
+      } zero all along the number line, so the place where ${activation.label} bends it is out past the end.`;
+    } else if (isSelectedOff) {
+      body = `${graph} Everything feeding into this neuron adds up to a negative number everywhere on the number line, so ${
+        activationId === "leaky"
+          ? "Leaky ReLU makes the whole line much shallower"
+          : "ReLU flattens the whole line"
+      }. That means there's no bend here.`;
+    } else if (activationId === "relu") {
+      body = `${graph} ReLU flattens everything below zero, so the line bends where it crosses zero, at the cyan line.`;
+    } else if (activationId === "leaky") {
+      body = `${graph} Leaky ReLU makes everything below zero much shallower, so the line bends where it crosses zero, at the cyan line.`;
+    } else if (activationId === "gelu" || activationId === "silu") {
+      body = `${graph} ${activation.label} smoothly flattens everything below zero, so the line curves around the cyan line instead of bending sharply.`;
+    } else {
+      body = `${graph} ${activation.label} squeezes the line between a floor and a ceiling, so it curves smoothly around the cyan line instead of bending sharply.`;
+    }
+    const gesture = canFold ? `\n\nYou can double-click to ${foldT > 0.5 ? "unfold" : "fold"} it.` : "";
+    return `${body}${gesture}`;
+  };
+
+  // What the two views are called: the neuron's view and the input space.
+  const view = isLine ? "graph" : "sheet";
+  const inputSpace = isLine ? "number line" : "grid";
+  const everywhere = isLine ? "everywhere on the number line" : "at every spot on the grid";
+  const datasetTips = isLine ? LINE_DATASET_TIPS : DATASET_TIPS;
+  const activationTips = isLine ? LINE_ACTIVATION_TIPS : ACTIVATION_TIPS;
+
   const getTipContent = (id) => {
     const [kind, first, second] = id.split(":");
     switch (kind) {
       case "surface": {
+        if (isLine) return { title: neuronLabel, body: lineGraphTip() };
         const sheet =
           "Each spot on this sheet matches a spot on the grid on the right, and its height is this neuron's value there.";
         let body;
@@ -1040,6 +1139,11 @@ function FoldingSandbox() {
             "This sheet is the network's final answer. Where it's above zero, the network says {Class 1}, and where it's below zero, it says {Class 2}. The dark line is where the answer switches.";
         } else if (activation.isLinear) {
           body = `${sheet} Without an activation function, there's no crease along the sheet, so there's no way to separate points. Thus, our final sheet will also be flat.`;
+        } else if (!surfaceHitRef.current?.hasCrease && !isSelectedOff) {
+          // Its crease is off past the edge of the grid.
+          body = `${sheet} This neuron's sheet stays ${
+            surfaceHitRef.current?.side < 0 ? "below" : "above"
+          } zero over the whole grid, so the place where ${activation.label} folds it is out past the edge.`;
         } else if (isSelectedOff) {
           body = `${sheet} Everything feeding into this neuron adds up to a negative number at every spot on the grid, so ${
             activationId === "leaky"
@@ -1078,7 +1182,7 @@ function FoldingSandbox() {
         if (activation.isLinear) {
           return {
             title: "Height",
-            body: `${z}\n\nWithout an activation function, nothing changes $z$, so what you see on the sheet is $z$ itself.`,
+            body: `${z}\n\nWithout an activation function, nothing changes $z$, so what you see on the ${view} is $z$ itself.`,
           };
         }
         const name = HEIGHT_LABEL_NAMES[activationId];
@@ -1088,17 +1192,20 @@ function FoldingSandbox() {
           // output; unfolded, z itself.
           body:
             foldT > 0.5
-              ? `${z}\n\nWhat you see on the sheet is $${name}(z)$, which is ${HEIGHT_LABEL_EFFECTS[activationId]}.`
-              : `${z}\n\nWhat you see on the sheet is $z$ itself, before ${activation.label}.`,
+              ? `${z}\n\nWhat you see on the ${view} is $${name}(z)$, which is ${HEIGHT_LABEL_EFFECTS[activationId]}.`
+              : `${z}\n\nWhat you see on the ${view} is $z$ itself, before ${activation.label}.`,
         };
       }
       case "level": {
         const value = Number(first);
         const action = (planes[first] ?? 0) > 0.5 ? "hide" : "show";
         if (value === 0) {
+          const toggle = isLine
+            ? ""
+            : `\n\nYou can double-click the 0 to ${action} the zero level as a flat plane.`;
           return {
             title: "Zero",
-            body: `This is the zero level. Wherever the sheet is above it, the value is positive, and wherever it's below, the value is negative.\n\nYou can double-click the 0 to ${action} the zero level as a flat plane.`,
+            body: `This is the zero level. Wherever the ${view} is above it, the value is positive, and wherever it's below, the value is negative.${toggle}`,
           };
         }
         const label = value < 0 ? "−1" : "1";
@@ -1109,36 +1216,54 @@ function FoldingSandbox() {
             : `${activation.label} never goes past it`;
         return {
           title: value < 0 ? "Minus one" : "One",
-          body: `This is where the height is ${label}. ${limit}, so the whole folded sheet stays ${range}.\n\nYou can double-click the ${label} to ${action} this level as a flat plane.`,
+          body: `This is where the height is ${label}. ${limit}, so the whole folded ${view} stays ${range}.${
+            isLine ? "" : `\n\nYou can double-click the ${label} to ${action} this level as a flat plane.`
+          }`,
         };
       }
       case "input-space": {
+        if (isLine) {
+          const cuts = activation.isLinear
+            ? "The dark line is where the network switches from {Class 1} to {Class 2}. Without an activation function, it can only switch once."
+            : `The dark lines are where the network switches between {Class 1} and {Class 2}. The thin dashed lines are where its neurons bend${
+                isOutputSelected ? "." : ", and the cyan one belongs to the neuron you picked."
+              }`;
+          return {
+            body: `Each dot is a point, placed by its one input number. The network shades every spot on the line by the class it would guess there, so you can see its answer everywhere, not just at the dots.\n\n${cuts}`,
+          };
+        }
         const lines = activation.isLinear
           ? "The dark line is where the network switches from {Class 1} to {Class 2}. Without an activation function, it can only ever be a straight line."
-          : "The dark line is where the network switches from {Class 1} to {Class 2}. The thin dashed lines are the creases its folds leave behind, and the cyan one belongs to the neuron you picked.";
+          : `The dark line is where the network switches from {Class 1} to {Class 2}. The thin dashed lines are the creases its folds leave behind${
+              isOutputSelected ? "." : ", and the cyan one belongs to the neuron you picked."
+            }`;
         return {
           body: `Each dot is a point, placed by its two input numbers. The network shades every spot by the class it would guess there, so you can see its answer everywhere, not just at the dots.\n\n${lines}`,
         };
       }
       case "data":
         return {
-          title: DATASETS[first].label,
-          body: `${DATASET_TIPS[first]}${first === datasetId ? RERUN_TIP : ""}`,
+          title: datasets[first].label,
+          body: `${datasetTips[first]}${first === datasetId ? RERUN_TIP : ""}`,
         };
       case "activation":
         return {
           title: ACTIVATIONS[first].label,
-          body: `${ACTIVATION_TIPS[first]}${first === activationId ? RERUN_TIP : ""}`,
+          body: `${activationTips[first]}${first === activationId ? RERUN_TIP : ""}`,
         };
       case "layers":
         return {
           title: "Layers",
-          body: "How many layers of neurons sit between the input and the answer. Each layer folds what the layer before it already folded, so more layers can make more complicated shapes.",
+          body: isLine
+            ? "How many layers of neurons sit between the input and the answer. Each layer bends what the layer before it already bent, so more layers can make more complicated shapes."
+            : "How many layers of neurons sit between the input and the answer. Each layer folds what the layer before it already folded, so more layers can make more complicated shapes.",
         };
       case "neurons":
         return {
           title: "Neurons",
-          body: "How many neurons each layer has. Each neuron adds one more crease, so more neurons give the network more ways to fold.",
+          body: isLine
+            ? "How many neurons each layer has. Each neuron adds one more bend, so more neurons give the network more ways to bend its answer."
+            : "How many neurons each layer has. Each neuron adds one more crease, so more neurons give the network more ways to fold.",
         };
       case "accuracy":
         return {
@@ -1150,12 +1275,18 @@ function FoldingSandbox() {
           title: "Network",
           body: `Each line is a {weight}. Green ones add to the next neuron and red ones subtract from it, and darker, thicker lines count for more.${
             offNeurons.size > 0
-              ? " Faded neurons add up to a negative number everywhere on the grid, so they're turned off and pass nothing on."
+              ? ` Faded neurons add up to a negative number ${everywhere}, so they're turned off and pass nothing on.`
               : ""
-          }\n\nYou can click a neuron to see its sheet on the left.`,
+          }\n\nYou can click a neuron to see its ${view} on the left.`,
         };
       // The map's input squares and both views' x₁ and x₂ labels.
       case "input": {
+        if (isLine) {
+          return {
+            title: "Input x₁",
+            body: "$x_1$ is your input neuron's value. Here, each point's input is where it sits on the number line, so $x_1$ is how far left or right the point is.",
+          };
+        }
         const n = first === "0" ? 1 : 2;
         return {
           title: `Input x${n === 1 ? "₁" : "₂"}`,
@@ -1169,7 +1300,7 @@ function FoldingSandbox() {
         const index = Number(second);
         const isPicked = safeSelected.layer === layer && safeSelected.index === index;
         const offNote = offNeurons.has(`${layer}:${index}`)
-          ? `\n\nEverything feeding into this neuron adds up to a negative number at every spot on the grid. ${
+          ? `\n\nEverything feeding into this neuron adds up to a negative number ${everywhere}. ${
               activationId === "leaky"
                 ? "Leaky ReLU shrinks negative numbers to a tenth, so it's almost off everywhere. That means it has no crease and passes on only a little."
                 : "ReLU turns negative numbers into zero, so it's off everywhere. That means it has no crease, passes nothing on, and gets nothing to learn from, so it stays off."
@@ -1178,8 +1309,8 @@ function FoldingSandbox() {
         const sum = neuronFormula(model, layer, index).replace(/^z = /, "");
         const fanIn = model.layers[layer].fanIn;
         const action = isPicked
-          ? "Its sheet is the one on the left."
-          : "You can click it to see its sheet on the left.";
+          ? `Its ${view} is the one on the left.`
+          : `You can click it to see its ${view} on the left.`;
         if (layer === outputLayer) {
           const instead = activation.isLinear ? "It then" : `Instead of ${activation.label}, it then`;
           return {
@@ -1213,7 +1344,7 @@ function FoldingSandbox() {
       className="fold-sandbox-viewport"
       ref={viewportRef}
       role="group"
-      aria-label="Folding space sandbox"
+      aria-label={isLine ? "Folding line sandbox" : "Folding space sandbox"}
       onPointerMove={handleTipPointerMove}
       onPointerLeave={hideTip}
       onPointerDown={hideTip}
@@ -1231,14 +1362,14 @@ function FoldingSandbox() {
         />
       </div>
     <div ref={sandboxRef} className="fold-sandbox">
-      <div className="fold-sandbox-stage">
+      <div className={`fold-sandbox-stage${isLine ? " is-line" : ""}`}>
         <figure className="fold-sandbox-panel is-surface">
           <div className="fold-sandbox-canvas-shell is-surface">
             <canvas
               ref={surfaceCanvasRef}
-              className="fold-sandbox-canvas is-draggable"
+              className={`fold-sandbox-canvas${isLine ? "" : " is-draggable"}`}
               role="img"
-              aria-label={`3D view of ${neuronLabel}`}
+              aria-label={isLine ? `Graph of ${neuronLabel}` : `3D view of ${neuronLabel}`}
               data-tip="surface"
               tabIndex={canFold ? 0 : undefined}
               onPointerDown={handleSurfacePointerDown}
@@ -1276,12 +1407,16 @@ function FoldingSandbox() {
         </figure>
 
         <figure className="fold-sandbox-panel">
-          <div className="fold-sandbox-canvas-shell">
+          <div className={`fold-sandbox-canvas-shell${isLine ? " is-line" : ""}`}>
             <canvas
               ref={planeCanvasRef}
               className="fold-sandbox-canvas"
               role="img"
-              aria-label="Input space with the network's creases, decision boundary, and data points"
+              aria-label={
+                isLine
+                  ? "Number line with the network's bends, where its answer switches, and the data points"
+                  : "Input space with the network's creases, decision boundary, and data points"
+              }
               data-tip="input-space"
             />
             <canvas ref={planeFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
@@ -1293,12 +1428,14 @@ function FoldingSandbox() {
                 <path d="M1 5 H26 M21.5 1.5 L26 5 L21.5 8.5" />
               </svg>
             </span>
-            <span className="fold-sandbox-axis is-x2" aria-hidden="true" data-tip="input:1">
-              <svg viewBox="0 0 10 28">
-                <path d="M5 27 V2 M1.5 6.5 L5 2 L8.5 6.5" />
-              </svg>
-              <MathLabel base="x" sub="2" />
-            </span>
+            {isLine ? null : (
+              <span className="fold-sandbox-axis is-x2" aria-hidden="true" data-tip="input:1">
+                <svg viewBox="0 0 10 28">
+                  <path d="M5 27 V2 M1.5 6.5 L5 2 L8.5 6.5" />
+                </svg>
+                <MathLabel base="x" sub="2" />
+              </span>
+            )}
           </div>
         </figure>
       </div>
@@ -1313,7 +1450,7 @@ function FoldingSandbox() {
             value={datasetId}
             onChange={setDatasetId}
             onReselect={rerun}
-            options={DATASET_IDS.map((id) => ({ id, label: DATASETS[id].label }))}
+            options={datasetIds.map((id) => ({ id, label: datasets[id].label }))}
           />
           <span className="fold-sandbox-divider" aria-hidden="true" />
           <ChoiceGroup
@@ -1340,6 +1477,12 @@ function FoldingSandbox() {
     </div>
     </div>
   );
+}
+
+// Hands-On 1: the same sandbox with one input, so each neuron is a line
+// that its activation bends, over a number line.
+export function FoldingLineSandbox() {
+  return <FoldingSandbox space="line" />;
 }
 
 export default FoldingSandbox;

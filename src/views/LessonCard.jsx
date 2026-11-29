@@ -3,9 +3,10 @@ import { MdChevronLeft } from "react-icons/md";
 import InfoCard from "../components/InfoCard";
 import { getLessonEntries } from "../engine/lessonContent";
 import { findNextLesson } from "../engine/lessonRouting";
-import FoldingSandbox from "../sandboxes/FoldingSandbox";
+import FoldingSandbox, { FoldingLineSandbox } from "../sandboxes/FoldingSandbox";
 
 const SANDBOXES = {
+  "folding-line": FoldingLineSandbox,
   "folding-space": FoldingSandbox,
 };
 

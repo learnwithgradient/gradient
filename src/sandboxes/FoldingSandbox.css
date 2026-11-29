@@ -271,6 +271,42 @@
   touch-action: none;
 }
 
+/* ── The line (one input) ──
+   The graph's plot and the number line are the same width (the panel size),
+   each centered in its half, so they read as one-to-one, and both are
+   centered vertically, so the number line sits level with the graph's zero
+   line. The graph's canvas keeps room around the plot for its labels: the
+   height axis and its label above, x₁ below, and the levels (0, 1, −1) and
+   the widest height label (LeakyReLU(z)) on the left. */
+.fold-sandbox-stage.is-line {
+  --fold-line-room-x: 52px;
+  --fold-line-room-y: 50px;
+  --fold-line-height: 40px;
+  --fold-panel-size: min(
+    16rem,
+    calc(50cqw - 2 * var(--fold-line-room-x)),
+    calc(100cqh - 2 * var(--fold-line-room-y))
+  );
+}
+
+.fold-sandbox-stage.is-line .fold-sandbox-canvas-shell.is-surface {
+  width: calc(var(--fold-panel-size) + 2 * var(--fold-line-room-x));
+  height: calc(var(--fold-panel-size) + 2 * var(--fold-line-room-y));
+  margin-left: calc(50% - var(--fold-panel-size) / 2 - var(--fold-line-room-x));
+}
+
+.fold-sandbox-canvas-shell.is-line {
+  aspect-ratio: auto;
+  height: var(--fold-line-height);
+}
+
+/* The accuracy sits just above the number line's right end, clear of the
+   points. */
+.fold-sandbox-canvas-shell.is-line .fold-sandbox-accuracy {
+  right: 0;
+  bottom: calc(100% + 7px);
+}
+
 /* ── Control bar, along the bottom ── */
 
 .fold-sandbox-controls {
