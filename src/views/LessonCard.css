@@ -59,11 +59,11 @@
   column-gap: 0;
 }
 
-/* It runs down past the card's padding to the card's bottom edge, so the
-   list scrolls on into the edge instead of stopping short of it. */
+/* It runs past the card's padding to the card's top and bottom edges, so the
+   list scrolls on into the edges instead of stopping short of them. */
 .lesson-card-plan-pane {
   align-self: stretch;
-  margin-bottom: calc(-1 * (var(--info-card-padding-resolved) + var(--info-card-extra-y, 0px)));
+  margin-block: calc(-1 * (var(--info-card-padding-resolved) + var(--info-card-extra-y, 0px)));
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -95,7 +95,6 @@
 }
 
 .lesson-card-plan-scroll-shell {
-  --lesson-card-plan-fade-size: clamp(0.85rem, 16cqi, 1.35rem);
   position: relative;
   flex: 1 1 auto;
   height: 100%;
@@ -112,9 +111,14 @@
   display: grid;
   align-content: start;
   gap: clamp(0.12rem, 3.2cqi, 0.22rem);
-  /* At the bottom, room for the part of the pane past the card's padding, so
-     the last item comes to rest where the list used to end. */
-  padding: clamp(0.22rem, 5cqi, 0.36rem) 0
+  /* At the top and bottom, room for the parts of the pane past the card's
+     padding, so the first and last items come to rest where the list used
+     to start and end. */
+  padding: calc(
+      clamp(0.22rem, 5cqi, 0.36rem) + var(--info-card-padding-resolved) +
+        var(--info-card-extra-y, 0px)
+    )
+    0
     calc(
       clamp(0.22rem, 5cqi, 0.36rem) + var(--info-card-padding-resolved) +
         var(--info-card-extra-y, 0px)
@@ -131,21 +135,6 @@
 
 .lesson-card-plan-scroller::-webkit-scrollbar {
   display: none;
-}
-
-.lesson-card-plan-scroll-shell.has-top-fade .lesson-card-plan-scroller {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--lesson-card-plan-fade-size),
-    #000 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--lesson-card-plan-fade-size),
-    #000 100%
-  );
 }
 
 .lesson-card-plan-item {

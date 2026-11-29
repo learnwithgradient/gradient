@@ -825,7 +825,6 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     };
   }, [playlist, metadataByWatchUrl]);
 
-  const isPlanScrolled = useIsScrolled(planScrollerRef, [playlist, metadataByWatchUrl]);
 
   const selectedEntry =
     playlist.find((video) => video.id === selectedVideoId) ?? playlist[0] ?? null;
@@ -1062,7 +1061,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
           aria-label="Lesson plan"
         >
           <div
-            className={`lesson-card-plan-scroll-shell${isPlanScrolled ? " has-top-fade" : ""}`}
+            className="lesson-card-plan-scroll-shell"
           >
             <div className="lesson-card-plan-scroller" ref={planScrollerRef}>
               {playlist.map((video, index) => {
