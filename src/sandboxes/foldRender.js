@@ -7,7 +7,7 @@ export const FOLD_COLORS = {
   paper: "#f7f3ea",
   classA: "#d99a1e",
   classB: "#7a4f9a",
-  highlight: "#d1495b",
+  highlight: "#1a9bb8",
 };
 
 // The site's color tokens, so the sandbox always matches the rest of the site.

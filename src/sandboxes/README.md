@@ -59,7 +59,7 @@ with as few moving parts as possible.
 ## Color carries meaning
 
 - Use the site's color tokens (`DESIGN.md`); never hard-code a data color.
-- In Folding Space: amber is class A, plum is class B, coral is the selected
+- In Folding Space: amber is class A, plum is class B, cyan is the selected
   neuron, and ink is the decision boundary. In the network map, green lines
   are positive weights, red lines negative ones (all solid), darker and thicker
   lines stronger ones, and a faded neuron (with the lines it feeds) is off

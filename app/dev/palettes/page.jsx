@@ -13,17 +13,17 @@ import { NetworkDiagram } from "../../../src/sandboxes/FoldingSandbox";
 const PALETTES = [
   {
     name: "Coral",
-    note: "Current. Too close to the new red of negative weights.",
+    note: "The old color. Too close to the red of negative weights.",
     highlight: "#d1495b",
   },
   {
     name: "Sky blue",
-    note: "Recommended. Clear of amber, plum, green and red, for colorblind readers too, and 3:1 or better on paper.",
+    note: "Clear of amber, plum, green and red, for colorblind readers too, and 3:1 or better on paper.",
     highlight: "#3a8fd6",
   },
   {
     name: "Cyan",
-    note: "Passes every check, slightly lighter on paper (2.95:1). Furthest from plum.",
+    note: "Chosen. Passes every check, slightly lighter on paper (2.95:1). Furthest from plum.",
     highlight: "#1a9bb8",
   },
   {

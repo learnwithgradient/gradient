@@ -711,7 +711,7 @@ function FoldingSandbox() {
     switch (kind) {
       case "surface": {
         let body =
-          "This neuron's input drawn as a sheet over the input space. Its activation folds the part below zero flat along the coral crease.";
+          "This neuron's input drawn as a sheet over the input space. Its activation folds the part below zero flat along the cyan crease.";
         if (isOutputSelected) {
           body =
             "The network's output drawn as a sheet over the input space: amber above zero, plum below. The decision boundary is where it crosses zero.";
@@ -738,7 +738,7 @@ function FoldingSandbox() {
           stats.accuracy === null ? "" : ` · ${Math.round(stats.accuracy * 100)}% accuracy`;
         const lines = activation.isLinear
           ? "The thick line is the decision boundary."
-          : "Thin lines are creases, the coral line is the selected neuron's crease, and the thick line is the decision boundary.";
+          : "Thin lines are creases, the cyan line is the selected neuron's crease, and the thick line is the decision boundary.";
         return {
           title: getStatusText(stats, activationId),
           body: `${regions}${accuracy}. ${lines}`,
