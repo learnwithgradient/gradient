@@ -10,7 +10,9 @@ import {
   findOffNeurons,
   trainSteps,
 } from "./foldNet";
-import { drawInputSpace, drawNeuronSurface } from "./foldRender";
+import { drawInputSpace, drawNeuronSurface, layoutMathLabel } from "./foldRender";
+// KaTeX's fonts, for axis labels typeset the way LaTeX sets them.
+import "katex/dist/katex.min.css";
 
 const EXTENT = 1.2;
 const STEPS_PER_FRAME = 2;
@@ -161,10 +163,17 @@ function Stepper({ label, tip, value, min, max, onChange }) {
   );
 }
 
-// Instrument Sans's "x": its height and half its width, as fractions of the
-// font size, for centering it in the map's input squares.
-const INPUT_LABEL_X_HEIGHT = 0.51;
-const INPUT_LABEL_HALF_X = 0.28;
+// An axis label typeset the way LaTeX sets it ($x_1$): an italic math x with
+// a smaller upright subscript, in KaTeX's fonts (see .fold-math).
+function MathLabel({ base, sub }) {
+  return (
+    <span className="fold-math">
+      <span className="fold-math-base">{base}</span>
+      {sub ? <span className="fold-math-sub">{sub}</span> : null}
+    </span>
+  );
+}
+
 
 // Wiring diagram of the network. Hidden and output neurons are buttons that
 // choose which neuron the 3D view shows. Neurons that are off everywhere in
@@ -232,19 +241,25 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
           data-tip={`input:${i}`}
         />
       ))}
-      {/* x₁ and x₂ in the input squares. The "x" itself is centered in its
-          square (its x-height, not its em box), and the subscript hangs off
-          to its right without pulling it off center. */}
+      {/* x₁ and x₂ in the input squares, typeset like LaTeX and centered as
+          a whole (subscript included) by their ink. */}
       {[0, 1].map((i) => {
-        const fontSize = radius * 1.1;
-        const baseline = yOf(i, 2) + fontSize * INPUT_LABEL_X_HEIGHT * 0.5;
+        const sub = String(i + 1);
+        const layout = layoutMathLabel({ base: "x", sub }, radius * 1.3);
+        const cx = xOf(0);
+        const cy = yOf(i, 2);
         return (
-          <g key={`input-label-${i}`} className="fold-sandbox-diagram-input-label" style={{ fontSize }}>
-            <text x={xOf(0)} y={baseline} textAnchor="middle">
+          <g key={`input-label-${i}`} className="fold-sandbox-diagram-input-label">
+            <text
+              x={cx + layout.base.x}
+              y={cy + layout.base.y}
+              className="fold-math-base"
+              style={{ fontSize: layout.base.size }}
+            >
               x
             </text>
-            <text x={xOf(0) + fontSize * INPUT_LABEL_HALF_X} y={baseline} textAnchor="start">
-              {i === 0 ? "₁" : "₂"}
+            <text x={cx + layout.sub.x} y={cy + layout.sub.y} style={{ fontSize: layout.sub.size }}>
+              {sub}
             </text>
           </g>
         );
@@ -557,6 +572,22 @@ function FoldingSandbox() {
     frameId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId);
   }, [isTraining, model, drawPlane, drawSurface]);
+
+  // The 3D view's axis labels use KaTeX's fonts, which load on demand: load
+  // them, then redraw so the labels never stay in a fallback font.
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.fonts) return undefined;
+    let isCurrent = true;
+    Promise.all([
+      document.fonts.load("italic 15px KaTeX_Math"),
+      document.fonts.load("15px KaTeX_Main"),
+    ]).then(() => {
+      if (isCurrent) drawSurface();
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [drawSurface]);
 
   // Redraw for anything that changes the picture while training is stopped.
   useEffect(() => {
@@ -950,7 +981,7 @@ function FoldingSandbox() {
             <canvas ref={planeFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
             {/* Axis labels, each with an arrow pointing the way it grows. */}
             <span className="fold-sandbox-axis is-x1" aria-hidden="true">
-              x₁
+              <MathLabel base="x" sub="1" />
               <svg viewBox="0 0 28 10">
                 <path d="M1 5 H26 M21.5 1.5 L26 5 L21.5 8.5" />
               </svg>
@@ -959,7 +990,7 @@ function FoldingSandbox() {
               <svg viewBox="0 0 10 28">
                 <path d="M5 27 V2 M1.5 6.5 L5 2 L8.5 6.5" />
               </svg>
-              x₂
+              <MathLabel base="x" sub="2" />
             </span>
           </div>
         </figure>

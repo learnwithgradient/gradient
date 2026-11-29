@@ -88,10 +88,28 @@
 
 /* x₁ and x₂ inside the input squares; the squares keep the pointer. */
 .fold-sandbox-diagram-input-label {
-  font-family: var(--font-body);
-  font-weight: 600;
+  font-family: KaTeX_Main, serif;
   fill: var(--line);
   pointer-events: none;
+}
+
+/* Math typeset the way LaTeX sets it, in KaTeX's fonts: an italic math base
+   ("x") and a smaller, lowered, upright subscript. */
+.fold-math {
+  font-family: KaTeX_Main, serif;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.fold-math-base {
+  font-family: KaTeX_Math, serif;
+  font-style: italic;
+}
+
+.fold-math-sub {
+  position: relative;
+  top: 0.15em;
+  font-size: 0.7em;
 }
 
 .fold-sandbox-diagram-label {
@@ -172,9 +190,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 15px;
   line-height: 1;
   color: rgba(31, 28, 24, 0.7);
   pointer-events: none;

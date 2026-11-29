@@ -76,6 +76,66 @@ const POINT_STROKE_WIDTH = 1.1;
 // line inside a view looks heavier than the view's own border.
 const BOUNDARY_WIDTH = FRAME_WIDTH;
 const CREASE_WIDTH = FRAME_WIDTH;
+// Axis labels are typeset the way LaTeX sets them, in KaTeX's fonts: an
+// italic math x with a smaller upright subscript ($x_1$), and upright digits.
+// The whole label (subscript included) is centered on its point, by its ink.
+export const MATH_LABEL_SIZE = 15;
+const MATH_SUB_SCALE = 0.7; // LaTeX's script size
+const MATH_SUB_DROP = 0.15; // how far a subscript sits below the baseline, in em
+
+// Ink metrics of the glyphs labels use, measured from KaTeX's fonts, as
+// fractions of the font size: advance width, ink left and right of the
+// origin, and ink above and below the baseline.
+const MATH_GLYPHS = {
+  x: { width: 0.572, left: 0.035, right: 0.522, ascent: 0.442, descent: 0.011 }, // KaTeX_Math italic
+  0: { width: 0.5, left: 0.039, right: 0.46, ascent: 0.666, descent: 0.022 }, // KaTeX_Main
+  1: { width: 0.5, left: 0.083, right: 0.427, ascent: 0.666, descent: 0 },
+  2: { width: 0.5, left: 0.05, right: 0.449, ascent: 0.666, descent: 0 },
+};
+
+// Where to put a math label's base and subscript (their text origins on the
+// baseline, relative to the point the label is centered on) so the label's
+// ink, both pieces together, is centered on that point.
+export function layoutMathLabel({ base, sub }, size = MATH_LABEL_SIZE) {
+  const b = MATH_GLYPHS[base] ?? MATH_GLYPHS.x;
+  let left = b.left;
+  let right = b.right;
+  let top = -b.ascent;
+  let bottom = b.descent;
+  const subX = b.width;
+  const subY = MATH_SUB_DROP;
+  if (sub) {
+    const g = MATH_GLYPHS[sub] ?? MATH_GLYPHS[1];
+    left = Math.min(left, subX + g.left * MATH_SUB_SCALE);
+    right = Math.max(right, subX + g.right * MATH_SUB_SCALE);
+    top = Math.min(top, subY - g.ascent * MATH_SUB_SCALE);
+    bottom = Math.max(bottom, subY + g.descent * MATH_SUB_SCALE);
+  }
+  const dx = -(left + right) / 2;
+  const dy = -(top + bottom) / 2;
+  return {
+    base: { x: dx * size, y: dy * size, size },
+    sub: sub ? { x: (dx + subX) * size, y: (dy + subY) * size, size: size * MATH_SUB_SCALE } : null,
+    halfWidth: ((right - left) / 2) * size,
+    halfHeight: ((bottom - top) / 2) * size,
+  };
+}
+
+export function drawMathLabel(ctx, label, x, y, size = MATH_LABEL_SIZE) {
+  const layout = layoutMathLabel(label, size);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.font = label.upright
+    ? `${size}px KaTeX_Main, serif`
+    : `italic ${size}px KaTeX_Math, serif`;
+  ctx.fillText(label.base, x + layout.base.x, y + layout.base.y);
+  if (layout.sub) {
+    ctx.font = `${layout.sub.size}px KaTeX_Main, serif`;
+    ctx.fillText(label.sub, x + layout.sub.x, y + layout.sub.y);
+  }
+  return layout;
+}
+
 // Axis labels and arrows in the 3D view.
 const AXIS_INK = "rgba(31, 28, 24, 0.7)";
 const AXIS_WIDTH = 1.2;
@@ -600,9 +660,6 @@ export function drawNeuronSurface(
   // along the left edge, each with an arrow pointing the way it grows. They lie
   // on the zero plane, so they turn with the sheet and hide behind any part of
   // it that's above them.
-  ctx.font = `600 12px ${colors.font}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
   ctx.fillStyle = AXIS_INK;
   ctx.strokeStyle = AXIS_INK;
   ctx.lineWidth = AXIS_WIDTH;
@@ -625,10 +682,10 @@ export function drawNeuronSurface(
     });
     ctx.stroke();
     const [lx, ly] = project(at[0], at[1], 0);
-    ctx.fillText(label, lx, ly);
+    drawMathLabel(ctx, label, lx, ly);
   };
-  drawAxis("x₁", [-0.3, -out], [-0.12, -out], [0.3, -out]);
-  drawAxis("x₂", [-out, -0.3], [-out, -0.12], [-out, 0.3]);
+  drawAxis({ base: "x", sub: "1" }, [-0.3, -out], [-0.12, -out], [0.3, -out]);
+  drawAxis({ base: "x", sub: "2" }, [-out, -0.3], [-out, -0.12], [-out, 0.3]);
 
   drawSide(false);
 
@@ -640,13 +697,10 @@ export function drawNeuronSurface(
   const zLength = Math.hypot(zx - ccx, zy - ccy) || 1;
   const zeroX = zx + ((zx - ccx) / zLength) * ZERO_LABEL_GAP;
   const zeroY = zy + ((zy - ccy) / zLength) * ZERO_LABEL_GAP;
-  ctx.font = `600 12px ${colors.font}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
   ctx.fillStyle = AXIS_INK;
-  ctx.fillText("0", zeroX, zeroY);
-  const zeroHalfWidth = ctx.measureText("0").width / 2 + 6;
-  const zeroHalfHeight = 11;
+  const zeroLayout = drawMathLabel(ctx, { base: "0", upright: true }, zeroX, zeroY);
+  const zeroHalfWidth = zeroLayout.halfWidth + 6;
+  const zeroHalfHeight = zeroLayout.halfHeight + 6;
 
   // Lets the caller tell whether a point (in layout pixels within the canvas)
   // is over the drawn sheet itself rather than the empty space around it.
