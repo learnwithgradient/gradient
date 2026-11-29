@@ -125,12 +125,6 @@
     );
   scrollbar-width: none;
   -ms-overflow-style: none;
-  -webkit-mask-image: linear-gradient(#000, #000);
-  mask-image: linear-gradient(#000, #000);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
 }
 
 .lesson-card-plan-scroller::-webkit-scrollbar {
@@ -173,13 +167,8 @@
   bottom: 0;
   height: 3px;
   background: currentColor;
-  /* Only its top end is rounded: its bottom edge stays flush on the box's
-     border. */
-  border-radius: 0 999px 0 0;
   pointer-events: none;
-  transition:
-    width 260ms ease,
-    border-radius 260ms ease;
+  transition: width 260ms ease;
 }
 
 .lesson-card-plan-check {
@@ -507,7 +496,7 @@
   left: 0;
   right: 0;
   bottom: var(--lesson-card-reading-bar-lift, 0px);
-  height: 4px;
+  height: 8px;
   background: rgba(31, 28, 24, 0.12);
   pointer-events: none;
 }
@@ -522,16 +511,8 @@
 .lesson-card-reading-progress-fill {
   display: block;
   height: 100%;
-  /* Only its top end is rounded: its bottom edge stays flush on the frame. */
-  border-radius: 0 999px 0 0;
   background: var(--line);
-  transition:
-    width 240ms ease,
-    border-radius 240ms ease;
-}
-
-.lesson-card-reading-progress.is-done .lesson-card-reading-progress-fill {
-  border-radius: 0;
+  transition: width 240ms ease;
 }
 
 /* Lectures: a black screen that fills the content area. The video takes the
