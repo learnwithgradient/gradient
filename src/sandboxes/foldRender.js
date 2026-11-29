@@ -124,7 +124,7 @@ export function layoutMathLabel({ base, sub }, size = MATH_LABEL_SIZE) {
 // Draws a run of math the way LaTeX sets it: each piece upright (KaTeX_Main,
 // for names like ReLU and brackets) or italic (KaTeX_Math, for variables like
 // z), centered as a whole on (x, y) by its ink. Measured at draw time.
-export function drawMathRuns(ctx, runs, x, y, size = MATH_LABEL_SIZE) {
+export function drawMathRuns(ctx, runs, x, y, size = MATH_LABEL_SIZE, halo = null) {
   const fontOf = (run) =>
     run.italic ? `italic ${size}px KaTeX_Math, serif` : `${size}px KaTeX_Main, serif`;
   ctx.textAlign = "left";
@@ -149,21 +149,36 @@ export function drawMathRuns(ctx, runs, x, y, size = MATH_LABEL_SIZE) {
   const baseline = y + (ascent - descent) / 2;
   placed.forEach(({ run, at }) => {
     ctx.font = fontOf(run);
+    if (halo) strokeHalo(ctx, run.text, originX + at, baseline, halo);
     ctx.fillText(run.text, originX + at, baseline);
   });
   return { halfWidth: (right - left) / 2, halfHeight: (ascent + descent) / 2 };
 }
 
-export function drawMathLabel(ctx, label, x, y, size = MATH_LABEL_SIZE) {
+// A paper-colored outline drawn under a label's text, so any line passing
+// behind the label breaks around it instead of running through it.
+function strokeHalo(ctx, text, x, y, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = LABEL_HALO_WIDTH;
+  ctx.lineJoin = "round";
+  ctx.globalAlpha = 1;
+  ctx.strokeText(text, x, y);
+  ctx.restore();
+}
+
+export function drawMathLabel(ctx, label, x, y, size = MATH_LABEL_SIZE, halo = null) {
   const layout = layoutMathLabel(label, size);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
   ctx.font = label.upright
     ? `${size}px KaTeX_Main, serif`
     : `italic ${size}px KaTeX_Math, serif`;
+  if (halo) strokeHalo(ctx, label.base, x + layout.base.x, y + layout.base.y, halo);
   ctx.fillText(label.base, x + layout.base.x, y + layout.base.y);
   if (layout.sub) {
     ctx.font = `${layout.sub.size}px KaTeX_Main, serif`;
+    if (halo) strokeHalo(ctx, label.sub, x + layout.sub.x, y + layout.sub.y, halo);
     ctx.fillText(label.sub, x + layout.sub.x, y + layout.sub.y);
   }
   return layout;
@@ -177,6 +192,11 @@ const AXIS_OFFSET = 0.2; // how far outside the sheet's edge, in sheet units
 // The axes meet at the zero plane's corner between the x₁ edge (front) and the
 // x₂ edge (left), like a 3D plot's origin corner: the height axis stands there.
 const AXIS_CORNER = -1;
+const LABEL_HALO_WIDTH = 5;
+// "corner" axis style: how far past the zero plane's edges the x₁ and x₂ axes
+// run (in sheet units), and the gap between an arrow's tip and its label.
+const CORNER_AXIS_TIP = 1.2;
+const TIP_LABEL_GAP = 13;
 const AXIS_TOP_ABOVE_SHEET = 0.3; // how far the height axis's tip rises past the sheet's highest possible point
 const AXIS_OVERSHOOT = 0.08; // how far the height axis reaches past the sheet's lowest point
 const ZERO_LABEL_GAP = 12; // layout pixels outside the zero plane's corner
@@ -439,7 +459,24 @@ function shade(rgb, brightness) {
 // its activation, so the part below zero visibly folds flat.
 export function drawNeuronSurface(
   canvas,
-  { model, points, extent, selected, foldT, yaw, elevation, palette, unitScale, zeroPlane = 0 }
+  {
+    model,
+    points,
+    extent,
+    selected,
+    foldT,
+    yaw,
+    elevation,
+    palette,
+    unitScale,
+    zeroPlane = 0,
+    // How the axis labels avoid running into each other: "edges" (x₁ and x₂
+    // beside their edges), "edges-halo" (the same with a paper halo behind
+    // every label), "corner" (x₁ and x₂ axes run along the zero plane's
+    // edges from the height axis's corner, labelled at their tips, like a
+    // classic 3D plot), or "corner-halo".
+    axisStyle = "edges",
+  }
 ) {
   const colors = resolvePalette(palette);
   const { ctx, width, height } = prepareCanvas(canvas);
@@ -760,6 +797,7 @@ export function drawNeuronSurface(
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   const out = 1 + AXIS_OFFSET;
+  const halo = axisStyle.endsWith("halo") ? colors.paper : null;
   const drawAxis = (label, at, from, to) => {
     const [ax, ay] = project(from[0], from[1], 0);
     const [bx, by] = project(to[0], to[1], 0);
@@ -776,15 +814,51 @@ export function drawNeuronSurface(
     });
     ctx.stroke();
     const [lx, ly] = project(at[0], at[1], 0);
-    drawMathLabel(ctx, label, lx, ly);
+    drawMathLabel(ctx, label, lx, ly, MATH_LABEL_SIZE, halo);
   };
-  // x₁ sits a little past the front edge's middle. x₂'s edge recedes upward
-  // on screen, beside the height axis, so it sits low on its edge, below the
-  // height axis's label.
-  drawAxis({ base: "x", sub: "1" }, [0.12, -out], [0.3, -out], [0.72, -out]);
-  // It also sits further out than x₁, so a raised left edge can't hide it.
-  const outX2 = out + 0.14;
-  drawAxis({ base: "x", sub: "2" }, [-outX2, -0.5], [-outX2, -0.32], [-outX2, 0.1]);
+  if (axisStyle.startsWith("corner")) {
+    // Like a classic 3D plot: the x₁ and x₂ axes run from the height axis's
+    // corner along the zero plane's front and left edges, a little past them,
+    // each labelled just beyond its arrowhead, so the three labels sit at the
+    // three far ends.
+    const drawCornerAxis = (label, tip) => {
+      const [ax, ay] = project(AXIS_CORNER, AXIS_CORNER, 0);
+      const [bx, by] = project(tip[0], tip[1], 0);
+      const angle = Math.atan2(by - ay, bx - ax);
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      [-1, 1].forEach((side) => {
+        ctx.moveTo(bx, by);
+        ctx.lineTo(
+          bx - AXIS_HEAD * Math.cos(angle + side * 0.5),
+          by - AXIS_HEAD * Math.sin(angle + side * 0.5)
+        );
+      });
+      ctx.stroke();
+      // Kept inside the canvas so it's never cut off.
+      const size = layoutMathLabel(label);
+      const keepIn = (value, half, limit) => Math.min(limit - half - 2, Math.max(half + 2, value));
+      drawMathLabel(
+        ctx,
+        label,
+        keepIn(bx + Math.cos(angle) * TIP_LABEL_GAP, size.halfWidth, width),
+        keepIn(by + Math.sin(angle) * TIP_LABEL_GAP, size.halfHeight, height),
+        MATH_LABEL_SIZE,
+        halo
+      );
+    };
+    drawCornerAxis({ base: "x", sub: "1" }, [CORNER_AXIS_TIP, AXIS_CORNER]);
+    drawCornerAxis({ base: "x", sub: "2" }, [AXIS_CORNER, CORNER_AXIS_TIP]);
+  } else {
+    // x₁ sits a little past the front edge's middle. x₂'s edge recedes upward
+    // on screen, beside the height axis, so it sits low on its edge, below the
+    // height axis's label.
+    drawAxis({ base: "x", sub: "1" }, [0.12, -out], [0.3, -out], [0.72, -out]);
+    // It also sits further out than x₁, so a raised left edge can't hide it.
+    const outX2 = out + 0.14;
+    drawAxis({ base: "x", sub: "2" }, [-outX2, -0.5], [-outX2, -0.32], [-outX2, 0.1]);
+  }
 
   drawSide(false);
 
@@ -800,7 +874,7 @@ export function drawNeuronSurface(
   const zeroX = clampTo(zx + ((zx - ccx) / zLength) * ZERO_LABEL_GAP, zeroSize.halfWidth, width);
   const zeroY = clampTo(zy + ((zy - ccy) / zLength) * ZERO_LABEL_GAP, zeroSize.halfHeight, height);
   ctx.fillStyle = AXIS_INK;
-  const zeroLayout = drawMathLabel(ctx, { base: "0", upright: true }, zeroX, zeroY);
+  const zeroLayout = drawMathLabel(ctx, { base: "0", upright: true }, zeroX, zeroY, MATH_LABEL_SIZE, halo);
   const zeroHalfWidth = zeroLayout.halfWidth + 6;
   const zeroHalfHeight = zeroLayout.halfHeight + 6;
 
@@ -815,10 +889,10 @@ export function drawNeuronSurface(
   ctx.fillStyle = AXIS_INK;
   ctx.save();
   ctx.globalAlpha = folded ? 1 - t : 1;
-  let heightLabel = drawMathRuns(ctx, unfolded, heightLabelX, heightLabelY);
+  let heightLabel = drawMathRuns(ctx, unfolded, heightLabelX, heightLabelY, MATH_LABEL_SIZE, halo);
   if (folded) {
     ctx.globalAlpha = t;
-    const foldedLabel = drawMathRuns(ctx, folded, heightLabelX, heightLabelY);
+    const foldedLabel = drawMathRuns(ctx, folded, heightLabelX, heightLabelY, MATH_LABEL_SIZE, halo);
     if (t > 0.5) heightLabel = foldedLabel;
   }
   ctx.restore();
