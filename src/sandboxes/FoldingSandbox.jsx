@@ -326,6 +326,16 @@ const TOOLTIP_FADE_MS = 160;
 
 const ZERO_PLANE_FADE_MS = 420;
 
+// For the height axis's tooltip: how each activation's name is written in
+// its label, and what it does to z.
+const HEIGHT_LABEL_NAMES = { relu: "ReLU", leaky: "LeakyReLU", tanh: "tanh", sigmoid: "σ" };
+const HEIGHT_LABEL_EFFECTS = {
+  relu: "flattens everything below zero",
+  leaky: "makes everything below zero much shallower",
+  tanh: "squeezes it between a floor and a ceiling",
+  sigmoid: "squeezes it between 0 and 1",
+};
+
 const CROSSFADE_MS = 320;
 
 // Where a screen point falls on a canvas, in the canvas's layout pixels. The
@@ -714,6 +724,7 @@ function FoldingSandbox() {
     if (id === "surface") {
       const [x, y] = toCanvasLayoutPoint(target, event.clientX, event.clientY);
       if (surfaceHitRef.current?.isOverZeroLabel(x, y)) id = "zero";
+      else if (surfaceHitRef.current?.isOverHeightLabel(x, y)) id = "height";
       else if (!surfaceHitRef.current?.isOverSheet(x, y)) id = null;
     }
     const pointer = tipPointerRef.current;
@@ -825,6 +836,26 @@ function FoldingSandbox() {
           ? `\n\nYou can double-click to ${foldT > 0.5 ? "unfold" : "fold"} it, and drag to turn it around.`
           : "\n\nYou can drag to turn it around.";
         return { title: neuronLabel, body: `${body}${gestures}` };
+      }
+      case "height": {
+        if (isOutputSelected) {
+          return {
+            title: "Height",
+            body: "The height is the network's output at each spot. Where it's above zero, the network says {Class 1}, and where it's below zero, it says {Class 2}.",
+          };
+        }
+        const z = "z is everything feeding into this neuron, added up.";
+        if (activation.isLinear) {
+          return {
+            title: "Height",
+            body: `${z} Without an activation function, nothing changes it, so the height is just z.`,
+          };
+        }
+        const name = HEIGHT_LABEL_NAMES[activationId];
+        return {
+          title: "Height",
+          body: `${z} ${name}(z) is what's left after ${activation.label} ${HEIGHT_LABEL_EFFECTS[activationId]}. So as the sheet folds, the height goes from z to ${name}(z).`,
+        };
       }
       case "zero":
         return {

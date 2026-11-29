@@ -121,6 +121,39 @@ export function layoutMathLabel({ base, sub }, size = MATH_LABEL_SIZE) {
   };
 }
 
+// Draws a run of math the way LaTeX sets it: each piece upright (KaTeX_Main,
+// for names like ReLU and brackets) or italic (KaTeX_Math, for variables like
+// z), centered as a whole on (x, y) by its ink. Measured at draw time.
+export function drawMathRuns(ctx, runs, x, y, size = MATH_LABEL_SIZE) {
+  const fontOf = (run) =>
+    run.italic ? `italic ${size}px KaTeX_Math, serif` : `${size}px KaTeX_Main, serif`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  let advance = 0;
+  let left = Infinity;
+  let right = -Infinity;
+  let ascent = 0;
+  let descent = 0;
+  const placed = runs.map((run) => {
+    ctx.font = fontOf(run);
+    const m = ctx.measureText(run.text);
+    const at = advance;
+    left = Math.min(left, at - m.actualBoundingBoxLeft);
+    right = Math.max(right, at + m.actualBoundingBoxRight);
+    ascent = Math.max(ascent, m.actualBoundingBoxAscent);
+    descent = Math.max(descent, m.actualBoundingBoxDescent);
+    advance += m.width;
+    return { run, at };
+  });
+  const originX = x - (left + right) / 2;
+  const baseline = y + (ascent - descent) / 2;
+  placed.forEach(({ run, at }) => {
+    ctx.font = fontOf(run);
+    ctx.fillText(run.text, originX + at, baseline);
+  });
+  return { halfWidth: (right - left) / 2, halfHeight: (ascent + descent) / 2 };
+}
+
 export function drawMathLabel(ctx, label, x, y, size = MATH_LABEL_SIZE) {
   const layout = layoutMathLabel(label, size);
   ctx.textAlign = "left";
@@ -142,6 +175,21 @@ const AXIS_WIDTH = 1.2;
 const AXIS_HEAD = 5;
 const AXIS_OFFSET = 0.2; // how far outside the sheet's edge, in sheet units
 const ZERO_LABEL_GAP = 12; // layout pixels outside the zero plane's corner
+const HEIGHT_LABEL_GAP = 13; // layout pixels above the height axis's tip
+const HEIGHT_LABEL_HALF_WIDTH = 46; // room kept for the widest height label
+// The height axis's label once the sheet is folded, per activation.
+const activationOfZ = (name, italic = false) => [
+  { text: name, italic },
+  { text: "(" },
+  { text: "z", italic: true },
+  { text: ")" },
+];
+const HEIGHT_LABELS = {
+  relu: activationOfZ("ReLU"),
+  leaky: activationOfZ("LeakyReLU"),
+  tanh: activationOfZ("tanh"),
+  sigmoid: activationOfZ("σ", true),
+};
 // Other neurons' creases are thin and dashed; the selected one is solid cyan.
 const OTHER_CREASE_DASH = [4, 3];
 // Surface cells per grid square; the sheet's grid lines land on cell edges.
@@ -566,6 +614,40 @@ export function drawNeuronSurface(
       },
     });
   });
+  // The height axis: a vertical line up through the zero plane at its
+  // back-right corner (where the 0 is), sorted in with the sheet so the sheet
+  // can pass in front of it. The part below zero is drawn under the plane.
+  {
+    const [bx, by] = project(1, 1, -SHEET_MAX_HEIGHT);
+    const [ox, oy, axisDepth] = project(1, 1, 0);
+    const [tx, ty] = project(1, 1, SHEET_MAX_HEIGHT);
+    items.push({
+      depth: axisDepth,
+      draw(below) {
+        ctx.strokeStyle = AXIS_INK;
+        ctx.lineWidth = AXIS_WIDTH;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        if (below) {
+          ctx.moveTo(bx, by);
+          ctx.lineTo(ox, oy);
+        } else {
+          ctx.moveTo(ox, oy);
+          ctx.lineTo(tx, ty);
+          const angle = Math.atan2(ty - oy, tx - ox);
+          [-1, 1].forEach((side) => {
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(
+              tx - AXIS_HEAD * Math.cos(angle + side * 0.5),
+              ty - AXIS_HEAD * Math.sin(angle + side * 0.5)
+            );
+          });
+        }
+        ctx.stroke();
+      },
+    });
+  }
   items.sort((a, b) => b.depth - a.depth);
 
   // The same data points as the input space, painted onto the sheet. Each dot
@@ -705,12 +787,35 @@ export function drawNeuronSurface(
   const zeroHalfWidth = zeroLayout.halfWidth + 6;
   const zeroHalfHeight = zeroLayout.halfHeight + 6;
 
+  // What the height is, above the height axis: z (everything feeding into the
+  // neuron, added up) unfolded, fading into ReLU(z) (or the activation's own
+  // name) as the sheet folds. The output's height is the network's output.
+  const [topX, topY] = project(1, 1, SHEET_MAX_HEIGHT);
+  const unfolded = isOutput ? [{ text: "output" }] : [{ text: "z", italic: true }];
+  const folded = isOutput || activation.isLinear ? null : HEIGHT_LABELS[model.activation];
+  const heightLabelX = clampTo(topX, HEIGHT_LABEL_HALF_WIDTH, width);
+  const heightLabelY = clampTo(topY - HEIGHT_LABEL_GAP, 10, height);
+  ctx.fillStyle = AXIS_INK;
+  ctx.save();
+  ctx.globalAlpha = folded ? 1 - t : 1;
+  let heightLabel = drawMathRuns(ctx, unfolded, heightLabelX, heightLabelY);
+  if (folded) {
+    ctx.globalAlpha = t;
+    const foldedLabel = drawMathRuns(ctx, folded, heightLabelX, heightLabelY);
+    if (t > 0.5) heightLabel = foldedLabel;
+  }
+  ctx.restore();
+
   // Lets the caller tell whether a point (in layout pixels within the canvas)
   // is over the drawn sheet itself rather than the empty space around it.
   const scaleX = canvas.width / width;
   const scaleY = canvas.height / height;
   return {
     // Whether a point is over the "0" label (with a little room around it).
+    // Whether a point is over the height axis's label.
+    isOverHeightLabel: (x, y) =>
+      Math.abs(x - heightLabelX) <= heightLabel.halfWidth + 6 &&
+      Math.abs(y - heightLabelY) <= heightLabel.halfHeight + 6,
     isOverZeroLabel: (x, y) =>
       Math.abs(x - zeroX) <= zeroHalfWidth && Math.abs(y - zeroY) <= zeroHalfHeight,
     isOverSheet: (x, y) => {
