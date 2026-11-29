@@ -279,6 +279,13 @@ export function getLogit(model, x, y) {
   return forwardPoint(model, x, y);
 }
 
+// Pre-activation of one neuron at an input point (the output layer's single
+// neuron is the logit).
+export function getNeuronInput(model, x, y, layer, index) {
+  forwardPoint(model, x, y);
+  return model.layers[layer].z[index];
+}
+
 // Evaluates the network on a res x res grid over [-extent, extent]^2.
 // pre[l][cell * fanOut + j] is neuron j's pre-activation in layer l; the last
 // layer's single value is the output logit. Cell index = row * res + col, with

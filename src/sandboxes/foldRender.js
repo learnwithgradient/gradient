@@ -1,4 +1,4 @@
-import { ACTIVATIONS, evaluateGrid, getLogit, sigmoid, zeroContour } from "./foldNet";
+import { ACTIVATIONS, evaluateGrid, getNeuronInput, sigmoid, zeroContour } from "./foldNet";
 
 export const FOLD_COLORS = {
   ink: "#1f1c18",
@@ -15,7 +15,31 @@ const PAPER_RGB = [247, 243, 234];
 const FOLDED_RGB = [196, 181, 155];
 
 const FIELD_RES = 96;
-const SURFACE_RES = 37;
+
+// Both views mark the input square the same way (the same grid lines at the
+// same input coordinates, the same points, the same frame), so the 3D sheet
+// reads as the 2D plot lifted off the page.
+const GRID_STEP = 0.4;
+const GRID_STROKE = "rgba(31, 28, 24, 0.2)";
+const GRID_WIDTH = 1;
+const FRAME_WIDTH = 2;
+const POINT_RADIUS = 3.2;
+const POINT_STROKE_WIDTH = 1.1;
+const BOUNDARY_WIDTH = 2.6;
+const CREASE_WIDTH = 2.4;
+const CREASE_DASH = [7, 4];
+// Surface cells per grid square; the sheet's grid lines land on cell edges.
+const SURFACE_CELLS_PER_GRID = 6;
+
+function drawPoint(ctx, x, y, label) {
+  ctx.beginPath();
+  ctx.arc(x, y, POINT_RADIUS, 0, Math.PI * 2);
+  ctx.fillStyle = label ? FOLD_COLORS.classA : FOLD_COLORS.classB;
+  ctx.fill();
+  ctx.lineWidth = POINT_STROKE_WIDTH;
+  ctx.strokeStyle = FOLD_COLORS.ink;
+  ctx.stroke();
+}
 
 export function prepareCanvas(canvas) {
   const rect = canvas.getBoundingClientRect();
@@ -86,11 +110,13 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
   ctx.rect(left, top, size, size);
   ctx.clip();
 
-  // Light paper grid and axes.
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = "rgba(31, 28, 24, 0.08)";
+  // The shared grid.
+  ctx.lineWidth = GRID_WIDTH;
+  ctx.strokeStyle = GRID_STROKE;
   ctx.beginPath();
-  for (let v = -1; v <= 1.001; v += 0.5) {
+  const gridLines = Math.round((2 * extent) / GRID_STEP);
+  for (let k = 1; k < gridLines; k += 1) {
+    const v = -extent + k * GRID_STEP;
     const [gx] = toScreen(v, 0);
     const [, gy] = toScreen(0, v);
     ctx.moveTo(gx, top);
@@ -119,8 +145,8 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
   if (selected.layer < hiddenLayers.length && !activation.isLinear) {
     const layer = model.layers[selected.layer];
     ctx.strokeStyle = FOLD_COLORS.highlight;
-    ctx.lineWidth = 2.4;
-    ctx.setLineDash([7, 4]);
+    ctx.lineWidth = CREASE_WIDTH;
+    ctx.setLineDash(CREASE_DASH);
     strokeSegments(
       ctx,
       zeroContour(grid.pre[selected.layer], FIELD_RES, extent, layer.fanOut, selected.index),
@@ -131,48 +157,66 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
 
   // Decision boundary.
   ctx.strokeStyle = FOLD_COLORS.ink;
-  ctx.lineWidth = 2.6;
+  ctx.lineWidth = BOUNDARY_WIDTH;
   ctx.lineCap = "round";
   strokeSegments(ctx, zeroContour(logits, FIELD_RES, extent), toScreen);
 
   points.forEach((point) => {
     const [px, py] = toScreen(point.x, point.y);
-    ctx.beginPath();
-    ctx.arc(px, py, 3.4, 0, Math.PI * 2);
-    ctx.fillStyle = point.label ? FOLD_COLORS.classA : FOLD_COLORS.classB;
-    ctx.fill();
-    ctx.lineWidth = 1.1;
-    ctx.strokeStyle = FOLD_COLORS.ink;
-    ctx.stroke();
+    drawPoint(ctx, px, py, point.label);
   });
 
   ctx.restore();
 
-  ctx.lineWidth = 2;
+  ctx.lineWidth = FRAME_WIDTH;
   ctx.strokeStyle = FOLD_COLORS.ink;
-  ctx.strokeRect(left + 1, top + 1, size - 2, size - 2);
+  ctx.strokeRect(left + FRAME_WIDTH / 2, top + FRAME_WIDTH / 2, size - FRAME_WIDTH, size - FRAME_WIDTH);
 
   return grid;
 }
 
-// Camera: yaw spins around the vertical axis, elevation tilts toward a top-down view.
+const SHEET_MAX_HEIGHT = 0.7;
+
+// Camera: yaw spins around the vertical axis, elevation tilts toward a top-down
+// view. The scale fits the box the sheet can occupy (the unit square with
+// heights up to ±SHEET_MAX_HEIGHT) to the canvas for the current angle, so the
+// sheet fills its view about as fully as the input space fills its own.
 function makeProjector(yaw, elevation, width, height) {
   const cosYaw = Math.cos(yaw);
   const sinYaw = Math.sin(yaw);
   const cosElev = Math.cos(elevation);
   const sinElev = Math.sin(elevation);
-  // Fits the unit square (diagonal √2) and sheet heights up to ±0.7 at any angle.
-  const scale = Math.min(width / 2.9, height / 2.8);
-  const cx = width / 2;
-  const cy = height * 0.52;
-
-  return (x, y, h) => {
+  const view = (x, y, h) => {
     const rx = x * cosYaw - y * sinYaw;
     const ry = x * sinYaw + y * cosYaw;
-    const up = ry * sinElev + h * cosElev;
-    const depth = ry * cosElev - h * sinElev;
+    return { rx, up: ry * sinElev + h * cosElev, depth: ry * cosElev - h * sinElev };
+  };
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minUp = Infinity;
+  let maxUp = -Infinity;
+  [-1, 1].forEach((x) =>
+    [-1, 1].forEach((y) =>
+      [-SHEET_MAX_HEIGHT, SHEET_MAX_HEIGHT].forEach((h) => {
+        const { rx, up } = view(x, y, h);
+        minX = Math.min(minX, rx);
+        maxX = Math.max(maxX, rx);
+        minUp = Math.min(minUp, up);
+        maxUp = Math.max(maxUp, up);
+      })
+    )
+  );
+  const scale = Math.min((width * 0.96) / (maxX - minX), (height * 0.96) / (maxUp - minUp));
+  const cx = width / 2 - ((minX + maxX) / 2) * scale;
+  const cy = height / 2 + ((minUp + maxUp) / 2) * scale;
+
+  const project = (x, y, h) => {
+    const { rx, up, depth } = view(x, y, h);
     return [cx + rx * scale, cy - up * scale, depth];
   };
+  project.scale = scale;
+  return project;
 }
 
 function shade(rgb, brightness) {
@@ -193,9 +237,9 @@ export function drawNeuronSurface(
   const isOutput = selected.layer === model.layers.length - 1;
   const layer = model.layers[selected.layer];
   const activation = ACTIVATIONS[model.activation];
-  const grid = evaluateGrid(model, extent, SURFACE_RES);
+  const n = Math.round((2 * extent) / GRID_STEP) * SURFACE_CELLS_PER_GRID + 1;
+  const grid = evaluateGrid(model, extent, n);
   const raw = grid.pre[selected.layer];
-  const n = SURFACE_RES;
   const t = isOutput ? 0 : foldT;
   const valueAt = (cell) => raw[cell * layer.fanOut + selected.index];
   const heightOf = (z) => (isOutput ? z : (1 - t) * z + t * activation.fn(z));
@@ -205,7 +249,7 @@ export function drawNeuronSurface(
     const z = valueAt(cell);
     maxAbs = Math.max(maxAbs, Math.abs(z), Math.abs(isOutput ? z : activation.fn(z)));
   }
-  const heightScale = 0.7 / maxAbs;
+  const heightScale = SHEET_MAX_HEIGHT / maxAbs;
   const toUnit = (index) => -1 + (2 * index) / (n - 1);
   const items = [];
 
@@ -278,22 +322,22 @@ export function drawNeuronSurface(
           ctx.fill();
           ctx.stroke();
 
-          // Paper grid lines every few cells, plus the sheet's outer edge.
-          ctx.strokeStyle = "rgba(31, 28, 24, 0.3)";
-          ctx.lineWidth = 0.8;
+          // The shared grid, then the sheet's outer edge (the plot's frame).
+          ctx.strokeStyle = GRID_STROKE;
+          ctx.lineWidth = GRID_WIDTH;
           ctx.beginPath();
-          if (col % 6 === 0) {
+          if (col > 0 && col % SURFACE_CELLS_PER_GRID === 0) {
             ctx.moveTo(...corners[0].screen.slice(0, 2));
             ctx.lineTo(...corners[3].screen.slice(0, 2));
           }
-          if (row % 6 === 0) {
+          if (row > 0 && row % SURFACE_CELLS_PER_GRID === 0) {
             ctx.moveTo(...corners[0].screen.slice(0, 2));
             ctx.lineTo(...corners[1].screen.slice(0, 2));
           }
           ctx.stroke();
 
           ctx.strokeStyle = FOLD_COLORS.ink;
-          ctx.lineWidth = 1.6;
+          ctx.lineWidth = FRAME_WIDTH;
           ctx.beginPath();
           if (col === 0) {
             ctx.moveTo(...corners[0].screen.slice(0, 2));
@@ -317,26 +361,6 @@ export function drawNeuronSurface(
     }
   }
 
-  if (isOutput) {
-    points.forEach((point) => {
-      const x = point.x / extent;
-      const y = point.y / extent;
-      const h = getLogit(model, point.x, point.y) * heightScale;
-      const [sx, sy, depth] = project(x, y, h);
-      items.push({
-        depth: depth - 0.02,
-        draw() {
-          ctx.beginPath();
-          ctx.arc(sx, sy, 2.8, 0, Math.PI * 2);
-          ctx.fillStyle = point.label ? FOLD_COLORS.classA : FOLD_COLORS.classB;
-          ctx.fill();
-          ctx.lineWidth = 1;
-          ctx.strokeStyle = FOLD_COLORS.ink;
-          ctx.stroke();
-        },
-      });
-    });
-  }
 
   // The zero plane, drawn under the sheet.
   const floor = [
@@ -392,8 +416,8 @@ export function drawNeuronSurface(
   const crease =
     isOutput || !activation.isLinear ? zeroContour(raw, n, 1, layer.fanOut, selected.index) : [];
   ctx.strokeStyle = isOutput ? FOLD_COLORS.ink : FOLD_COLORS.highlight;
-  ctx.lineWidth = 2.4;
-  ctx.setLineDash(isOutput ? [] : [7, 4]);
+  ctx.lineWidth = isOutput ? BOUNDARY_WIDTH : CREASE_WIDTH;
+  ctx.setLineDash(isOutput ? [] : CREASE_DASH);
   ctx.beginPath();
   for (let k = 0; k < crease.length; k += 4) {
     const [x1, y1] = project(crease[k], crease[k + 1], creaseHeight);
@@ -404,13 +428,26 @@ export function drawNeuronSurface(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Axis labels on the floor.
-  ctx.fillStyle = "rgba(31, 28, 24, 0.7)";
-  ctx.font = "600 11px 'Instrument Sans', sans-serif";
-  const [lx1, ly1] = project(1.18, -1, 0);
-  const [lx2, ly2] = project(-1, 1.18, 0);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("x₁", lx1, ly1);
-  ctx.fillText("x₂", lx2, ly2);
+  // The same data points as the input space, painted flat onto the sheet: each
+  // dot is a small circle in the input plane lifted onto the surface, so it
+  // tilts with the sheet instead of standing up off it.
+  const dotRadius = POINT_RADIUS / project.scale;
+  const ringSteps = 12;
+  points.forEach((point) => {
+    const cx = point.x / extent;
+    const cy = point.y / extent;
+    ctx.beginPath();
+    for (let k = 0; k < ringSteps; k += 1) {
+      const angle = (k / ringSteps) * Math.PI * 2;
+      const x = cx + Math.cos(angle) * dotRadius;
+      const y = cy + Math.sin(angle) * dotRadius;
+      const z = getNeuronInput(model, x * extent, y * extent, selected.layer, selected.index);
+      const [sx, sy] = project(x, y, heightOf(z) * heightScale);
+      if (k === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    }
+    ctx.closePath();
+    ctx.fillStyle = point.label ? FOLD_COLORS.classA : FOLD_COLORS.classB;
+    ctx.fill();
+  });
 }
