@@ -126,6 +126,9 @@ with as few moving parts as possible.
 - Points are a lighter tint of their class color with a darker border of the
   same hue, in every view. On a 3D surface they are flat dots painted onto
   it, not discs standing off it.
+- Where an activation has bounds (sigmoid's 1, tanh's 1 and −1), a folded
+  sheet is scaled to them: the 1 level sits 85% of the way up the height
+  arrow, so 0 and 1 always read as far apart.
 
 ## Building by hand
 

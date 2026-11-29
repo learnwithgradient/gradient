@@ -239,6 +239,10 @@ const AXIS_CORNER = -1;
 // Fixed bounds an activation never goes past, marked on the height axis (and
 // given a plane you can show) once the sheet is folded.
 const LEVEL_BOUNDS = { sigmoid: [1], tanh: [-1, 1] };
+// How far up the sheet's height axis (from 0 to its tip) the 1 level sits
+// for an activation with bounds, once folded: high enough that 0 and 1 read
+// as far apart, with the arrowhead still clear above.
+const LEVEL_ONE_SHARE = 0.85;
 // How far (in radians of elevation) before straight-down the height axis
 // starts fading out.
 const HEIGHT_AXIS_FADE = 0.35;
@@ -580,6 +584,9 @@ export function drawNeuronSurface(
   // The height scale fits what the sheet is showing: z when unfolded, the
   // activation's output when folded, easing between them as it folds, so a
   // folded sigmoid or tanh sheet isn't squashed flat by z's much bigger range.
+  // A folded sigmoid or tanh sheet is scaled to its bounds instead (its 1
+  // level LEVEL_ONE_SHARE of the way up the height axis), so 0 and 1 always
+  // sit well apart, however flat the sheet is.
   let maxAbsZ = 1e-6;
   let maxAbsF = 1e-6;
   for (let cell = 0; cell < n * n; cell += 1) {
@@ -587,7 +594,11 @@ export function drawNeuronSurface(
     maxAbsZ = Math.max(maxAbsZ, Math.abs(z));
     maxAbsF = Math.max(maxAbsF, Math.abs(isOutput ? z : activation.fn(z)));
   }
-  const heightScale = SHEET_MAX_HEIGHT / Math.max(minRange, (1 - t) * maxAbsZ + t * maxAbsF);
+  const foldedRange =
+    !isOutput && LEVEL_BOUNDS[model.activation]
+      ? SHEET_MAX_HEIGHT / (LEVEL_ONE_SHARE * (SHEET_MAX_HEIGHT + AXIS_TOP_ABOVE_SHEET))
+      : Math.max(minRange, maxAbsF);
+  const heightScale = SHEET_MAX_HEIGHT / ((1 - t) * Math.max(minRange, maxAbsZ) + t * foldedRange);
   const toUnit = (index) => -1 + (2 * index) / (n - 1);
   const items = [];
 
