@@ -9,8 +9,23 @@ export const FOLD_COLORS = {
   highlight: "#d1495b",
 };
 
-const CLASS_A_RGB = [227, 167, 47];
-const CLASS_B_RGB = [47, 140, 153];
+// The two class colors can be swapped per call (see `palette` below); this is
+// the default pair.
+export const DEFAULT_PALETTE = { classA: FOLD_COLORS.classA, classB: FOLD_COLORS.classB };
+
+function hexToRgb(hex) {
+  const value = parseInt(hex.replace("#", ""), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+function resolvePalette(palette = DEFAULT_PALETTE) {
+  return {
+    classA: palette.classA,
+    classB: palette.classB,
+    classARgb: hexToRgb(palette.classA),
+    classBRgb: hexToRgb(palette.classB),
+  };
+}
 const PAPER_RGB = [247, 243, 234];
 const FOLDED_RGB = [196, 181, 155];
 
@@ -31,10 +46,10 @@ const CREASE_DASH = [7, 4];
 // Surface cells per grid square; the sheet's grid lines land on cell edges.
 const SURFACE_CELLS_PER_GRID = 6;
 
-function drawPoint(ctx, x, y, label) {
+function drawPoint(ctx, x, y, label, colors) {
   ctx.beginPath();
   ctx.arc(x, y, POINT_RADIUS, 0, Math.PI * 2);
-  ctx.fillStyle = label ? FOLD_COLORS.classA : FOLD_COLORS.classB;
+  ctx.fillStyle = label ? colors.classA : colors.classB;
   ctx.fill();
   ctx.lineWidth = POINT_STROKE_WIDTH;
   ctx.strokeStyle = FOLD_COLORS.ink;
@@ -73,7 +88,8 @@ function strokeSegments(ctx, segments, toScreen) {
 
 // Input space: class shading, every hidden neuron's crease, the selected
 // neuron's crease, the decision boundary, and the data.
-export function drawInputSpace(canvas, { model, points, extent, selected, fieldCanvas }) {
+export function drawInputSpace(canvas, { model, points, extent, selected, fieldCanvas, palette }) {
+  const colors = resolvePalette(palette);
   const { ctx, width, height } = prepareCanvas(canvas);
   const size = Math.min(width, height);
   const left = (width - size) / 2;
@@ -95,7 +111,7 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
   for (let row = 0; row < FIELD_RES; row += 1) {
     for (let col = 0; col < FIELD_RES; col += 1) {
       const p = sigmoid(logits[row * FIELD_RES + col]);
-      const rgb = p > 0.5 ? CLASS_A_RGB : CLASS_B_RGB;
+      const rgb = p > 0.5 ? colors.classARgb : colors.classBRgb;
       const strength = 0.1 + 0.32 * Math.abs(2 * p - 1);
       const offset = ((FIELD_RES - 1 - row) * FIELD_RES + col) * 4;
       for (let c = 0; c < 3; c += 1) {
@@ -168,7 +184,7 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
 
   points.forEach((point) => {
     const [px, py] = toScreen(point.x, point.y);
-    drawPoint(ctx, px, py, point.label);
+    drawPoint(ctx, px, py, point.label, colors);
   });
 
   ctx.restore();
@@ -233,8 +249,9 @@ function shade(rgb, brightness) {
 // its activation, so the part below zero visibly folds flat.
 export function drawNeuronSurface(
   canvas,
-  { model, points, extent, selected, foldT, yaw, elevation }
+  { model, points, extent, selected, foldT, yaw, elevation, palette }
 ) {
+  const colors = resolvePalette(palette);
   const { ctx, width, height } = prepareCanvas(canvas);
   ctx.clearRect(0, 0, width, height);
 
@@ -305,7 +322,7 @@ export function drawNeuronSurface(
 
       let base;
       if (isOutput) {
-        base = meanRaw > 0 ? CLASS_A_RGB : CLASS_B_RGB;
+        base = meanRaw > 0 ? colors.classARgb : colors.classBRgb;
       } else {
         base = meanRaw > 0 || activation.isLinear ? PAPER_RGB : FOLDED_RGB;
       }
@@ -452,7 +469,7 @@ export function drawNeuronSurface(
       else ctx.lineTo(sx, sy);
     }
     ctx.closePath();
-    ctx.fillStyle = point.label ? FOLD_COLORS.classA : FOLD_COLORS.classB;
+    ctx.fillStyle = point.label ? colors.classA : colors.classB;
     ctx.fill();
   });
 }
