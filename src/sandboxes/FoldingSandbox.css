@@ -66,11 +66,8 @@
 
 .fold-sandbox-diagram-node {
   cursor: pointer;
-}
-
-.fold-sandbox-diagram-node:focus-visible {
-  outline: none;
-  stroke-width: 3px;
+  /* Selecting another neuron fades the colors over instead of swapping them. */
+  transition: fill 260ms ease;
 }
 
 .fold-sandbox-diagram-label {
@@ -259,6 +256,7 @@
 }
 
 .fold-sandbox-stepper-value {
+  animation: fold-value-in 240ms ease both;
   min-width: 1.2rem;
   font-family: var(--font-display);
   font-size: 1.05rem;
@@ -313,8 +311,25 @@
   opacity: 0.75;
 }
 
+.fold-sandbox-tooltip.is-leaving {
+  animation: fold-tip-out 160ms ease both;
+}
+
 @keyframes fold-tip-in {
   from {
     opacity: 0;
+  }
+}
+
+@keyframes fold-tip-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fold-value-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
   }
 }

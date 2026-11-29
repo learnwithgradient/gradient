@@ -159,7 +159,7 @@ function Stepper({ label, tip, value, min, max, onChange }) {
         >
           −
         </button>
-        <span className="fold-sandbox-stepper-value" aria-live="polite">
+        <span key={value} className="fold-sandbox-stepper-value" aria-live="polite">
           {value}
         </span>
         <button
@@ -285,18 +285,83 @@ function NetworkDiagram({ model, selected, onSelect }) {
   );
 }
 
+const TOOLTIP_FADE_MS = 160;
+
+const CROSSFADE_MS = 320;
+
+// Where a screen point falls on a canvas, in the canvas's layout pixels. The
+// browser's own offsetX/Y is unreliable under the card's tilt and scaling, so
+// undo them here: the canvas is a square, so its on-screen bounding box is
+// centered on it, and the only rotation is the card's tilt.
+function toCanvasLayoutPoint(canvas, clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const card = canvas.closest(".info-card-shell");
+  const matrix = card ? new DOMMatrixReadOnly(getComputedStyle(card).transform) : null;
+  const angle = matrix ? Math.atan2(matrix.b, matrix.a) : 0;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const width = canvas.offsetWidth || 1;
+  const height = canvas.offsetHeight || 1;
+  const scale = rect.width / (width * Math.abs(cos) + height * Math.abs(sin)) || 1;
+  const dx = clientX - (rect.left + rect.width / 2);
+  const dy = clientY - (rect.top + rect.height / 2);
+  return [(dx * cos + dy * sin) / scale + width / 2, (-dx * sin + dy * cos) / scale + height / 2];
+}
+
+function crossfadeCanvas(canvas, layer) {
+  if (!canvas || !layer || !canvas.width || !canvas.height) return;
+  layer.width = canvas.width;
+  layer.height = canvas.height;
+  const ctx = layer.getContext("2d");
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, layer.width, layer.height);
+  ctx.drawImage(canvas, 0, 0);
+  layer.style.transition = "none";
+  layer.style.opacity = "1";
+  layer.getBoundingClientRect();
+  layer.style.transition = `opacity ${CROSSFADE_MS}ms ease`;
+  layer.style.opacity = "0";
+}
+
+// The shared tooltip. It fades in, follows the pointer, and when it's
+// dismissed keeps its last content just long enough to fade back out.
 function Tooltip({ tip, content }) {
-  if (!content) return null;
-  const flipX = tip.x > window.innerWidth - 300;
-  const flipY = tip.y > window.innerHeight - 170;
+  const lastRef = useRef(null);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const [, setRemoved] = useState(0);
+  const isShown = Boolean(tip && content);
+  if (isShown) lastRef.current = { tip, content };
+
+  useEffect(() => {
+    if (isShown) {
+      setIsLeaving(false);
+      return undefined;
+    }
+    if (!lastRef.current) return undefined;
+    setIsLeaving(true);
+    const timer = window.setTimeout(() => {
+      lastRef.current = null;
+      setRemoved((count) => count + 1);
+    }, TOOLTIP_FADE_MS);
+    return () => window.clearTimeout(timer);
+  }, [isShown]);
+
+  const shown = lastRef.current;
+  if (!shown) return null;
+  const flipX = shown.tip.x > window.innerWidth - 300;
+  const flipY = shown.tip.y > window.innerHeight - 170;
   return createPortal(
     <div
-      className={`fold-sandbox-tooltip${flipX ? " is-flipped-x" : ""}${flipY ? " is-flipped-y" : ""}`}
-      style={{ left: tip.x, top: tip.y }}
+      className={`fold-sandbox-tooltip${flipX ? " is-flipped-x" : ""}${flipY ? " is-flipped-y" : ""}${
+        isLeaving && !isShown ? " is-leaving" : ""
+      }`}
+      style={{ left: shown.tip.x, top: shown.tip.y }}
       role="tooltip"
     >
-      {content.title ? <strong className="fold-sandbox-tooltip-title">{content.title}</strong> : null}
-      <span>{content.body}</span>
+      {shown.content.title ? (
+        <strong className="fold-sandbox-tooltip-title">{shown.content.title}</strong>
+      ) : null}
+      <span>{shown.content.body}</span>
     </div>,
     document.body
   );
@@ -316,6 +381,9 @@ function FoldingSandbox() {
 
   const planeCanvasRef = useRef(null);
   const surfaceCanvasRef = useRef(null);
+  const planeFadeRef = useRef(null);
+  const surfaceFadeRef = useRef(null);
+  const hasDrawnRef = useRef(false);
   const fieldCanvasRef = useRef(null);
   const viewportRef = useRef(null);
   const sandboxRef = useRef(null);
@@ -385,6 +453,18 @@ function FoldingSandbox() {
       status,
     });
   }, []);
+
+  // Picking another neuron, or changing the setup, crossfades both views: the
+  // old picture is copied onto a layer on top that fades out while the new
+  // one is drawn underneath. (Runs before the redraw effects below.)
+  useLayoutEffect(() => {
+    if (!hasDrawnRef.current) {
+      hasDrawnRef.current = true;
+      return;
+    }
+    crossfadeCanvas(surfaceCanvasRef.current, surfaceFadeRef.current);
+    crossfadeCanvas(planeCanvasRef.current, planeFadeRef.current);
+  }, [safeSelected.layer, safeSelected.index, model]);
 
   // Fresh model: reset the history and start training.
   useEffect(() => {
@@ -702,6 +782,7 @@ function FoldingSandbox() {
                 }
               }}
             />
+            <canvas ref={planeFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
           </div>
         </figure>
 
@@ -718,6 +799,7 @@ function FoldingSandbox() {
               aria-label="Input space with the network's creases, decision boundary, and data points"
               data-tip="input-space"
             />
+            <canvas ref={surfaceFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
           </div>
         </figure>
       </div>
@@ -755,7 +837,7 @@ function FoldingSandbox() {
         </div>
       </div>
 
-      {tip ? <Tooltip tip={tip} content={getTipContent(tip.id)} /> : null}
+      <Tooltip tip={tip} content={tip ? getTipContent(tip.id) : null} />
     </div>
     </div>
   );
