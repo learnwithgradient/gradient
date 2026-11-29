@@ -1301,24 +1301,12 @@ const GRAPH_AXIS_LABEL_GAP = 11;
 // below, the part ReLU flattens (the folded tan, darkened to read as a line).
 const GRAPH_LINE_WIDTH = 2;
 const FOLDED_LINE = "rgb(138, 127, 109)";
-// In the build-it-yourself sandbox: how close (in layout pixels) the pointer
-// must be to grab a bend's dashed line or the picked bend's dot, and the dot.
-const GRAB_TOLERANCE = 7;
-const TIP_DOT_RADIUS = 5;
 
 // One neuron's value over the number line, as a graph. For a hidden neuron,
 // `foldT` blends its raw input (a straight line, or one already bent by the
 // layers before) into its activation, so the part below zero visibly flattens.
 // `plotSize` is the graph's width (the number line's), centered in the canvas.
-//
-// For a network built by hand (the output selected): `range` fixes the height
-// shown above and below zero, so the graph doesn't rescale under the pointer;
-// `activePiece` is the first-layer neuron (one bend) to pick out in cyan, with
-// its own part of the graph and a dot at `tips[activePiece]` to grab.
-export function drawNeuronGraph(
-  canvas,
-  { model, points, extent, selected, foldT, plotSize, palette, range = null, activePiece = null, tips = null }
-) {
+export function drawNeuronGraph(canvas, { model, points, extent, selected, foldT, plotSize, palette }) {
   const colors = resolvePalette(palette);
   const { ctx, width, height } = prepareCanvas(canvas);
   ctx.clearRect(0, 0, width, height);
@@ -1346,7 +1334,7 @@ export function drawNeuronGraph(
     maxAbsZ = Math.max(maxAbsZ, Math.abs(z));
     maxAbsF = Math.max(maxAbsF, Math.abs(isOutput ? z : activation.fn(z)));
   }
-  const heightScale = (size / 2 - GRAPH_HEIGHT_PAD) / (range ?? (1 - t) * maxAbsZ + t * maxAbsF);
+  const heightScale = (size / 2 - GRAPH_HEIGHT_PAD) / ((1 - t) * maxAbsZ + t * maxAbsF);
   const zeroY = top + size / 2;
   const toX = (x) => left + ((x + extent) / (2 * extent)) * size;
   const toY = (h) => zeroY - h * heightScale;
@@ -1405,38 +1393,11 @@ export function drawNeuronGraph(
     model.layers.slice(0, -1).forEach((hidden, l) => {
       for (let j = 0; j < hidden.fanOut; j += 1) {
         if (l === selected.layer && j === selected.index) continue;
-        if (l === 0 && j === activePiece) continue;
         zeroCrossings(line.pre[l], LINE_SAMPLES, extent, hidden.fanOut, j).forEach(verticalAt);
       }
     });
     ctx.stroke();
     ctx.setLineDash([]);
-  }
-
-  // The picked bend: its line in cyan, and its own part of the graph (what
-  // its neuron adds), thin and cyan, under the whole.
-  const first = model.layers[0];
-  const pickedOut = isOutput && activePiece !== null && activePiece < first.fanOut;
-  if (pickedOut) {
-    ctx.strokeStyle = colors.highlight;
-    ctx.lineWidth = CREASE_WIDTH;
-    ctx.beginPath();
-    zeroCrossings(line.pre[0], LINE_SAMPLES, extent, first.fanOut, activePiece).forEach(verticalAt);
-    ctx.stroke();
-    const v = layer.W[activePiece];
-    const rest = activation.fn(0);
-    ctx.save();
-    ctx.globalAlpha = 0.75;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (let col = 0; col < LINE_SAMPLES; col += 1) {
-      const own = v * (activation.fn(line.pre[0][col * first.fanOut + activePiece]) - rest);
-      const px = toX(-extent + (col * 2 * extent) / (LINE_SAMPLES - 1));
-      if (col === 0) ctx.moveTo(px, toY(own));
-      else ctx.lineTo(px, toY(own));
-    }
-    ctx.stroke();
-    ctx.restore();
   }
   const crossings = zeroCrossings(raw, LINE_SAMPLES, extent, layer.fanOut, selected.index);
   if (isOutput || !activation.isLinear) {
@@ -1485,20 +1446,6 @@ export function drawNeuronGraph(
     const z = getNeuronInput(model, point.x, 0, selected.layer, selected.index);
     drawPoint(ctx, toX(point.x), toY(heightOf(z)), point.label, colors);
   });
-
-  // The picked bend's dot, on the graph where its drag ended.
-  let tipDot = null;
-  if (pickedOut && tips && tips[activePiece] !== undefined) {
-    const tipX = tips[activePiece];
-    tipDot = { x: toX(tipX), y: toY(getNeuronInput(model, tipX, 0, selected.layer, selected.index)) };
-    ctx.beginPath();
-    ctx.arc(tipDot.x, tipDot.y, TIP_DOT_RADIUS, 0, Math.PI * 2);
-    ctx.fillStyle = colors.highlight;
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = colors.paper;
-    ctx.stroke();
-  }
 
   ctx.restore();
 
@@ -1597,25 +1544,6 @@ export function drawNeuronGraph(
     // the line is all above zero (1) or all below (-1).
     hasCrease: crossings.length > 0,
     side: valueAt(0) > 0 ? 1 : -1,
-    // For building by hand: a point on the canvas as [x₁, height], the
-    // first-layer neuron whose bend line is under the pointer, and whether the
-    // pointer is on the picked bend's dot.
-    toValue: (x, y) => [
-      Math.min(extent, Math.max(-extent, ((x - left) / size) * 2 * extent - extent)),
-      (zeroY - y) / heightScale,
-    ],
-    bendAt(x, y) {
-      if (!isOverPlot(x, y)) return null;
-      let best = null;
-      for (let j = 0; j < first.fanOut; j += 1) {
-        zeroCrossings(line.pre[0], LINE_SAMPLES, extent, first.fanOut, j).forEach((at) => {
-          const distance = Math.abs(toX(at) - x);
-          if (distance <= GRAB_TOLERANCE && (!best || distance < best.distance)) best = { index: j, distance };
-        });
-      }
-      return best ? best.index : null;
-    },
-    isOverTip: (x, y) => Boolean(tipDot) && Math.hypot(x - tipDot.x, y - tipDot.y) <= TIP_DOT_RADIUS + 3,
   };
 }
 

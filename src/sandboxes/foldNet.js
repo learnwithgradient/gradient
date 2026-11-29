@@ -205,102 +205,108 @@ export const LINE_DATASETS = {
 
 export const LINE_DATASET_IDS = ["split", "middle", "stripes"];
 
-// ── A network built by hand, one bend at a time ──
+// ── A network whose weights are set by hand ──
 //
-// In the build-it-yourself sandbox, the learner presses on the graph at `at`
-// and drags to `to`: that adds one hidden neuron whose bend is at `at` and
-// whose part of the graph has risen by `rise` at `to` (so the graph follows
-// the pointer). The network is one hidden layer of these neurons feeding an
-// output whose bias starts the empty graph just below zero.
-export const BUILT_START = -0.2;
-export const MAX_PIECES = 8;
-// How far each activation's neuron turns between its bend and the drag's
-// end (its input there, w * (to - at)), so smooth ones have finished most of
-// their bend by the time they reach the pointer.
-const PIECE_SHARPNESS = { none: 1, relu: 1, leaky: 1, tanh: 2.5, sigmoid: 5, gelu: 4, silu: 4 };
+// Hands-On 2: a real, fully connected network the learner sets weight by
+// weight. net[l] is { W, b } for each hidden layer and then the output, with
+// W[i][j] neuron i's weight on input j. Parts nobody has touched pass things
+// through: Layer 1 starts at zero (the learner builds it), each later hidden
+// layer starts as identity (each neuron takes its matching input with weight
+// 1, which ReLU passes on unchanged, since what it gets is never below
+// zero), and the output starts by adding up the last layer (every weight 1).
 
-// A piece's neuron: input weight w and bias b (its input is zero at `at`),
-// and its output weight v. Each piece is measured from its own value at the
-// bend, so the output's bias makes up for activations that aren't zero there
-// (sigmoid's one half).
-export function pieceWeights(piece, activation) {
-  const act = ACTIVATIONS[activation];
-  const sharpness = PIECE_SHARPNESS[activation] ?? 1;
-  const w = sharpness / (piece.to - piece.at);
-  const v = piece.rise / (act.fn(sharpness) - act.fn(0));
-  return { w, b: -w * piece.at, v, offset: v * act.fn(0) };
+function startingWeight(l, i, j, layerCount) {
+  if (l === 0) return 0;
+  if (l === layerCount - 1) return 1;
+  return i === j ? 1 : 0;
 }
 
-// How much one piece adds to the graph at x.
-export function pieceValue(piece, activation, x) {
-  const act = ACTIVATIONS[activation];
-  const { w, b, v } = pieceWeights(piece, activation);
-  return v * (act.fn(w * x + b) - act.fn(0));
+export function handNet(widths) {
+  const sizes = [1, ...widths, 1];
+  const count = sizes.length - 1;
+  return sizes.slice(1).map((fanOut, l) => ({
+    W: Array.from({ length: fanOut }, (_, i) =>
+      Array.from({ length: sizes[l] }, (_, j) => startingWeight(l, i, j, count))
+    ),
+    b: Array(fanOut).fill(0),
+  }));
 }
 
-// The built network's output at x, optionally leaving one piece out.
-export function builtValue(pieces, activation, x, skip = -1) {
-  return pieces.reduce(
-    (sum, piece, k) => (k === skip ? sum : sum + pieceValue(piece, activation, x)),
-    BUILT_START
-  );
+export function handWidths(net) {
+  return net.slice(0, -1).map((layer) => layer.b.length);
 }
 
-// The same bends under another activation, sized so the graph still passes
-// through every bend's dot (its drag's end): only the shape between the dots
-// changes. Each bend's size is solved for together, since they all add up at
-// every dot. Keeps the old sizes if that can't be done sensibly.
-export function retargetPieces(pieces, from, to) {
-  const n = pieces.length;
-  if (n === 0) return pieces;
-  const act = ACTIVATIONS[to];
-  const sharpness = PIECE_SHARPNESS[to] ?? 1;
-  const lift = act.fn(sharpness) - act.fn(0);
-  // Row i: each bend's shape at bend i's dot (for a unit size), and what the
-  // graph should add up to there.
-  const rows = pieces.map((target) => {
-    const shapes = pieces.map((piece) => {
-      const w = sharpness / (piece.to - piece.at);
-      return (act.fn(w * (target.to - piece.at)) - act.fn(0)) / lift;
-    });
-    return [...shapes, builtValue(pieces, from, target.to) - BUILT_START];
-  });
-  // Gaussian elimination with partial pivoting.
-  for (let col = 0; col < n; col += 1) {
-    let pivot = col;
-    for (let row = col + 1; row < n; row += 1) {
-      if (Math.abs(rows[row][col]) > Math.abs(rows[pivot][col])) pivot = row;
-    }
-    if (Math.abs(rows[pivot][col]) < 1e-6) return pieces;
-    [rows[col], rows[pivot]] = [rows[pivot], rows[col]];
-    for (let row = 0; row < n; row += 1) {
-      if (row === col) continue;
-      const factor = rows[row][col] / rows[col][col];
-      for (let k = col; k <= n; k += 1) rows[row][k] -= factor * rows[col][k];
-    }
-  }
-  const rises = rows.map((row, i) => row[n] / row[i]);
-  if (rises.some((rise) => !Number.isFinite(rise) || Math.abs(rise) > 20)) return pieces;
-  return pieces.map((piece, i) => ({ ...piece, rise: rises[i] }));
-}
-
-// The built network as a model the rest of the sandbox can draw, evaluate
+// The hand-set network as a model the rest of the sandbox can evaluate, draw
 // and show on the map.
-export function buildModel(pieces, activation) {
-  const params = pieces.map((piece) => pieceWeights(piece, activation));
-  const layer = (fanIn, fanOut, W, b) => ({
-    fanIn,
-    fanOut,
-    W: Float64Array.from(W),
-    b: Float64Array.from(b),
-    z: new Float64Array(fanOut),
-    a: new Float64Array(fanOut),
+export function handNetModel(net, activation) {
+  const sizes = [1, ...net.map((layer) => layer.b.length)];
+  const layers = net.map((layer, l) => {
+    const fanIn = sizes[l];
+    const fanOut = layer.b.length;
+    const W = new Float64Array(fanOut * fanIn);
+    layer.W.forEach((row, i) => row.forEach((w, j) => (W[i * fanIn + j] = w)));
+    return { fanIn, fanOut, W, b: Float64Array.from(layer.b), z: new Float64Array(fanOut), a: new Float64Array(fanOut) };
   });
-  const n = pieces.length;
-  const hidden = layer(1, n, params.map((p) => p.w), params.map((p) => p.b));
-  const offsets = params.reduce((sum, p) => sum + p.offset, 0);
-  const output = layer(n, 1, params.map((p) => p.v), [BUILT_START - offsets]);
-  return { sizes: [1, n, 1], layers: [hidden, output], activation, step: 0 };
+  return { sizes, layers, activation, step: 0 };
+}
+
+const copyNet = (net) => net.map((layer) => ({ W: layer.W.map((row) => row.slice()), b: layer.b.slice() }));
+
+export function withWeight(net, l, i, j, value) {
+  const next = copyNet(net);
+  next[l].W[i][j] = value;
+  return next;
+}
+
+export function withBias(net, l, i, value) {
+  const next = copyNet(net);
+  next[l].b[i] = value;
+  return next;
+}
+
+// One more neuron in hidden layer l. It starts with nothing coming in, so
+// (with ReLU) it adds nothing until it's given weights; what it feeds starts
+// the usual way (the output adds it in).
+export function withNeuron(net, l) {
+  const next = copyNet(net);
+  const count = next.length;
+  const n = next[l].b.length;
+  next[l].W.push(Array(next[l].W[0]?.length ?? (l === 0 ? 1 : next[l - 1].b.length)).fill(0));
+  next[l].b.push(0);
+  next[l + 1].W.forEach((row, i) => row.push(startingWeight(l + 1, i, n, count)));
+  return next;
+}
+
+// Hidden layer l without neuron i (a layer keeps at least one).
+export function withoutNeuron(net, l, i) {
+  if (net[l].b.length <= 1) return net;
+  const next = copyNet(net);
+  next[l].W.splice(i, 1);
+  next[l].b.splice(i, 1);
+  next[l + 1].W.forEach((row) => row.splice(i, 1));
+  return next;
+}
+
+// A different number of hidden layers. A new layer goes in just before the
+// output as identity, the same width as the layer before it, so nothing the
+// network does changes; taking the last layer away has the output add up the
+// layer before instead.
+export function withDepth(net, depth) {
+  let next = copyNet(net);
+  while (next.length - 1 < depth) {
+    const width = next[next.length - 2].b.length;
+    const identity = {
+      W: Array.from({ length: width }, (_, i) => Array.from({ length: width }, (_, j) => (i === j ? 1 : 0))),
+      b: Array(width).fill(0),
+    };
+    next.splice(next.length - 1, 0, identity);
+  }
+  while (next.length - 1 > depth) {
+    next.splice(next.length - 2, 1);
+    const fanIn = next[next.length - 2].b.length;
+    next[next.length - 1] = { W: [Array(fanIn).fill(1)], b: next[next.length - 1].b.slice() };
+  }
+  return next;
 }
 
 // A point's inputs: (x, y) on the plane, or just x on the line.

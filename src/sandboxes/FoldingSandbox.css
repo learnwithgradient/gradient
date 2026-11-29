@@ -307,6 +307,182 @@
   bottom: calc(100% + 7px);
 }
 
+/* ── Hands-On 2: building a network by hand ──
+   Three columns, cause to effect: the network (pick a neuron), the picked
+   neuron (its graph and its formula), and the answer on the number line,
+   which is as wide as the graph and sits level with its zero line. */
+.fold-sandbox-stage.is-build {
+  --fold-panel-size: 184px;
+  --fold-line-height: 40px;
+  grid-template-columns: 0.95fr 1.15fr 0.95fr;
+}
+
+.fold-build-map {
+  width: 200px;
+}
+
+/* Only the graph takes up room (the formula hangs below it), so the graph is
+   what's centered and its zero line sits level with the number line. */
+.fold-build-neuron {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+
+.fold-build-graph {
+  position: relative;
+  width: var(--fold-panel-size);
+  height: var(--fold-panel-size);
+}
+
+.fold-build-graph > svg {
+  display: block;
+  overflow: visible;
+  touch-action: none;
+}
+
+/* A new picture (restart, another activation, more neurons) fades in. */
+.fold-build-graph > svg.is-fresh {
+  animation: fold-build-in 280ms ease both;
+}
+
+@keyframes fold-build-in {
+  from {
+    opacity: 0.2;
+  }
+}
+
+.fold-build-grid {
+  stroke: rgba(31, 28, 24, 0.14);
+}
+
+.fold-build-zero {
+  stroke: rgba(31, 28, 24, 0.55);
+}
+
+.fold-build-frame {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+/* Every hidden neuron's bend (dashed), the picked one's in cyan, and where
+   the answer switches (ink), like the number line. */
+.fold-build-bend {
+  stroke: rgba(31, 28, 24, 0.32);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.fold-build-bend.is-picked {
+  stroke: var(--highlight);
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+
+.fold-build-switch {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.fold-build-part {
+  transition: stroke-width 160ms ease;
+}
+
+.fold-build-point {
+  stroke-width: 1.1;
+}
+
+.fold-build-point.is-a {
+  fill: color-mix(in srgb, var(--class-a) 70%, var(--surface));
+  stroke: color-mix(in srgb, var(--class-a) 62%, var(--line));
+}
+
+.fold-build-point.is-b {
+  fill: color-mix(in srgb, var(--class-b) 70%, var(--surface));
+  stroke: color-mix(in srgb, var(--class-b) 62%, var(--line));
+}
+
+.fold-build-dot {
+  cursor: ns-resize;
+}
+
+.fold-build-dot-halo {
+  transition:
+    r 160ms ease,
+    fill-opacity 160ms ease;
+}
+
+.fold-build-bubble {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--surface);
+}
+
+.fold-build-label {
+  position: absolute;
+  font-size: 15px;
+  line-height: 1;
+  color: rgba(31, 28, 24, 0.7);
+  white-space: nowrap;
+}
+
+.fold-build-label.is-height {
+  left: 0;
+  bottom: calc(100% + 10px);
+  translate: -50% 0;
+}
+
+.fold-build-label.is-zero {
+  right: calc(100% + 9px);
+  top: 50%;
+  translate: 0 -50%;
+}
+
+/* The formula, under the graph's x₁ label: plain LaTeX whose numbers you
+   drag sideways. */
+.fold-build-formula {
+  position: absolute;
+  top: calc(100% + 44px);
+  left: 50%;
+  translate: -50% 0;
+  font-size: 16px;
+  white-space: nowrap;
+  touch-action: none;
+  user-select: none;
+}
+
+.fold-build-term {
+  cursor: ew-resize;
+  font-weight: 700;
+  transition: color 160ms ease;
+}
+
+.fold-build-term.is-positive {
+  color: var(--positive);
+}
+
+.fold-build-term.is-negative {
+  color: var(--negative);
+}
+
+.fold-build-term.is-bias {
+  color: var(--bias);
+}
+
+.fold-build-term.is-lit {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.fold-build-restart svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
 /* ── Control bar, along the bottom ── */
 
 .fold-sandbox-controls {
