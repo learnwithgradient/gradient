@@ -35,9 +35,22 @@ const LESSON_CONTENT = {
       ],
     },
     {
-      id: "folding-sandbox",
+      id: "folding-build",
       kind: "sandbox",
       label: "Hands-On 2",
+      sandbox: "folding-build",
+      // Things to try before the sandbox is done (filler for now).
+      checklist: [
+        "Filler exercise one. Something to build on the graph.",
+        "Filler exercise two. Something to try with the number line.",
+        "Filler exercise three. Something to try with the activations.",
+        "Filler exercise four. Something to try with the data.",
+      ],
+    },
+    {
+      id: "folding-sandbox",
+      kind: "sandbox",
+      label: "Hands-On 3",
       sandbox: "folding-space",
       // Things to try before the sandbox is done (filler for now).
       checklist: [
