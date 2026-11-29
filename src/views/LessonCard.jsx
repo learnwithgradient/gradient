@@ -16,6 +16,8 @@ const PLACEHOLDER_VIDEO_BASE_SRC =
 const DOCUMENT_PLACEHOLDER_TITLE = "Document Placeholder Title";
 const DOCUMENT_PLACEHOLDER_BODY = "Document body text placeholder.";
 const SCROLL_FADE_EDGE_TOLERANCE_PX = 2;
+const YOUTUBE_EMBED_ORIGIN = "https://www.youtube.com";
+const YOUTUBE_STATE_ENDED = 0;
 
 function getVideoDisplayTitle(video, metadataByWatchUrl, lesson) {
   return metadataByWatchUrl[video.watchUrl]?.title ?? video.fallbackTitle ?? lesson.subtopic;
@@ -141,11 +143,76 @@ function buildPlaceholderPlaylist(lesson, nextLesson) {
   return entries;
 }
 
-function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate }) {
+// enablejsapi lets the embedded player post its state (playing, ended, ...) to this page.
+function withYouTubeJsApi(src) {
+  if (src.includes("enablejsapi=")) return src;
+  return `${src}${src.includes("?") ? "&" : "?"}enablejsapi=1`;
+}
+
+// Listens for the embedded YouTube player reaching the end of the video. The
+// player only reports state after a "listening" handshake, which is retried
+// until it answers because the iframe may still be loading.
+function useYouTubeEnded(frameRef, entryKey, onEnded) {
+  const onEndedRef = useRef(onEnded);
+  onEndedRef.current = onEnded;
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!entryKey || !frame) return undefined;
+
+    let hasAnswered = false;
+    const post = (message) => {
+      frame.contentWindow?.postMessage(JSON.stringify(message), YOUTUBE_EMBED_ORIGIN);
+    };
+    const handshake = window.setInterval(() => {
+      if (hasAnswered) {
+        window.clearInterval(handshake);
+        return;
+      }
+      post({ event: "listening", id: entryKey, channel: "widget" });
+      post({ event: "command", func: "addEventListener", args: ["onStateChange"], id: entryKey, channel: "widget" });
+    }, 250);
+    const handshakeTimeout = window.setTimeout(() => window.clearInterval(handshake), 15000);
+
+    const handleMessage = (event) => {
+      if (event.source !== frame.contentWindow || event.origin !== YOUTUBE_EMBED_ORIGIN) return;
+      let data;
+      try {
+        data = typeof event.data === "string" ? JSON.parse(event.data) : event.data;
+      } catch {
+        return;
+      }
+      hasAnswered = true;
+      const state =
+        data?.event === "onStateChange"
+          ? data.info
+          : data?.event === "infoDelivery"
+            ? data.info?.playerState
+            : undefined;
+      if (state === YOUTUBE_STATE_ENDED) onEndedRef.current?.();
+    };
+
+    window.addEventListener("message", handleMessage);
+    return () => {
+      window.clearInterval(handshake);
+      window.clearTimeout(handshakeTimeout);
+      window.removeEventListener("message", handleMessage);
+    };
+  }, [frameRef, entryKey]);
+}
+
+function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, onVideoEnded }) {
   const videoLoadFrameRef = useRef(0);
   const videoLoadFallbackRef = useRef(0);
+  const lectureFrameRef = useRef(null);
   const isLectureVideo = entry?.kind === "video";
   const [isLectureVideoLoaded, setIsLectureVideoLoaded] = useState(false);
+
+  useYouTubeEnded(
+    lectureFrameRef,
+    isLectureVideo ? `${entry.id}-${entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC}` : null,
+    onVideoEnded
+  );
 
   useEffect(() => {
     window.cancelAnimationFrame(videoLoadFrameRef.current);
@@ -251,8 +318,9 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate }) 
       <div className={playerShellClassName}>
         <iframe
           key={`${entry.id}-${entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC}`}
+          ref={lectureFrameRef}
           className="lesson-card-player"
-          src={entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC}
+          src={withYouTubeJsApi(entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC)}
           title={`${selectedVideoTitle} lesson video`}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen
@@ -430,6 +498,18 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     setIsPlanCollapsed((currentIsPlanCollapsed) => !currentIsPlanCollapsed);
   };
 
+  // Lectures get the whole card; the plan comes back when the video ends.
+  const handlePlanSelect = (entry) => {
+    setSelectedVideoId(entry.id);
+    if (entry.kind === "video") {
+      setIsPlanCollapsed(true);
+    }
+  };
+
+  const handleVideoEnded = () => {
+    setIsPlanCollapsed(false);
+  };
+
   return (
     <InfoCard
       screenClassName="lesson-card-screen"
@@ -455,7 +535,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
                     className={`lesson-card-plan-item${isActive ? " is-active" : ""}`}
                     aria-pressed={isActive}
                     aria-label={`${index}. ${getLessonPlanEntryLabel(video)}`}
-                    onClick={() => setSelectedVideoId(video.id)}
+                    onClick={() => handlePlanSelect(video)}
                   >
                     <span className="lesson-card-plan-index" aria-hidden="true">
                       {index}
@@ -491,6 +571,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
             metadataByWatchUrl={metadataByWatchUrl}
             lesson={lesson}
             onLessonNavigate={onLessonNavigate}
+            onVideoEnded={handleVideoEnded}
           />
         </section>
       </div>
