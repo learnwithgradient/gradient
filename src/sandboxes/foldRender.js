@@ -492,21 +492,36 @@ export function drawNeuronSurface(
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // The same data points as the input space, painted flat onto the sheet: each
-  // dot is a small circle in the input plane lifted onto the surface, so it
-  // tilts with the sheet instead of standing up off it.
+  // The same data points as the input space, painted onto the sheet. Each dot
+  // is a circle of one fixed size lying flat against the sheet at its point
+  // (in the sheet's tangent plane there), so it tilts with the surface but
+  // never stretches where the sheet is steep.
   const dotRadius = POINT_RADIUS / project.scale;
-  const ringSteps = 12;
+  const ringSteps = 16;
+  const sheetHeight = (x, y) =>
+    heightOf(getNeuronInput(model, x * extent, y * extent, selected.layer, selected.index)) *
+    heightScale;
+  const slopeStep = dotRadius * 0.5;
   points.forEach((point) => {
     const cx = point.x / extent;
     const cy = point.y / extent;
+    const ch = sheetHeight(cx, cy);
+    const hx = (sheetHeight(cx + slopeStep, cy) - sheetHeight(cx - slopeStep, cy)) / (2 * slopeStep);
+    const hy = (sheetHeight(cx, cy + slopeStep) - sheetHeight(cx, cy - slopeStep)) / (2 * slopeStep);
+    // Two perpendicular unit vectors in the tangent plane: u follows the x
+    // direction up the slope, v is the y direction with its u part removed.
+    const uLength = Math.hypot(1, hx);
+    const u = [1 / uLength, 0, hx / uLength];
+    const along = (hx * hy) / uLength;
+    const vRaw = [-along * u[0], 1, hy - along * u[2]];
+    const vLength = Math.hypot(vRaw[0], vRaw[1], vRaw[2]);
+    const v = vRaw.map((c) => c / vLength);
     ctx.beginPath();
     for (let k = 0; k < ringSteps; k += 1) {
       const angle = (k / ringSteps) * Math.PI * 2;
-      const x = cx + Math.cos(angle) * dotRadius;
-      const y = cy + Math.sin(angle) * dotRadius;
-      const z = getNeuronInput(model, x * extent, y * extent, selected.layer, selected.index);
-      const [sx, sy] = project(x, y, heightOf(z) * heightScale);
+      const a = Math.cos(angle) * dotRadius;
+      const b = Math.sin(angle) * dotRadius;
+      const [sx, sy] = project(cx + a * u[0] + b * v[0], cy + b * v[1], ch + a * u[2] + b * v[2]);
       if (k === 0) ctx.moveTo(sx, sy);
       else ctx.lineTo(sx, sy);
     }
