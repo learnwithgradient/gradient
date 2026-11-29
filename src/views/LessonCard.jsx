@@ -376,6 +376,136 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
   );
 }
 
+// Whether a scroller has more to show above or below, so its edges can fade.
+function useScrollFades(scrollerRef, deps) {
+  const [fades, setFades] = useState({ top: false, bottom: false });
+
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+
+    if (!scroller) {
+      return undefined;
+    }
+
+    let frameId = 0;
+
+    const syncFadeState = () => {
+      cancelAnimationFrame(frameId);
+      frameId = requestAnimationFrame(() => {
+        const { scrollTop, clientHeight, scrollHeight } = scroller;
+        const remainingScroll = scrollHeight - clientHeight - scrollTop;
+        const hasOverflow = scrollHeight - clientHeight > SCROLL_FADE_EDGE_TOLERANCE_PX;
+        const nextFadeState = {
+          top: hasOverflow && scrollTop > SCROLL_FADE_EDGE_TOLERANCE_PX,
+          bottom: hasOverflow && remainingScroll > SCROLL_FADE_EDGE_TOLERANCE_PX,
+        };
+
+        setFades((currentFadeState) =>
+          currentFadeState.top === nextFadeState.top &&
+          currentFadeState.bottom === nextFadeState.bottom
+            ? currentFadeState
+            : nextFadeState
+        );
+      });
+    };
+
+    syncFadeState();
+
+    scroller.addEventListener("scroll", syncFadeState, { passive: true });
+
+    const resizeObserver =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(syncFadeState);
+    resizeObserver?.observe(scroller);
+    if (scroller.parentElement) {
+      resizeObserver?.observe(scroller.parentElement);
+    }
+
+    window.addEventListener("resize", syncFadeState);
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      scroller.removeEventListener("scroll", syncFadeState);
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", syncFadeState);
+    };
+  }, deps);
+
+  return fades;
+}
+
+// The checklist of things to try in a sandbox, on the card's right. Checked
+// items are remembered in this browser.
+const LessonChecklist = React.forwardRef(function LessonChecklist({ items, storageKey, isOpen }, ref) {
+  const [checked, setChecked] = useState(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]");
+      return Array.isArray(saved) ? saved : [];
+    } catch {
+      return [];
+    }
+  });
+  const listRef = useRef(null);
+  const fades = useScrollFades(listRef, [items]);
+  const toggle = (index) => {
+    setChecked((current) => {
+      const next = current.includes(index)
+        ? current.filter((value) => value !== index)
+        : [...current, index];
+      try {
+        window.localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // Remembering is a nicety; without storage the checks just don't stick.
+      }
+      return next;
+    });
+  };
+  return (
+    <aside
+      ref={ref}
+      className="lesson-card-checklist-pane"
+      aria-label="Checklist"
+      aria-hidden={!isOpen}
+      inert={!isOpen}
+    >
+      <div className="lesson-card-checklist-inner">
+      <div className="lesson-card-checklist-header">
+        <p className="lesson-card-pane-label">Checklist</p>
+        <p className="lesson-card-pane-label lesson-card-checklist-progress">
+          {checked.length} of {items.length}
+        </p>
+      </div>
+      <ul
+        ref={listRef}
+        className={`lesson-card-checklist${fades.top ? " has-top-fade" : ""}${
+          fades.bottom ? " has-bottom-fade" : ""
+        }`}
+      >
+        {items.map((item, index) => {
+          const isDone = checked.includes(index);
+          return (
+            <li key={item}>
+              <button
+                type="button"
+                className={`lesson-card-checklist-item${isDone ? " is-done" : ""}`}
+                aria-pressed={isDone}
+                onClick={() => toggle(index)}
+              >
+                <span className="lesson-card-checklist-box" aria-hidden="true">
+                  <svg viewBox="0 0 12 12">
+                    <path d="M2.5 6.4 L5 8.8 L9.6 3.4" />
+                  </svg>
+                </span>
+                <span className="lesson-card-checklist-text">{item}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      </div>
+    </aside>
+  );
+});
+
 function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   if (!lesson) {
     return null;
@@ -394,6 +524,9 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   const [selectedVideoId, setSelectedVideoId] = useState(playlist[0]?.id ?? null);
   const [metadataByWatchUrl, setMetadataByWatchUrl] = useState({});
   const [isPlanCollapsed, setIsPlanCollapsed] = useState(false);
+  // The checklist on the right (sandbox entries only), opened from the card's
+  // right edge the way the plan opens from the left.
+  const [isChecklistOpen, setIsChecklistOpen] = useState(false);
   const planCollapseTimerRef = useRef(0);
   const planToggleRef = useRef(null);
   const [isPlanToggleNear, setIsPlanToggleNear] = useState(false);
@@ -439,10 +572,10 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   }, []);
   const planScrollerRef = useRef(null);
   const planRegionId = useId();
-  const [planFadeState, setPlanFadeState] = useState({ top: false, bottom: false });
 
   useEffect(() => {
     setSelectedVideoId(playlist[0]?.id ?? null);
+    setIsChecklistOpen(false);
   }, [playlist]);
 
   useEffect(() => {
@@ -498,58 +631,15 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     };
   }, [playlist, metadataByWatchUrl]);
 
-  useEffect(() => {
-    const scroller = planScrollerRef.current;
-
-    if (!scroller) {
-      return undefined;
-    }
-
-    let frameId = 0;
-
-    const syncFadeState = () => {
-      cancelAnimationFrame(frameId);
-      frameId = requestAnimationFrame(() => {
-        const { scrollTop, clientHeight, scrollHeight } = scroller;
-        const remainingScroll = scrollHeight - clientHeight - scrollTop;
-        const hasOverflow = scrollHeight - clientHeight > SCROLL_FADE_EDGE_TOLERANCE_PX;
-        const nextFadeState = {
-          top: hasOverflow && scrollTop > SCROLL_FADE_EDGE_TOLERANCE_PX,
-          bottom: hasOverflow && remainingScroll > SCROLL_FADE_EDGE_TOLERANCE_PX,
-        };
-
-        setPlanFadeState((currentFadeState) =>
-          currentFadeState.top === nextFadeState.top &&
-          currentFadeState.bottom === nextFadeState.bottom
-            ? currentFadeState
-            : nextFadeState
-        );
-      });
-    };
-
-    syncFadeState();
-
-    scroller.addEventListener("scroll", syncFadeState, { passive: true });
-
-    const resizeObserver =
-      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(syncFadeState);
-    resizeObserver?.observe(scroller);
-    if (scroller.parentElement) {
-      resizeObserver?.observe(scroller.parentElement);
-    }
-
-    window.addEventListener("resize", syncFadeState);
-
-    return () => {
-      cancelAnimationFrame(frameId);
-      scroller.removeEventListener("scroll", syncFadeState);
-      resizeObserver?.disconnect();
-      window.removeEventListener("resize", syncFadeState);
-    };
-  }, [playlist, metadataByWatchUrl]);
+  const planFadeState = useScrollFades(planScrollerRef, [playlist, metadataByWatchUrl]);
 
   const selectedEntry =
     playlist.find((video) => video.id === selectedVideoId) ?? playlist[0] ?? null;
+  // Open only on an entry that has a checklist, so switching entries any way
+  // at all (not just through the plan) never leaves the content making room
+  // for a checklist that isn't there.
+  const hasChecklist = Boolean(selectedEntry?.checklist?.length);
+  const isChecklistShown = isChecklistOpen && hasChecklist;
 
   const toggleClassName = [
     "lesson-card-plan-toggle",
@@ -592,6 +682,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
       window.removeEventListener("pointerup", markPress, true);
       window.clearTimeout(planCollapseTimerRef.current);
       window.clearTimeout(edgeTimerRef.current);
+      window.clearTimeout(rightEdgeTimerRef.current);
     };
   }, []);
 
@@ -604,6 +695,8 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
 
   const handlePlanSelect = (entry) => {
     window.clearTimeout(planCollapseTimerRef.current);
+    closeChecklistOnMainRef.current = false;
+    setIsChecklistOpen(false);
     setSelectedVideoId(entry.id);
     if (entry.kind === "intro") {
       collapseOnMainRef.current = false;
@@ -619,11 +712,20 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   };
 
   const handleMainPointer = (event) => {
-    if (!collapseOnMainRef.current || event.pointerType === "touch") return;
+    if (event.pointerType === "touch") return;
     // Only a real move counts. Browsers also send pointer events with no
     // movement when what's under a resting pointer changes (like new lesson
     // content appearing), and those must not collapse the plan.
     if (event.type !== "pointermove" || (event.movementX === 0 && event.movementY === 0)) return;
+    // The checklist closes once the pointer is back in the main area, clear of it.
+    if (closeChecklistOnMainRef.current) {
+      const checklistRect = checklistPaneRef.current?.getBoundingClientRect();
+      if (!checklistRect || event.clientX < checklistRect.left) {
+        closeChecklistOnMainRef.current = false;
+        setIsChecklistOpen(false);
+      }
+    }
+    if (!collapseOnMainRef.current) return;
     // The plan toggle sits in the main area but belongs to the plan.
     if (event.target instanceof Element && event.target.closest(".lesson-card-plan-toggle")) return;
     // Content can reach past its pane; the pointer has to be clear of the plan.
@@ -631,6 +733,31 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     if (planRect && event.clientX <= planRect.right) return;
     collapseOnMainRef.current = false;
     setIsPlanCollapsed(true);
+  };
+
+  // ── The checklist on the right mirrors the plan ──
+  // Resting the pointer at the card's right edge opens it (same rules as the
+  // left edge), and it closes once the pointer is back in the main area.
+  const closeChecklistOnMainRef = useRef(false);
+  const checklistPaneRef = useRef(null);
+  const rightEdgeTimerRef = useRef(0);
+  const cancelRightEdgeOpen = () => {
+    window.clearTimeout(rightEdgeTimerRef.current);
+    rightEdgeTimerRef.current = 0;
+  };
+  const handleRightEdgePointer = (event) => {
+    if (event.pointerType === "touch") return;
+    if (event.buttons !== 0) {
+      cancelRightEdgeOpen();
+      return;
+    }
+    if (rightEdgeTimerRef.current) return;
+    if (performance.now() - lastPressRef.current < EDGE_OPEN_QUIET_AFTER_PRESS_MS) return;
+    rightEdgeTimerRef.current = window.setTimeout(() => {
+      rightEdgeTimerRef.current = 0;
+      closeChecklistOnMainRef.current = true;
+      setIsChecklistOpen(true);
+    }, EDGE_OPEN_DWELL_MS);
   };
 
   const handleEdgePointer = (event) => {
@@ -662,7 +789,11 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
       ariaLabel={`${lesson.subtopic} lesson card`}
       dealIndex={dealIndex}
     >
-      <div className={`lesson-card-split${isPlanCollapsed ? " is-plan-collapsed" : ""}`}>
+      <div
+        className={`lesson-card-split${isPlanCollapsed ? " is-plan-collapsed" : ""}${
+          isChecklistShown ? " is-checklist-open" : ""
+        }`}
+      >
         <aside
           ref={planPaneRef}
           className="lesson-card-plan-pane"
@@ -741,6 +872,28 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
             onVideoEnded={handleVideoEnded}
           />
         </section>
+
+        {hasChecklist ? (
+          <>
+            {!isChecklistShown ? (
+              <div
+                className="lesson-card-edge-zone is-right"
+                aria-hidden="true"
+                onPointerEnter={handleRightEdgePointer}
+                onPointerMove={handleRightEdgePointer}
+                onPointerDown={cancelRightEdgeOpen}
+                onPointerLeave={cancelRightEdgeOpen}
+              />
+            ) : null}
+            <LessonChecklist
+              key={selectedEntry.id}
+              ref={checklistPaneRef}
+              items={selectedEntry.checklist}
+              storageKey={`gradient.checklist.${lesson.section}.${lesson.topic}.${lesson.subtopic}.${selectedEntry.id}`}
+              isOpen={isChecklistShown}
+            />
+          </>
+        ) : null}
       </div>
     </InfoCard>
   );

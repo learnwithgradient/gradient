@@ -16,6 +16,7 @@
 }
 
 .lesson-card-split {
+  --lesson-card-checklist-width: 12.5rem;
   position: relative;
   display: grid;
   grid-template-columns: minmax(9.5rem, 0.9fr) 1px minmax(0, 5.4fr);
@@ -374,7 +375,14 @@
   justify-content: center;
   container-type: inline-size;
   overflow: visible;
-  transition: padding-left 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    padding-left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding-right 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* With the checklist open, the content keeps clear of it on the right. */
+.lesson-card-split.is-checklist-open .lesson-card-content-pane {
+  padding-right: calc(var(--lesson-card-checklist-width) + var(--lesson-card-toggle-edge-gap));
 }
 
 /* Switching lesson entries fades the new one in rather than swapping it. */
@@ -599,4 +607,190 @@
   .lesson-card-split {
     column-gap: var(--info-card-padding-resolved);
   }
+}
+
+/* ── The checklist on the right (sandboxes) ──
+   It mirrors the plan: it slides in from the card's right edge (out to the
+   card's edge in fullscreen), behind a divider line, and pushes the content
+   left rather than covering it. */
+.lesson-card-edge-zone.is-right {
+  left: auto;
+  right: calc(
+    -1 * (var(--info-card-padding-resolved) + var(--info-card-extra-x, 0px) + var(--lesson-card-frame-width))
+  );
+}
+
+.lesson-card-checklist-pane {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  /* Opens like the plan: its width grows in from the card's edge (its
+     contents stay put at full width, revealed as it grows), the divider
+     riding along its inner edge, while it fades and slides in. */
+  width: 0;
+  overflow: hidden;
+  translate: var(--info-card-extra-x, 0px) 0;
+  opacity: 0;
+  transform: translateX(0.55rem);
+  pointer-events: none;
+  transition:
+    width 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease,
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lesson-card-split.is-checklist-open .lesson-card-checklist-pane {
+  width: var(--lesson-card-checklist-width);
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+/* The contents, at the pane's full width and anchored to the card's edge. */
+.lesson-card-checklist-inner {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--lesson-card-checklist-width);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  /* Starts below the top-right corner, which the projector rope owns (as the
+     plan toggle owns the top-left). */
+  padding: calc(var(--lesson-card-toggle-edge-gap) + var(--lesson-card-toggle-size)) 0
+    var(--lesson-card-divider-y-inset) calc(var(--lesson-card-toggle-edge-gap) + 1px);
+}
+
+/* Its divider, like the plan's. */
+.lesson-card-checklist-pane::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: var(--lesson-card-divider-y-inset);
+  bottom: var(--lesson-card-divider-y-inset);
+  width: 2px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.lesson-card-checklist-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.lesson-card-checklist-progress {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The items scroll when they outrun the pane, without a scrollbar, their
+   edges fading where there's more (like the plan). The list sits half an
+   item-padding out to the left, so the boxes line up just inside the label. */
+.lesson-card-checklist {
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+  min-height: 0;
+  margin: 0 0 0 -0.3rem;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)),
+    transparent 100%
+  );
+}
+
+.lesson-card-checklist::-webkit-scrollbar {
+  display: none;
+}
+
+.lesson-card-checklist.has-top-fade {
+  --fade-top: 1.35rem;
+}
+
+.lesson-card-checklist.has-bottom-fade {
+  --fade-bottom: 1.35rem;
+}
+
+.lesson-card-checklist-item {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 0.55rem;
+  padding: 0.45rem 0.5rem 0.45rem 0.3rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  font: inherit;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    color 220ms ease;
+}
+
+.lesson-card-checklist-item:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.lesson-card-checklist-item.is-done {
+  color: var(--text-fade);
+}
+
+.lesson-card-checklist-box {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-top: 0.08rem;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line);
+  border-radius: 0.22rem;
+  background: var(--surface);
+  transition: background-color 220ms ease;
+}
+
+.lesson-card-checklist-box svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+  transition: stroke-dashoffset 260ms ease;
+}
+
+.lesson-card-checklist-item.is-done .lesson-card-checklist-box {
+  background: var(--line);
+}
+
+.lesson-card-checklist-item.is-done .lesson-card-checklist-box svg {
+  stroke-dashoffset: 0;
 }
