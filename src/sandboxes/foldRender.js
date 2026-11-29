@@ -1,33 +1,62 @@
 import { ACTIVATIONS, evaluateGrid, getNeuronInput, sigmoid, zeroContour } from "./foldNet";
 
+// Fallbacks only: the real values are the site's color tokens in
+// Navbar.css (:root), read by siteColors() below.
 export const FOLD_COLORS = {
   ink: "#1f1c18",
   paper: "#f7f3ea",
-  folded: "#cdbfa6",
-  classA: "#e3a72f",
-  classB: "#2f8c99",
+  classA: "#d99a1e",
+  classB: "#7a4f9a",
   highlight: "#d1495b",
 };
 
-// The two class colors can be swapped per call (see `palette` below); this is
-// the default pair.
-export const DEFAULT_PALETTE = { classA: FOLD_COLORS.classA, classB: FOLD_COLORS.classB };
+// The site's color tokens, so the sandbox always matches the rest of the site.
+export function siteColors() {
+  if (typeof window === "undefined") return { ...FOLD_COLORS };
+  const style = getComputedStyle(document.documentElement);
+  const read = (name, fallback) => style.getPropertyValue(name).trim() || fallback;
+  return {
+    ink: read("--line", FOLD_COLORS.ink),
+    paper: read("--surface", FOLD_COLORS.paper),
+    classA: read("--class-a", FOLD_COLORS.classA),
+    classB: read("--class-b", FOLD_COLORS.classB),
+    highlight: read("--highlight", FOLD_COLORS.highlight),
+  };
+}
+
+const PAPER_RGB = [247, 243, 234];
+const FOLDED_RGB = [196, 181, 155];
 
 function hexToRgb(hex) {
   const value = parseInt(hex.replace("#", ""), 16);
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
-function resolvePalette(palette = DEFAULT_PALETTE) {
+function mixHex(from, to, amount) {
+  const a = hexToRgb(from);
+  const b = hexToRgb(to);
+  return `rgb(${a.map((c, i) => Math.round(c + (b[i] - c) * amount)).join(",")})`;
+}
+
+// Colors for one draw: the site's tokens, with the class pair optionally
+// swapped (the palette comparison page does that). Each data point is a
+// lighter tint of its class color with a darker border of the same hue.
+function resolvePalette(palette) {
+  const site = siteColors();
+  const classA = palette?.classA ?? site.classA;
+  const classB = palette?.classB ?? site.classB;
   return {
-    classA: palette.classA,
-    classB: palette.classB,
-    classARgb: hexToRgb(palette.classA),
-    classBRgb: hexToRgb(palette.classB),
+    ...site,
+    classA,
+    classB,
+    classARgb: hexToRgb(classA),
+    classBRgb: hexToRgb(classB),
+    dotFillA: mixHex(classA, site.paper, 0.3),
+    dotFillB: mixHex(classB, site.paper, 0.3),
+    dotEdgeA: mixHex(classA, site.ink, 0.38),
+    dotEdgeB: mixHex(classB, site.ink, 0.38),
   };
 }
-const PAPER_RGB = [247, 243, 234];
-const FOLDED_RGB = [196, 181, 155];
 
 const FIELD_RES = 96;
 
@@ -165,7 +194,7 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
 
   if (selected.layer < hiddenLayers.length && !activation.isLinear) {
     const layer = model.layers[selected.layer];
-    ctx.strokeStyle = FOLD_COLORS.highlight;
+    ctx.strokeStyle = colors.highlight;
     ctx.lineWidth = CREASE_WIDTH;
     ctx.setLineDash(CREASE_DASH);
     strokeSegments(
@@ -177,7 +206,7 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
   }
 
   // Decision boundary.
-  ctx.strokeStyle = FOLD_COLORS.ink;
+  ctx.strokeStyle = colors.ink;
   ctx.lineWidth = BOUNDARY_WIDTH;
   ctx.lineCap = "round";
   strokeSegments(ctx, zeroContour(logits, FIELD_RES, extent), toScreen);
@@ -190,7 +219,7 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
   ctx.restore();
 
   ctx.lineWidth = FRAME_WIDTH;
-  ctx.strokeStyle = FOLD_COLORS.ink;
+  ctx.strokeStyle = colors.ink;
   ctx.strokeRect(left + FRAME_WIDTH / 2, top + FRAME_WIDTH / 2, size - FRAME_WIDTH, size - FRAME_WIDTH);
 
   return grid;
@@ -358,7 +387,7 @@ export function drawNeuronSurface(
           }
           ctx.stroke();
 
-          ctx.strokeStyle = FOLD_COLORS.ink;
+          ctx.strokeStyle = colors.ink;
           ctx.lineWidth = FRAME_WIDTH;
           ctx.beginPath();
           if (col === 0) {
@@ -437,7 +466,7 @@ export function drawNeuronSurface(
   const creaseHeight = (isOutput ? 0 : heightOf(0)) * heightScale;
   const crease =
     isOutput || !activation.isLinear ? zeroContour(raw, n, 1, layer.fanOut, selected.index) : [];
-  ctx.strokeStyle = isOutput ? FOLD_COLORS.ink : FOLD_COLORS.highlight;
+  ctx.strokeStyle = isOutput ? colors.ink : colors.highlight;
   ctx.lineWidth = isOutput ? BOUNDARY_WIDTH : CREASE_WIDTH;
   ctx.setLineDash(isOutput ? [] : CREASE_DASH);
   ctx.beginPath();

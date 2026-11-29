@@ -75,6 +75,12 @@
   --muted: #4d473f;
   --line: #1f1c18;
   --projector-pull-accent: #ffd85a;
+  /* Data colors, one meaning each, everywhere on the site: the two classes in
+     any two-class view, and the currently selected thing. Sandboxes read these
+     instead of keeping their own copies. */
+  --class-a: #d99a1e; /* amber */
+  --class-b: #7a4f9a; /* plum */
+  --highlight: #d1495b; /* coral */
   --frame: 2px solid var(--line);
   --frame-strong: 3px solid var(--line);
   --shadow-ink: rgba(31, 28, 24, 0.34);

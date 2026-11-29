@@ -11,7 +11,7 @@ import {
   getAccuracy,
   trainSteps,
 } from "./foldNet";
-import { FOLD_COLORS, drawInputSpace, drawNeuronSurface } from "./foldRender";
+import { drawInputSpace, drawNeuronSurface } from "./foldRender";
 
 const EXTENT = 1.2;
 const STEPS_PER_FRAME = 2;
@@ -206,7 +206,7 @@ function NetworkDiagram({ model, selected, onSelect }) {
             y1={yOf(i, layer.fanIn)}
             x2={xOf(l + 1)}
             y2={yOf(j, layer.fanOut)}
-            stroke={FOLD_COLORS.ink}
+            style={{ stroke: "var(--line)" }}
             strokeOpacity={0.16 + 0.55 * strength}
             strokeWidth={0.5 + 1.7 * strength}
             strokeDasharray={weight < 0 ? "3 2" : undefined}
@@ -232,8 +232,7 @@ function NetworkDiagram({ model, selected, onSelect }) {
           width={radius * 2}
           height={radius * 2}
           rx={2}
-          fill={FOLD_COLORS.paper}
-          stroke={FOLD_COLORS.ink}
+          style={{ fill: "var(--surface)", stroke: "var(--line)" }}
           strokeWidth={1.5}
           data-tip={`input:${i}`}
         />
@@ -250,8 +249,10 @@ function NetworkDiagram({ model, selected, onSelect }) {
               cx={xOf(l + 1)}
               cy={yOf(j, layer.fanOut)}
               r={radius}
-              fill={isSelected ? FOLD_COLORS.highlight : FOLD_COLORS.paper}
-              stroke={FOLD_COLORS.ink}
+              style={{
+                fill: isSelected ? "var(--highlight)" : "var(--surface)",
+                stroke: "var(--line)",
+              }}
               strokeWidth={1.6}
               role="button"
               tabIndex={0}
