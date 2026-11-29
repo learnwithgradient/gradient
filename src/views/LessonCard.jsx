@@ -298,7 +298,6 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
     return Sandbox ? <Sandbox /> : null;
   }
 
-  const selectedVideoMetadata = entry.watchUrl ? metadataByWatchUrl[entry.watchUrl] ?? null : null;
   const selectedVideoTitle = getVideoDisplayTitle(entry, metadataByWatchUrl, lesson);
   const playerShellClassName = [
     "lesson-card-player-shell",
@@ -314,8 +313,10 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
     });
   };
 
+  // The video spans the card on a black screen, letterboxed top and bottom,
+  // with the lecture's plan label in the bottom bar.
   return (
-    <div className="lesson-card-media-stack">
+    <div className="lesson-card-video-screen">
       <div className={playerShellClassName}>
         <iframe
           key={`${entry.id}-${entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC}`}
@@ -330,28 +331,7 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
         />
       </div>
 
-      <div className="lesson-card-video-meta">
-        <p className="lesson-card-video-title" title={selectedVideoTitle}>
-          {selectedVideoTitle}
-        </p>
-        {selectedVideoMetadata?.authorName ? (
-          selectedVideoMetadata.authorUrl ? (
-            <a
-              className="lesson-card-video-author"
-              href={selectedVideoMetadata.authorUrl}
-              target="_blank"
-              rel="noreferrer"
-              title={selectedVideoMetadata.authorName}
-            >
-              {selectedVideoMetadata.authorName}
-            </a>
-          ) : (
-            <p className="lesson-card-video-author" title={selectedVideoMetadata.authorName}>
-              {selectedVideoMetadata.authorName}
-            </p>
-          )
-        ) : null}
-      </div>
+      <p className="lesson-card-video-label">{getLessonPlanEntryLabel(entry)}</p>
     </div>
   );
 }
