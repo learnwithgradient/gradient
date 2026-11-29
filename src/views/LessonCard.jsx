@@ -3,13 +3,14 @@ import { MdChevronLeft } from "react-icons/md";
 import InfoCard from "../components/InfoCard";
 import { getLessonEntries } from "../engine/lessonContent";
 import { findNextLesson } from "../engine/lessonRouting";
-import BuildSandbox from "../sandboxes/BuildSandbox";
+import BuildSandbox, { BuildSpaceSandbox } from "../sandboxes/BuildSandbox";
 import FoldingSandbox, { FoldingLineSandbox } from "../sandboxes/FoldingSandbox";
 
 const SANDBOXES = {
   "folding-line": FoldingLineSandbox,
   "folding-build": BuildSandbox,
   "folding-space": FoldingSandbox,
+  "folding-build-space": BuildSpaceSandbox,
 };
 
 const PLACEHOLDER_VIDEO_WATCH_URL =

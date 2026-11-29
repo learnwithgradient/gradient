@@ -24,7 +24,13 @@ and biases by hand. The network is plain arrays (`handNet`, `withWeight`,
 graph is SVG (dots to drag), and its formula is KaTeX with `\htmlData`
 markers on the numbers so dragging one finds which weight it is. The
 weight-setting and layout choices were made on `/dev/build-ux` and
-`/dev/build-layout`.
+`/dev/build-layout`. Hands-On 4 (`BuildSpaceSandbox`) is the same component
+with `space="plane"`: two inputs, the picked neuron drawn as a sheet with
+`drawNeuronSurface` (passing `minRange` so the sheet keeps one height scale
+while weights change), the grid as its answer. The sheet's gestures (turn,
+hold for bird's-eye, double-click to fold, level planes) live in the shared
+`useNeuronView` hook, which Hands-On 1 and 3 use too; reuse it for any new
+neuron view instead of copying the handlers.
 
 ## Contents
 - Structure

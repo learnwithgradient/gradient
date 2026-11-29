@@ -146,7 +146,15 @@ with as few moving parts as possible.
   later layers start as identity, and the output starts by adding up the
   last layer. So what you build reaches the answer right away, and adding a
   layer changes nothing until you change it.
-- The graph never rescales under the pointer.
+- Hands-On 4 is the same with two inputs (one `BuildSandbox` with
+  `space="plane"`, like Folding Space's two versions). The picked neuron is
+  a sheet over the grid, drawn as big as the grid, with every gesture
+  Hands-On 3's sheet has (drag to turn, press and hold for the bird's-eye
+  view, double-click to fold), and its weights and bias are set by dragging
+  the formula's numbers. Its datasets are the grid's, minus Spiral, which
+  takes far more neurons than anyone sets by hand.
+- The graph never rescales under the pointer, and the sheet keeps one
+  height scale until it reaches past ±2.
 - A Restart button sits after Neurons in the control bar (clicking the
   selected dataset again does the same). Delete or Backspace removes the
   picked hidden neuron.

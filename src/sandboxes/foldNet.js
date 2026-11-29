@@ -207,9 +207,10 @@ export const LINE_DATASET_IDS = ["split", "middle", "stripes"];
 
 // ── A network whose weights are set by hand ──
 //
-// Hands-On 2: a real, fully connected network the learner sets weight by
-// weight. net[l] is { W, b } for each hidden layer and then the output, with
-// W[i][j] neuron i's weight on input j. Parts nobody has touched pass things
+// Hands-On 2 and 4: a real, fully connected network the learner sets weight
+// by weight, with one input (x₁) or two (x₁ and x₂). net[l] is { W, b } for
+// each hidden layer and then the output, with W[i][j] neuron i's weight on
+// input j. Parts nobody has touched pass things
 // through: Layer 1 starts at zero (the learner builds it), each later hidden
 // layer starts as identity (each neuron takes its matching input with weight
 // 1, which ReLU passes on unchanged, since what it gets is never below
@@ -221,8 +222,8 @@ function startingWeight(l, i, j, layerCount) {
   return i === j ? 1 : 0;
 }
 
-export function handNet(widths) {
-  const sizes = [1, ...widths, 1];
+export function handNet(widths, inputs = 1) {
+  const sizes = [inputs, ...widths, 1];
   const count = sizes.length - 1;
   return sizes.slice(1).map((fanOut, l) => ({
     W: Array.from({ length: fanOut }, (_, i) =>
@@ -239,7 +240,7 @@ export function handWidths(net) {
 // The hand-set network as a model the rest of the sandbox can evaluate, draw
 // and show on the map.
 export function handNetModel(net, activation) {
-  const sizes = [1, ...net.map((layer) => layer.b.length)];
+  const sizes = [net[0].W[0].length, ...net.map((layer) => layer.b.length)];
   const layers = net.map((layer, l) => {
     const fanIn = sizes[l];
     const fanOut = layer.b.length;

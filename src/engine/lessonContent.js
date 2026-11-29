@@ -66,6 +66,19 @@ const LESSON_CONTENT = {
         "Filler exercise ten. Something to try with the data.",
       ],
     },
+    {
+      id: "folding-build-space",
+      kind: "sandbox",
+      label: "Hands-On 4",
+      sandbox: "folding-build-space",
+      // Things to try before the sandbox is done (filler for now).
+      checklist: [
+        "Filler exercise one. Something to build on the sheet.",
+        "Filler exercise two. Something to try with the grid.",
+        "Filler exercise three. Something to try with the activations.",
+        "Filler exercise four. Something to try with the data.",
+      ],
+    },
   ],
 };
 

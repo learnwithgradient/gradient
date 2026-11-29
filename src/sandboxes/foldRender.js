@@ -551,6 +551,11 @@ export function drawNeuronSurface(
     // A box (in the canvas's layout pixels) that labels keep clear of, like
     // the network map where it sits over this view.
     keepClear = null,
+    // The smallest height range the sheet's scale fits. The scale only
+    // shrinks once the sheet reaches past ±minRange, so while a learner sets
+    // weights by hand the sheet tilts and rises with them, instead of
+    // stretching to the same height whatever they are.
+    minRange = 0,
   }
 ) {
   const colors = resolvePalette(palette);
@@ -582,7 +587,7 @@ export function drawNeuronSurface(
     maxAbsZ = Math.max(maxAbsZ, Math.abs(z));
     maxAbsF = Math.max(maxAbsF, Math.abs(isOutput ? z : activation.fn(z)));
   }
-  const heightScale = SHEET_MAX_HEIGHT / ((1 - t) * maxAbsZ + t * maxAbsF);
+  const heightScale = SHEET_MAX_HEIGHT / Math.max(minRange, (1 - t) * maxAbsZ + t * maxAbsF);
   const toUnit = (index) => -1 + (2 * index) / (n - 1);
   const items = [];
 

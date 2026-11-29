@@ -367,6 +367,54 @@
   grid-row: 2;
 }
 
+/* Hands-On 4, on the grid: two rows, the map, the picked neuron's sheet and
+   the grid side by side, then the formula. The row is as tall as the grid.
+   The sheet is drawn exactly as big as the grid (so seen from above they
+   line up), and its view is centered on the grid's row, with room all
+   around to turn the sheet to its widest, like Hands-On 3's. That room is
+   empty canvas, so it reaches past the row and its column, under the map,
+   the grid's x₂ label and the formula, which stay on top. */
+.fold-sandbox-stage.is-build.is-plane {
+  grid-template-columns: 0.85fr 1.3fr 0.85fr;
+  grid-template-rows: auto auto;
+}
+
+.fold-sandbox-stage.is-plane > .fold-build-map {
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  width: 200px;
+}
+
+.fold-sandbox-stage.is-plane > .fold-build-answer {
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+}
+
+.fold-build-sheet {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  width: var(--fold-panel-size);
+  height: var(--fold-panel-size);
+}
+
+.fold-build-sheet > .fold-sandbox-canvas {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--fold-panel-size) * var(--fold-surface-across) + 2 * var(--fold-surface-margin));
+  height: calc(var(--fold-panel-size) * var(--fold-surface-up) + 2 * var(--fold-surface-margin));
+  translate: -50% -50%;
+}
+
+.fold-sandbox-stage.is-plane > .fold-build-formula {
+  grid-row: 2;
+  position: relative;
+  z-index: 1;
+}
+
 .fold-build-graph > svg {
   display: block;
   overflow: visible;

@@ -38,6 +38,7 @@
   },
   { id: "folding-build", kind: "sandbox", label: "Hands-On 2", sandbox: "folding-build", checklist: [/* … */] },
   { id: "folding-sandbox", kind: "sandbox", label: "Hands-On 3", sandbox: "folding-space", checklist: [/* … */] },
+  { id: "folding-build-space", kind: "sandbox", label: "Hands-On 4", sandbox: "folding-build-space", checklist: [/* … */] },
 ],
 ```
 
