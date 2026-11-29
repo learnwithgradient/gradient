@@ -165,6 +165,30 @@ function BuildSandbox() {
     setHovered(null);
   };
 
+  // Delete or Backspace takes away the bend picked out in cyan (clicked on
+  // the graph or on the map), unless you're typing somewhere.
+  const removeActiveRef = useRef(null);
+  removeActiveRef.current = () => {
+    if (active === null || dragRef.current) return false;
+    removePiece(active);
+    return true;
+  };
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+      ) {
+        return;
+      }
+      if (removeActiveRef.current?.()) event.preventDefault();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   // ── Tooltips ──
   // Over the graph, a tooltip only shows on the plot and its labels, and a
   // bend's own tooltip over its dashed line or dot.
@@ -272,7 +296,8 @@ function BuildSandbox() {
   const handlePointerUp = (event) => {
     const drag = dragRef.current;
     dragRef.current = null;
-    if (drag && drag.index !== null) setPicked(drag.index);
+    // Clicking a bend picks it; clicking empty graph lets go of it.
+    if (drag) setPicked(drag.index);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -303,8 +328,8 @@ function BuildSandbox() {
       ? `$$${formula}.$$`
       : `$$${HEIGHT_LABEL_NAMES[activationId]}(${formula}).$$`;
     const gestures = withGestures
-      ? "\n\nYou can drag the dashed line to move the bend, drag the dot to reshape it, or double-click either to take it away."
-      : "\n\nYou can click it to pick out its bend on the graph.";
+      ? "\n\nYou can drag the dashed line to move the bend or drag the dot to reshape it. To take it away, click it and press Delete, or double-click it."
+      : "\n\nYou can click it to pick out its bend on the graph, then press Delete to take it away.";
     return {
       title: `Layer 1, Neuron ${index + 1}`,
       body: `${PIECE_SHAPES[activationId]} Here's what this neuron looks like: ${shown}${gestures}`,
@@ -326,7 +351,7 @@ function BuildSandbox() {
         const action =
           count < MAX_PIECES
             ? "\n\nYou can press anywhere on the graph and drag to bend it there. Each bend adds a neuron."
-            : "\n\nThat's eight bends, the most you can add. You can double-click a dashed line to take one away.";
+            : "\n\nThat's eight bends, the most you can add. To take one away, click its dashed line and press Delete.";
         return { title: "Your network", body: `${what}${now}${action}` };
       }
       case "piece":
@@ -374,7 +399,7 @@ function BuildSandbox() {
               ? "It has no neurons in the middle yet, so the output is just its {bias}."
               : "Each neuron in the middle is one of your bends."
           } The lines are {weights}: green ones add and red ones subtract, and darker, thicker lines count for more.${
-            count > 0 ? "\n\nYou can click a neuron to pick out its bend." : ""
+            count > 0 ? "\n\nYou can click a neuron to pick out its bend, then press Delete to take it away." : ""
           }`,
         };
       case "input":
