@@ -35,20 +35,34 @@ const HEIGHT_TEX = {
 // ── A real, fully connected network whose weights are set by hand ──
 
 // One layer per hidden width, then the output. W[i][j]: neuron i's weight on
-// input j. Everything starts at zero.
+// input j. Untouched layers pass things through: Layer 1 starts at zero (you
+// build it), every later hidden layer starts as identity (each neuron takes
+// its matching input with weight 1, so with ReLU it passes it on unchanged),
+// and the output starts by adding up the last layer (every weight 1).
+function defaultWeight(l, i, j, layerCount) {
+  if (l === 0) return 0;
+  if (l === layerCount - 1) return 1;
+  return i === j ? 1 : 0;
+}
+
 function emptyNet(widths) {
   const sizes = [1, ...widths, 1];
+  const count = sizes.length - 1;
   return sizes.slice(1).map((fanOut, l) => ({
-    W: Array.from({ length: fanOut }, () => Array(sizes[l]).fill(0)),
+    W: Array.from({ length: fanOut }, (_, i) => Array.from({ length: sizes[l] }, (_, j) => defaultWeight(l, i, j, count))),
     b: Array(fanOut).fill(0),
   }));
 }
 
-// The same network with new widths, keeping every weight that still fits.
+// The same network with new widths or depth, keeping every weight that still
+// has a place; anything new starts as a pass-through, so the network's
+// answer doesn't change until you change it.
 function resized(net, widths) {
   const next = emptyNet(widths);
+  const oldHidden = net.length - 1;
   next.forEach((layer, l) => {
-    const old = l === next.length - 1 ? net[net.length - 1] : net[l];
+    const isOutput = l === next.length - 1;
+    const old = isOutput ? net[oldHidden] : l < oldHidden ? net[l] : null;
     if (!old) return;
     layer.W.forEach((row, i) =>
       row.forEach((_, j) => {
@@ -134,6 +148,8 @@ function useNet() {
     inputs,
     bias: layer.b[safe.i],
     zValues,
+    table,
+    isLinear: ACTIVATIONS[activationId].isLinear,
     outputAt,
     accuracy,
     setWeight: (j, value) => setWeightAt(safe.l, safe.i, j, value),
@@ -233,16 +249,46 @@ function Frame({ size, children, svgRef }) {
   );
 }
 
-// The picked neuron's sum z (thin) and its output (thick); the output's z is
-// the network's answer (thick).
+// The parts of a sampled curve where `keep(value)` holds, as one path.
+function runsOf(values, size, keep) {
+  let d = "";
+  values.forEach((v, k) => {
+    if (!keep(v) && !(k > 0 && keep(values[k - 1]))) return;
+    const starts = k === 0 || (!keep(values[k - 1]) && keep(v));
+    d += `${starts ? "M" : "L"}${toX(XS[k], size).toFixed(1)},${toY(clamp(v, -3, 3), size).toFixed(1)}`;
+  });
+  return d;
+}
+
+// The picked neuron's sum z (thin gray) and its output (thick cyan: it's the
+// picked neuron's). The output's z is the network's answer, in each class's
+// color on its side of zero.
 function Result({ api, size }) {
-  if (api.isOutput) return <path d={pathOf(api.zValues, size)} stroke="var(--line)" strokeWidth={2.6} fill="none" />;
+  if (api.isOutput) {
+    return (
+      <>
+        <path d={runsOf(api.zValues, size, (v) => v > 0)} stroke="var(--class-a)" strokeWidth={2.6} fill="none" />
+        <path d={runsOf(api.zValues, size, (v) => v <= 0)} stroke="var(--class-b)" strokeWidth={2.6} fill="none" />
+      </>
+    );
+  }
   return (
     <>
       <path d={pathOf(api.zValues, size)} stroke="rgba(31,28,24,0.4)" strokeWidth={1.2} fill="none" />
-      <path d={pathOf(api.zValues.map(api.act), size)} stroke="var(--line)" strokeWidth={2.6} fill="none" />
+      <path d={pathOf(api.zValues.map(api.act), size)} stroke="var(--highlight)" strokeWidth={2.6} fill="none" />
     </>
   );
+}
+
+// Where a sampled value crosses zero, as x positions.
+function crossingsOf(values) {
+  const out = [];
+  for (let k = 1; k < values.length; k += 1) {
+    const a = values[k - 1];
+    const b = values[k];
+    if (a > 0 !== b > 0) out.push(XS[k - 1] + (a / (a - b)) * (XS[k] - XS[k - 1]));
+  }
+  return out;
 }
 
 function Handle({ x, y, color, active, onPointerDown, onEnter, onLeave, bubble }) {
@@ -397,6 +443,37 @@ function NetMap({ api, width = 200, height = 110, editable = false }) {
   );
 }
 
+// Every hidden neuron's bend (dashed), the picked one's in cyan, and where
+// the answer switches (ink): the same marks on the graph and the number line.
+function BendMarks({ api, width, height }) {
+  return (
+    <>
+      {api.isLinear
+        ? null
+        : api.net.slice(0, -1).flatMap((layer, l) =>
+            layer.b.map((_, i) => {
+              const isPicked = api.picked.l === l && api.picked.i === i;
+              return crossingsOf(api.table.map((row) => row[l].z[i])).map((x, n) => (
+                <line
+                  key={`${l}-${i}-${n}`}
+                  x1={toX(x, width)}
+                  x2={toX(x, width)}
+                  y1={0}
+                  y2={height}
+                  stroke={isPicked ? "var(--highlight)" : "rgba(31,28,24,0.4)"}
+                  strokeWidth={isPicked ? 2 : 1}
+                  strokeDasharray={isPicked ? undefined : "4 3"}
+                />
+              ));
+            })
+          )}
+      {crossingsOf(api.table.map((row) => row[row.length - 1].z[0])).map((x, n) => (
+        <line key={`out-${n}`} x1={toX(x, width)} x2={toX(x, width)} y1={0} y2={height} stroke="var(--line)" strokeWidth={2} />
+      ))}
+    </>
+  );
+}
+
 // The number line: the points, shaded by the network's answer.
 function NumberLine({ api, width }) {
   const height = 40;
@@ -414,6 +491,7 @@ function NumberLine({ api, width }) {
         {[-0.8, -0.4, 0, 0.4, 0.8].map((x) => (
           <line key={x} x1={toX(x, width)} x2={toX(x, width)} y1={0} y2={height} stroke="rgba(31,28,24,0.14)" />
         ))}
+        <BendMarks api={api} width={width} height={height} />
         {api.points.map((p) => (
           <circle key={p.x} cx={toX(p.x, width)} cy={height / 2} r={3.2} fill={p.label ? "var(--class-a)" : "var(--class-b)"} stroke="var(--line)" strokeOpacity={0.55} strokeWidth={1.1} />
         ))}
@@ -433,6 +511,7 @@ function Graph({ api, size, children, svgRef }) {
       </span>
       <span style={{ ...styles.axisLabel, right: "calc(100% + 10px)", top: toY(0, size) - 9 }}>{math("0")}</span>
       <Frame size={size} svgRef={svgRef}>
+        <BendMarks api={api} width={size} height={size} />
         {children}
       </Frame>
       <span style={styles.axis}>{math("x_1")} ⟶</span>
@@ -446,7 +525,8 @@ function SandboxReplica({ api, map, left, right }) {
   return (
     <div style={{ display: "grid", gap: 8 }}>
     <div style={styles.card}>
-      <div style={{ position: "absolute", left: 22, top: 22 }}>{map === undefined ? <NetMap api={api} /> : map}</div>
+      {/* Above the views, like the real sandbox's map, so all of it takes clicks. */}
+      <div style={{ position: "absolute", left: 22, top: 22, zIndex: 2 }}>{map === undefined ? <NetMap api={api} /> : map}</div>
       <div style={styles.stage}>
         <div style={styles.half}>{left}</div>
         <div style={styles.half}>{right}</div>
@@ -485,17 +565,14 @@ function SandboxReplica({ api, map, left, right }) {
 
 // ── A. Drag dots on the neuron's graph ──
 
-function OptionDots() {
+function OptionDots({ withFormula = false }) {
   const api = useNet();
-  const size = 224;
+  const size = withFormula ? 200 : 224;
   const svgRef = useRef(null);
   const [dragging, setDragging] = useState(null);
   const valueAt = (e) => fromY(e.clientY - svgRef.current.getBoundingClientRect().top, size);
   const spots = dotSpots(api.inputs, size);
-  return (
-    <SandboxReplica
-      api={api}
-      left={
+  const graph = (
         <Graph api={api} size={size} svgRef={svgRef}>
           {api.inputs.map((input) => (
             <path key={input.key} d={pathOf(input.values.map((v) => v * input.weight), size)} stroke={signColor(input.weight)} strokeWidth={api.lit === input.key ? 2.4 : 1.4} fill="none" />
@@ -550,6 +627,21 @@ function OptionDots() {
             }}
           />
         </Graph>
+  );
+  return (
+    <SandboxReplica
+      api={api}
+      left={
+        withFormula ? (
+          <div style={{ display: "grid", justifyItems: "center" }}>
+            {graph}
+            <div style={{ marginTop: 34 }}>
+              <Formula api={api} />
+            </div>
+          </div>
+        ) : (
+          graph
+        )
       }
       right={<NumberLine api={api} width={size} />}
     />
@@ -557,6 +649,50 @@ function OptionDots() {
 }
 
 // ── B. Drag the numbers in the neuron's formula ──
+
+// The picked neuron's formula in plain LaTeX: each weight colored by its sign,
+// the bias orange. Drag sideways on a number to change it; hovering one lights
+// up its part of the graph and its line on the map.
+function Formula({ api }) {
+  const term = (value, kind, key) => {
+    const color = kind === "bias" ? "scrub-bias" : value < 0 ? "scrub-neg" : "scrub-pos";
+    return `\\htmlData{scrub=${key}}{\\htmlClass{scrub ${color}${api.lit === key ? " is-lit" : ""}}{${Math.abs(value).toFixed(2)}}}`;
+  };
+  let tex = "z =";
+  api.inputs.forEach((input, n) => {
+    const sign = input.weight < 0 ? "-" : n === 0 ? "" : "+";
+    tex += ` ${sign} ${term(input.weight, "weight", input.key)}\\,${input.label}`;
+  });
+  tex += ` ${api.bias < 0 ? "-" : "+"} ${term(api.bias, "bias", "bias")}`;
+  const html = katex.renderToString(tex, {
+    throwOnError: false,
+    trust: (context) => context.command === "\\htmlClass" || context.command === "\\htmlData",
+  });
+  const keyAt = (target) => (target instanceof Element ? target.closest("[data-scrub]")?.getAttribute("data-scrub") : null);
+  return (
+    <div
+      style={{ fontSize: 17, touchAction: "none" }}
+      onPointerOver={(e) => api.setLit(keyAt(e.target))}
+      onPointerLeave={() => api.setLit(null)}
+      onPointerDown={(e) => {
+        const key = keyAt(e.target);
+        if (!key) return;
+        const input = api.inputs.find((candidate) => candidate.key === key);
+        const v0 = input ? input.weight : api.bias;
+        api.setLit(key);
+        startDrag(
+          (ev, start) => {
+            const value = v0 + (ev.clientX - start.x) * 0.02;
+            if (input) api.setWeight(input.j, value);
+            else api.setBias(value);
+          },
+          () => api.setLit(null)
+        )(e);
+      }}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
 
 function Scrub({ value, color, isLit, onEnter, onLeave, onChange }) {
   return (
@@ -604,22 +740,8 @@ function OptionFormula() {
             {api.lit === "bias" ? <path d={pathOf(XS.map(() => api.bias), size)} stroke="var(--bias)" strokeWidth={2} fill="none" /> : null}
             <Result api={api} size={size} />
           </Graph>
-          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", justifyContent: "center", maxWidth: 330, fontSize: 14, rowGap: 4, marginTop: 30 }}>
-            {math("z =")}
-            {api.inputs.map((input) => (
-              <React.Fragment key={input.key}>
-                <Scrub
-                  value={input.weight}
-                  color={input.weight === 0 ? "var(--line)" : signColor(input.weight)}
-                  isLit={api.lit === input.key}
-                  onEnter={() => api.setLit(input.key)}
-                  onLeave={() => api.setLit(null)}
-                  onChange={(v) => api.setWeight(input.j, v)}
-                />
-                {math(input.label)}
-              </React.Fragment>
-            ))}
-            <Scrub value={api.bias} color="var(--bias)" isLit={api.lit === "bias"} onEnter={() => api.setLit("bias")} onLeave={() => api.setLit(null)} onChange={api.setBias} />
+          <div style={{ marginTop: 30 }}>
+            <Formula api={api} />
           </div>
         </div>
       }
@@ -775,6 +897,11 @@ function OptionStack() {
 
 const OPTIONS = [
   {
+    name: "A + B. Dots on the graph and the formula",
+    Proto: () => <OptionDots withFormula />,
+    how: "Click a neuron on the map. Drag a dot on its graph up or down, or drag a number in its formula sideways: both change the same weight or bias, and hovering either lights up the other, its line on the graph, and its line on the map.",
+  },
+  {
     name: "A. Drag dots on the neuron's graph",
     Proto: OptionDots,
     how: "Click a neuron on the map. Its graph shows each input times its weight as a thin line (green or red) and its bias as an orange line, each with a dot. Drag a dot up or down. The thin black line is their sum; the thick one is what the activation makes of it.",
@@ -796,15 +923,25 @@ const OPTIONS = [
   },
 ];
 
+const FORMULA_CSS = `
+.scrub { cursor: ew-resize; font-weight: 700; transition: color 160ms ease; }
+.scrub-pos { color: var(--positive); }
+.scrub-neg { color: var(--negative); }
+.scrub-bias { color: var(--bias); }
+.scrub.is-lit { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+`;
+
 export default function BuildUxPage() {
   return (
     <main style={styles.page}>
-      <h1 style={styles.title}>Setting weights by hand: try four ways</h1>
+      <style>{FORMULA_CSS}</style>
+      <h1 style={styles.title}>Setting weights by hand: try them</h1>
       <p style={styles.intro}>
-        Each one is the Hands-On 2 layout with a real network that starts with every weight and bias at zero. Every neuron
-        adds up its inputs, each times its weight, plus its bias, then passes the total through the activation. Click neurons
-        on the map to pick them, use the control bar (it all works, including Layers and Neurons), and try to get Middle to
-        100%. Clicking the selected dataset again sets everything back to zero.
+        Each one is the Hands-On 2 layout with a real network. Every neuron adds up its inputs, each times its weight, plus
+        its bias, then passes the total through the activation. Layer 1 starts at zero; every later layer starts as a
+        pass-through (identity), and the output starts by adding up the last layer, so what you build in Layer 1 shows up in
+        the answer right away. Click neurons on the map to pick them, use the control bar (it all works, including Layers and
+        Neurons), and try to get Middle to 100%. Clicking the selected dataset again starts over.
       </p>
       {OPTIONS.map(({ name, Proto, how }) => (
         <section key={name} style={styles.row}>
