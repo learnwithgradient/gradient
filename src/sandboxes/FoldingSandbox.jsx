@@ -47,15 +47,16 @@ const DATASET_TIPS = {
 const RERUN_TIP = "\n\nYou can click it again to start over with new random weights.";
 
 // Each one says what the activation does, then its formula on its own
-// centered line ("In symbols, $$…$$"), like a displayed equation in LaTeX.
+// centered line ("The formula for sigmoid is $$…$$"), like a displayed
+// equation in LaTeX.
 const ACTIVATION_TIPS = {
-  none: "Without an activation function, each neuron passes on $z$, the sum of everything feeding into it, unchanged. In symbols, $$f(z) = z.$$ So each neuron is just a flat, tilted sheet. Adding flat sheets together is like stacking ramps. You only ever get another flat ramp, just tilted a new way. So however many layers you add, the network can only draw one straight line.",
-  relu: "ReLU flattens everything below zero. In symbols, $$\\mathrm{ReLU}(z) = \\max(0, z).$$ It's like pressing a tilted sheet of paper onto a table. The part that would go under the table lies flat on it, and the sheet creases where it meets the table. Later layers fold the already-folded sheet again, so their creases can bend.",
+  none: "Without an activation function, each neuron passes on $z$, the sum of everything feeding into it, unchanged. The formula is just $$f(z) = z.$$ So each neuron is just a flat, tilted sheet. Adding flat sheets together is like stacking ramps. You only ever get another flat ramp, just tilted a new way. So however many layers you add, the network can only draw one straight line.",
+  relu: "ReLU flattens everything below zero. The formula for ReLU is $$\\mathrm{ReLU}(z) = \\max(0, z).$$ It's like pressing a tilted sheet of paper onto a table. The part that would go under the table lies flat on it, and the sheet creases where it meets the table. Later layers fold the already-folded sheet again, so their creases can bend.",
   leaky:
-    "Leaky ReLU is like ReLU, but instead of flattening everything below zero, it just makes it much shallower. In symbols, $$\\mathrm{LeakyReLU}(z) = \\max(0.1z, z).$$ So there's still a crease, but nothing gets squashed completely flat.",
-  tanh: "Tanh squeezes each neuron's sheet between a floor and a ceiling. In symbols, $$\\tanh(z) = \\frac{e^{z} - e^{-z}}{e^{z} + e^{-z}}.$$ Instead of a sharp crease, the sheet bends smoothly, so the dividing line comes out curved with no sharp corners.",
+    "Leaky ReLU is like ReLU, but instead of flattening everything below zero, it just makes it much shallower. The formula for Leaky ReLU is $$\\mathrm{LeakyReLU}(z) = \\max(0.1z, z).$$ So there's still a crease, but nothing gets squashed completely flat.",
+  tanh: "Tanh squeezes each neuron's sheet between a floor and a ceiling. The formula for tanh is $$\\tanh(z) = \\frac{e^{z} - e^{-z}}{e^{z} + e^{-z}}.$$ Instead of a sharp crease, the sheet bends smoothly, so the dividing line comes out curved with no sharp corners.",
   sigmoid:
-    "Sigmoid bends smoothly like Tanh, but squeezes every value between 0 and 1. In symbols, $$\\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That makes the sheets flatter, so the network usually learns more slowly.",
+    "Sigmoid bends smoothly like Tanh, but squeezes every value between 0 and 1. The formula for sigmoid is $$\\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That makes the sheets flatter, so the network usually learns more slowly.",
 };
 
 function getNeuronLabel(selected, outputLayer) {
