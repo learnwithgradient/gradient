@@ -123,49 +123,50 @@
 /* ── Views, centered: fold → input space ── */
 
 .fold-sandbox-stage {
-  --fold-stage-gap: 26px;
-  /* The input square's size. The sheet on the left is drawn at the same size,
+  /* The two views sit in two equal halves, each centered in its half, so the
+     sheet and the square are placed symmetrically about the card's center.
+
+     The input square's size. The sheet on the left is drawn at the same size,
      and its view is bigger than the square so the sheet still fits when it's
      turned to its widest: √2 across and √(2 + 0.7²) up and down (in square
-     halves), plus a margin all around for the axis labels and the 0. */
+     halves), plus a margin all around for the axis labels and the 0. That
+     view may reach past its half (its edges are empty canvas), but never as
+     far as the square or its x₂ label. */
   --fold-surface-across: 1.4143;
   --fold-surface-up: 1.5788;
   --fold-surface-margin: 26px;
   /* Room left of the input square for its x₂ label. */
-  --fold-axis-room: 20px;
+  --fold-axis-room: 22px;
   --fold-panel-size: min(
     26rem,
     calc(
-      (
-          100cqw - var(--fold-stage-gap) - var(--fold-axis-room) -
-            2 * var(--fold-surface-margin)
-        ) /
-        (1 + var(--fold-surface-across))
+      (50cqw - var(--fold-surface-margin) - var(--fold-axis-room)) /
+        (var(--fold-surface-across) / 2 + 0.5)
     ),
     calc((100cqh - 2 * var(--fold-surface-margin)) / var(--fold-surface-up))
+  );
+  --fold-surface-width: calc(
+    var(--fold-panel-size) * var(--fold-surface-across) + 2 * var(--fold-surface-margin)
   );
   grid-area: stage;
   container-type: size;
   min-width: 0;
   min-height: 0;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   align-items: center;
-  justify-content: center;
-  gap: var(--fold-stage-gap);
+  justify-items: center;
 }
 
 .fold-sandbox-panel {
-  flex: none;
   width: var(--fold-panel-size);
   margin: 0;
 }
 
+/* The sheet's view fills its half, and its canvas is centered on the half's
+   center even when it's wider than the half. */
 .fold-sandbox-panel.is-surface {
-  width: calc(var(--fold-panel-size) * var(--fold-surface-across) + 2 * var(--fold-surface-margin));
-}
-
-.fold-sandbox-panel:not(.is-surface) {
-  margin-left: var(--fold-axis-room);
+  width: 100%;
 }
 
 .fold-sandbox-canvas-shell {
@@ -175,8 +176,10 @@
 }
 
 .fold-sandbox-canvas-shell.is-surface {
-  aspect-ratio: auto;
+  width: var(--fold-surface-width);
   height: calc(var(--fold-panel-size) * var(--fold-surface-up) + 2 * var(--fold-surface-margin));
+  margin-left: calc(50% - var(--fold-surface-width) / 2);
+  aspect-ratio: auto;
 }
 
 .fold-sandbox-canvas {
