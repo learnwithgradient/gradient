@@ -55,8 +55,13 @@ with as few moving parts as possible.
   Academy) would point at the picture and explain it: plain everyday words,
   natural sentences, two or three at most. Say what they're looking at, then
   what it means, then what they can do with it. What they can do goes in its
-  own paragraph after a blank line ("\n\n"), starting "You can …". Avoid jargon like
-  "pre-activation" or "input space"; say "the square on the right".
+  own paragraph after a blank line ("\n\n"), starting "You can …". Walk
+  through the reasoning one step at a time ("this, so that, which means"),
+  e.g. "Without an activation function, there's no crease along the sheet,
+  so there's no way to separate points. Thus, our final sheet will also be
+  flat." Avoid jargon like "pre-activation" or "input space"; say "the
+  square on the right". Name the classes "Class 1" and "Class 2", written in
+  their own colors.
 
 ## Direction carries meaning
 
