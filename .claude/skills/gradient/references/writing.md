@@ -57,7 +57,9 @@ Each clause leads to the next one, and the cause comes before the effect.
 - **No jargon.** Avoid "pre-activation" and "input space". Say "the grid on
   the right" and "everything feeding into this neuron".
 - **One name per thing, everywhere.** The 3D view is "the sheet" and the 2D
-  view is "the grid", never "the square". Classes are "Class 1" and
+  view is "the grid", never "the square". With one input, the neuron's view is
+  "the graph" (a line that bends, like a hockey stick for ReLU) and the input
+  space is "the number line". Classes are "Class 1" and
   "Class 2", written `{Class 1}` / `{Class 2}` so they show in their colors.
   Never say "amber" or "plum".
 - **Color the terms.** Write `{weight}` / `{weights}` (the word splits

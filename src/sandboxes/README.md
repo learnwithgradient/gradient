@@ -8,8 +8,9 @@ with as few moving parts as possible.
 
 ## One fixed layout that scales
 
-- A sandbox has a single fixed layout (Folding Space: 740 x 540) that is
-  scaled as a whole to fit the card. There are no breakpoints and nothing
+- A sandbox has a single fixed layout (Folding Space, both its one-input
+  and two-input versions: 740 x 540) that is scaled as a whole to fit the
+  card. There are no breakpoints and nothing
   reflows between card mode and fullscreen.
 - Canvases draw in layout units, so lines and dots scale with everything
   else, and redraw after a resize to stay sharp.
@@ -63,7 +64,9 @@ with as few moving parts as possible.
   grid on the right". Name the classes "Class 1" and "Class 2", written in
   their own colors.
 - One name per view, everywhere: the 3D view is "the sheet" and the 2D view
-  is "the grid" (never "the square").
+  is "the grid" (never "the square"). With one input, the neuron's view is
+  "the graph" (a line its activation bends) and the input space is "the
+  number line".
 - Use a colon only where it introduces something, like a displayed equation
   after a complete sentence ("Here's what that looks like:"). Don't use one
   to join an explanation onto a sentence; say it the way you'd say it out
@@ -83,7 +86,9 @@ with as few moving parts as possible.
 - Center a label as a whole, subscript included, by its ink
   (`layoutMathLabel` in `foldRender.js`).
 - Labels drawn over a picture get a paper-colored halo, so any line passing
-  behind a label breaks around the text instead of running through it.
+  behind a label breaks around the text instead of running through it. A
+  label gets one halo around the whole thing: draw every piece's halo before
+  any piece's ink, so a subscript's halo never cuts into its letter.
 - In tooltips, an equation goes on its own centered line (`$$…$$`), like a
   displayed equation in a LaTeX document, with its punctuation inside.
 
@@ -111,6 +116,9 @@ with as few moving parts as possible.
   the 2D input square), mark them identically: the same grid lines at the
   same coordinates, the same points, the same frame, the same line styles,
   and the same starting orientation. They should read as one-to-one.
+- With one input, the graph's plot and the number line are the same width,
+  with the same grid lines, bend marks and points, and the number line sits
+  level with the graph's zero line.
 - Points are a lighter tint of their class color with a darker border of the
   same hue, in every view. On a 3D surface they are flat dots painted onto
   it, not discs standing off it.

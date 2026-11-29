@@ -5,6 +5,14 @@ the reference sandbox (Folding Space: `src/sandboxes/FoldingSandbox.jsx`,
 `.css`, `foldNet.js`, `foldRender.js`) is built, so a new sandbox reuses the
 same pieces and avoids bugs that have already been fixed once.
 
+Folding Space comes in two versions from one component, chosen by its
+`space` prop. `"line"` (Hands-On 1, `FoldingLineSandbox`) has one input, so
+each neuron is a graph (`drawNeuronGraph`) over the number line
+(`drawNumberLine`). `"plane"` (Hands-On 2) has two inputs, so each neuron is
+a sheet over the grid. A simpler or harder variant of an existing sandbox
+should be a mode of it like this, not a copy: it keeps one set of controls,
+one tooltip system, one training loop and one map.
+
 ## Contents
 - Structure
 - Layout
@@ -140,7 +148,8 @@ copying them. Keep one implementation of each pattern.
   the `MATH_GLYPHS` metrics table with `layoutMathLabel`, `drawMathRuns`, and
   `measureMathRuns`. Centering by the text box looks off.
 - Give labels over a picture a paper halo, so lines behind them break around
-  the text.
+  the text. Draw every piece's halo before any piece's ink, so a label has one
+  halo and a subscript's halo never cuts into its letter.
 - Avoid collisions explicitly. Labels slide along their edge to clear each
   other (`MAX_LABEL_SLIDE`), and a `keepClear` rect (such as the network
   map's box, projected into canvas space) pushes labels out of overlays.

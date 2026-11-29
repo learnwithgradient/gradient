@@ -30,17 +30,21 @@
   youtubeLecture("e5xKayCBOeU", "Lecture 1"),
   youtubeLecture("qx7hirqgfuU", "Lecture 2"),
   {
-    id: "folding-sandbox",
+    id: "folding-line",
     kind: "sandbox",
     label: "Hands-On 1",
-    sandbox: "folding-space",          // key in SANDBOXES (LessonCard.jsx)
+    sandbox: "folding-line",           // key in SANDBOXES (LessonCard.jsx)
     checklist: ["…", "…"],             // optional: the right-side drawer
   },
+  { id: "folding-sandbox", kind: "sandbox", label: "Hands-On 2", sandbox: "folding-space", checklist: [/* … */] },
 ],
 ```
 
 - Name the entries "Intro", "Lecture 1", "Lecture 2", …, and "Hands-On 1",
-  "Hands-On 2", …. Never "Sandbox" and never the video's own title. The
+  "Hands-On 2", …. Never "Sandbox" and never the video's own title. Order
+  hands-ons simplest first, renumbering the later ones when a simpler one
+  goes in front, but keep each entry's `id`, since saved checklist ticks are
+  keyed by it. The
   plan shows them in capitals, and "Next Up" is added at the end
   automatically.
 - Lectures are `youtubeLecture(id, "Lecture N", startSeconds?)`. When Aryan
