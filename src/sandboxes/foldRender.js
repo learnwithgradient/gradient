@@ -243,7 +243,8 @@ const TIP_LABEL_GAP = 13;
 const AXIS_TOP_ABOVE_SHEET = 0.3; // how far the height axis's tip rises past the sheet's highest possible point
 const AXIS_OVERSHOOT = 0.08; // how far the height axis reaches past the sheet's lowest point
 const ZERO_LABEL_GAP = 12; // layout pixels outside the zero plane's corner
-const HEIGHT_LABEL_GAP = 13; // layout pixels above the height axis's tip
+const HEIGHT_LABEL_GAP = 13;
+const KEEP_CLEAR_GAP = 6; // layout pixels between a label and the network map // layout pixels above the height axis's tip
 const HEIGHT_LABEL_HALF_WIDTH = 46; // room kept for the widest height label
 // The height axis's label once the sheet is folded, per activation.
 const activationOfZ = (name, italic = false) => [
@@ -524,6 +525,9 @@ export function drawNeuronSurface(
     // height axis's corner, labelled at their tips, like a classic 3D plot),
     // or "corner-halo". /dev/axis-labels compares them.
     axisStyle = "edges-halo",
+    // A box (in the canvas's layout pixels) that labels keep clear of, like
+    // the network map where it sits over this view.
+    keepClear = null,
   }
 ) {
   const colors = resolvePalette(palette);
@@ -948,8 +952,19 @@ export function drawNeuronSurface(
   const unfolded = [{ text: "z", italic: true }];
   const folded = isOutput || activation.isLinear ? null : HEIGHT_LABELS[model.activation];
   const heightLabelX = clampTo(topX, HEIGHT_LABEL_HALF_WIDTH, width);
-  const heightLabelY = clampTo(topY - HEIGHT_LABEL_GAP, 10, height);
   const heightLabelSize = measureMathRuns(ctx, folded && t > 0.5 ? folded : unfolded);
+  // Above the axis's tip, unless that's under the network map: then just
+  // below the map instead.
+  let heightLabelY = clampTo(topY - HEIGHT_LABEL_GAP, 10, height);
+  if (
+    keepClear &&
+    heightLabelX + HEIGHT_LABEL_HALF_WIDTH > keepClear.left &&
+    heightLabelX - HEIGHT_LABEL_HALF_WIDTH < keepClear.right &&
+    heightLabelY - heightLabelSize.halfHeight < keepClear.bottom + KEEP_CLEAR_GAP &&
+    heightLabelY + heightLabelSize.halfHeight > keepClear.top
+  ) {
+    heightLabelY = keepClear.bottom + KEEP_CLEAR_GAP + heightLabelSize.halfHeight;
+  }
   const avoidSpots = [
     ...levelSpots,
     {

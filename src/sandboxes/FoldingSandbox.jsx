@@ -423,6 +423,21 @@ const CROSSFADE_MS = 320;
 // browser's own offsetX/Y is unreliable under the card's tilt and scaling, so
 // undo them here: the canvas is a square, so its on-screen bounding box is
 // centered on it, and the only rotation is the card's tilt.
+// An element's box in a canvas's layout pixels (from its on-screen corners,
+// so it holds under the card's tilt and scaling).
+function mapRectOnCanvas(element, canvas) {
+  const rect = element.getBoundingClientRect();
+  const corners = [
+    [rect.left, rect.top],
+    [rect.right, rect.top],
+    [rect.left, rect.bottom],
+    [rect.right, rect.bottom],
+  ].map(([x, y]) => toCanvasLayoutPoint(canvas, x, y));
+  const xs = corners.map(([x]) => x);
+  const ys = corners.map(([, y]) => y);
+  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs), bottom: Math.max(...ys) };
+}
+
 function toCanvasLayoutPoint(canvas, clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
   const card = canvas.closest(".info-card-shell");
@@ -615,6 +630,7 @@ function FoldingSandbox() {
   const lossHistoryRef = useRef([]);
   const tipPointerRef = useRef({ id: null, x: 0, y: 0 });
   const surfaceHitRef = useRef(null);
+  const mapRef = useRef(null);
   const tipTimerRef = useRef(0);
 
   const points = useMemo(
@@ -652,6 +668,8 @@ function FoldingSandbox() {
       planes: latest.planes,
       // The sheet is drawn exactly as big as the input square beside it.
       unitScale: planeCanvasRef.current ? planeCanvasRef.current.offsetWidth / 2 : undefined,
+      // Where the network map sits over this canvas, so labels keep clear of it.
+      keepClear: mapRef.current ? mapRectOnCanvas(mapRef.current, canvas) : null,
     });
   }, []);
 
@@ -1201,7 +1219,7 @@ function FoldingSandbox() {
     >
       {/* Sits in the card's top-left corner, the same distance from the top
           and left edges, outside the centered sandbox layout. */}
-      <div className="fold-sandbox-map">
+      <div ref={mapRef} className="fold-sandbox-map">
         <NetworkDiagram
           model={model}
           selected={safeSelected}
