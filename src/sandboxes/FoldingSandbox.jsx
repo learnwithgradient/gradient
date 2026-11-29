@@ -57,16 +57,25 @@ function getNeuronLabel(selected, outputLayer) {
   return `Layer ${selected.layer + 1} · Neuron ${selected.index + 1}`;
 }
 
+// Segments sit on a 6-column grid so 4 options make 2 rows of 2 and 5 options
+// make a row of 3 over a row of 2, with no empty cells.
+function getSegmentSpan(index, count) {
+  if (count <= 3) return 6 / count;
+  if (count === 5) return index < 3 ? 2 : 3;
+  return count === 4 ? 3 : 2;
+}
+
 function SegmentedControl({ label, options, value, onChange }) {
   return (
     <div className="fold-sandbox-field" role="group" aria-label={label}>
       <span className="fold-sandbox-field-label">{label}</span>
       <div className="fold-sandbox-segments">
-        {options.map((option) => (
+        {options.map((option, index) => (
           <button
             key={option.id}
             type="button"
             className={`fold-sandbox-segment${option.id === value ? " is-active" : ""}`}
+            style={{ gridColumn: `span ${getSegmentSpan(index, options.length)}` }}
             aria-pressed={option.id === value}
             title={option.title}
             onClick={() => onChange(option.id)}
@@ -416,63 +425,15 @@ function FoldingSandbox() {
   const regionsText =
     stats.regions === null ? (activation.creases ? "…" : "Smooth") : stats.regions.toLocaleString();
 
+  // Layout (see README.md): the cause (one neuron's fold) on the left, an
+  // arrow, its effect (the input space) on the right, and every control in a
+  // bottom-aligned rail on the right so nothing sits under the projector rope.
   return (
     <div className="fold-sandbox" role="group" aria-label="Folding space sandbox">
-      <div className="fold-sandbox-controls">
-        <SegmentedControl
-          label="Data"
-          value={datasetId}
-          onChange={setDatasetId}
-          options={DATASET_IDS.map((id) => ({ id, label: DATASETS[id].label }))}
-        />
-        <Stepper label="Layers" value={depth} min={1} max={4} onChange={setDepth} />
-        <Stepper label="Neurons" value={width} min={2} max={8} onChange={setWidth} />
-        <SegmentedControl
-          label="Activation"
-          value={activationId}
-          onChange={setActivationId}
-          options={ACTIVATION_IDS.map((id) => ({
-            id,
-            label: ACTIVATION_SHORT_LABELS[id] ?? ACTIVATIONS[id].label,
-            title: ACTIVATIONS[id].label,
-          }))}
-        />
-        <div className="fold-sandbox-actions">
-          <button type="button" className="fold-sandbox-button is-primary" onClick={handleTrainToggle}>
-            {isTraining ? "Pause" : isFinished ? "Train again" : "Train"}
-          </button>
-          <button
-            type="button"
-            className="fold-sandbox-button"
-            onClick={() => setSeed((current) => current + 1)}
-            title="Start over from new random weights"
-          >
-            Reset
-          </button>
-        </div>
-      </div>
-
       <div className="fold-sandbox-stage" ref={stageRef}>
         <figure className="fold-sandbox-panel">
-          <figcaption className="fold-sandbox-panel-title">
-            <span>Input space</span>
-            <span className="fold-sandbox-legend">
-              <i className="is-crease" /> Creases <i className="is-boundary" /> Boundary
-            </span>
-          </figcaption>
-          <div className="fold-sandbox-canvas-shell">
-            <canvas
-              ref={planeCanvasRef}
-              className="fold-sandbox-canvas"
-              role="img"
-              aria-label="Input space with the network's creases, decision boundary, and data points"
-            />
-          </div>
-        </figure>
-
-        <figure className="fold-sandbox-panel">
-          <figcaption className="fold-sandbox-panel-title">
-            <span>{getNeuronLabel(safeSelected, outputLayer)}</span>
+          <figcaption className="fold-sandbox-panel-head">
+            <span className="fold-sandbox-panel-title">{getNeuronLabel(safeSelected, outputLayer)}</span>
             <span className="fold-sandbox-hint">Drag to rotate</span>
           </figcaption>
           <div className="fold-sandbox-canvas-shell">
@@ -487,35 +448,104 @@ function FoldingSandbox() {
               onPointerCancel={handleSurfacePointerUp}
             />
           </div>
-          {isOutputSelected || activation.isLinear ? (
-            <p className="fold-sandbox-fold-note">
-              {isOutputSelected
-                ? "The boundary is where this sheet crosses zero."
-                : "No activation, so this plane never folds."}
-            </p>
-          ) : (
-            <div className="fold-sandbox-fold">
-              <button type="button" className="fold-sandbox-button" onClick={animateFold}>
-                {foldT > 0.5 ? "Unfold" : "Fold"}
-              </button>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={foldT}
-                aria-label="Fold amount: 0 is before the activation, 1 is after"
-                onChange={(event) => {
-                  cancelAnimationFrame(foldAnimationRef.current);
-                  setFoldT(Number(event.target.value));
-                }}
-              />
-              <span className="fold-sandbox-fold-label">
-                {foldT < 0.02 ? "Before" : foldT > 0.98 ? "After" : "Folding"}
-              </span>
-            </div>
-          )}
+          <div className="fold-sandbox-panel-foot">
+            {isOutputSelected || activation.isLinear ? (
+              <p className="fold-sandbox-fold-note">
+                {isOutputSelected
+                  ? "The boundary is where this sheet crosses zero."
+                  : "No activation, so this plane never folds."}
+              </p>
+            ) : (
+              <div className="fold-sandbox-fold">
+                <button type="button" className="fold-sandbox-button" onClick={animateFold}>
+                  {foldT > 0.5 ? "Unfold" : "Fold"}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={foldT}
+                  aria-label="Fold amount: 0 is before the activation, 1 is after"
+                  onChange={(event) => {
+                    cancelAnimationFrame(foldAnimationRef.current);
+                    setFoldT(Number(event.target.value));
+                  }}
+                />
+                <span className="fold-sandbox-fold-label">
+                  {foldT < 0.02 ? "Before" : foldT > 0.98 ? "After" : "Folding"}
+                </span>
+              </div>
+            )}
+          </div>
         </figure>
+
+        <svg className="fold-sandbox-arrow" viewBox="0 0 40 14" aria-hidden="true">
+          <path d="M2 7 H36 M29 1.5 L37 7 L29 12.5" />
+        </svg>
+
+        <figure className="fold-sandbox-panel">
+          <figcaption className="fold-sandbox-panel-head">
+            <span className="fold-sandbox-panel-title">Input space</span>
+          </figcaption>
+          <div className="fold-sandbox-canvas-shell">
+            <canvas
+              ref={planeCanvasRef}
+              className="fold-sandbox-canvas"
+              role="img"
+              aria-label="Input space with the network's creases, decision boundary, and data points"
+            />
+          </div>
+          <div className="fold-sandbox-panel-foot">
+            <p className="fold-sandbox-legend">
+              <span>
+                <i className="is-crease" /> Crease
+              </span>
+              <span>
+                <i className="is-selected" /> Selected
+              </span>
+              <span>
+                <i className="is-boundary" /> Boundary
+              </span>
+            </p>
+          </div>
+        </figure>
+      </div>
+
+      <div className="fold-sandbox-rail">
+        <SegmentedControl
+          label="Data"
+          value={datasetId}
+          onChange={setDatasetId}
+          options={DATASET_IDS.map((id) => ({ id, label: DATASETS[id].label }))}
+        />
+        <SegmentedControl
+          label="Activation"
+          value={activationId}
+          onChange={setActivationId}
+          options={ACTIVATION_IDS.map((id) => ({
+            id,
+            label: ACTIVATION_SHORT_LABELS[id] ?? ACTIVATIONS[id].label,
+            title: ACTIVATIONS[id].label,
+          }))}
+        />
+        <div className="fold-sandbox-rail-row">
+          <Stepper label="Layers" value={depth} min={1} max={4} onChange={setDepth} />
+          <Stepper label="Neurons" value={width} min={2} max={8} onChange={setWidth} />
+        </div>
+        <div className="fold-sandbox-actions">
+          <button type="button" className="fold-sandbox-button is-primary" onClick={handleTrainToggle}>
+            {isTraining ? "Pause" : isFinished ? "Train again" : "Train"}
+          </button>
+          <button
+            type="button"
+            className="fold-sandbox-button"
+            onClick={() => setSeed((current) => current + 1)}
+            title="Start over from new random weights"
+          >
+            Reset
+          </button>
+        </div>
       </div>
 
       <div className="fold-sandbox-footer">
