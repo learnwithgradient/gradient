@@ -145,6 +145,40 @@ function buildPlaceholderPlaylist(lesson, nextLesson) {
   return entries;
 }
 
+function getYouTubeId(src) {
+  const match = /\/embed\/([\w-]{6,})/.exec(src) ?? /[?&]v=([\w-]{6,})/.exec(src);
+  return match ? match[1] : null;
+}
+
+// The video's own thumbnail, shown the moment a lecture opens so it never
+// starts on a black screen while YouTube's player loads over it. Falls back
+// to the smaller thumbnail when there's no full-resolution one (YouTube then
+// serves a 120px placeholder).
+function YouTubePoster({ videoId }) {
+  const [quality, setQuality] = useState("maxresdefault");
+
+  useEffect(() => {
+    setQuality("maxresdefault");
+  }, [videoId]);
+
+  if (!videoId) return null;
+
+  const useFallback = () => setQuality((current) => (current === "maxresdefault" ? "hqdefault" : current));
+
+  return (
+    <img
+      className="lesson-card-player-poster"
+      src={`https://i.ytimg.com/vi/${videoId}/${quality}.jpg`}
+      alt=""
+      aria-hidden="true"
+      onError={useFallback}
+      onLoad={(event) => {
+        if (event.currentTarget.naturalWidth <= 120) useFallback();
+      }}
+    />
+  );
+}
+
 // enablejsapi lets the embedded player post its state (playing, ended, ...) to this page.
 function withYouTubeJsApi(src) {
   if (src.includes("enablejsapi=")) return src;
@@ -319,6 +353,7 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
   return (
     <div className="lesson-card-video-screen">
       <div className={playerShellClassName}>
+        <YouTubePoster videoId={getYouTubeId(entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC)} />
         <iframe
           key={`${entry.id}-${entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC}`}
           ref={lectureFrameRef}
