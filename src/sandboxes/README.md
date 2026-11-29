@@ -63,6 +63,13 @@ with as few moving parts as possible.
   square on the right". Name the classes "Class 1" and "Class 2", written in
   their own colors.
 
+## Math is typeset like LaTeX
+
+- Axis labels and other math ($x_1$, $x_2$, 0) use KaTeX's fonts the way
+  LaTeX sets them: italic math letters, smaller lowered subscripts.
+- Center a label as a whole, subscript included, by its ink
+  (`layoutMathLabel` in `foldRender.js`).
+
 ## Direction carries meaning
 
 - We read left to right, so **causes go on the left and effects on the
