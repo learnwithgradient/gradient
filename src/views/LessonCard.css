@@ -208,6 +208,14 @@
   text-overflow: ellipsis;
 }
 
+/* In fullscreen the content is scaled, not reflowed, so the plan column and
+   the toggle slide out to the card's left edge by the spare space InfoCard
+   reports (0 in card mode). The lesson content stays centered in what's left. */
+.lesson-card-plan-pane,
+.lesson-card-divider {
+  translate: calc(-1 * var(--info-card-extra-x, 0px)) 0;
+}
+
 .lesson-card-divider {
   width: 1px;
   height: calc(100% - (var(--lesson-card-divider-y-inset) * 2));
@@ -245,7 +253,7 @@
 }
 
 .lesson-card-split.is-plan-collapsed .lesson-card-divider {
-  transform: translateX(calc((var(--info-card-padding) + 1px) * -1));
+  transform: translateX(calc((var(--info-card-padding-resolved) + 1px) * -1));
 }
 
 .lesson-card-split.is-plan-collapsed .lesson-card-divider::before,
@@ -259,7 +267,7 @@
   left: 0;
   top: calc(
     var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) -
-      var(--info-card-padding) + var(--lesson-card-toggle-bleed-compensation)
+      var(--info-card-padding-resolved) + var(--lesson-card-toggle-bleed-compensation)
   );
   width: var(--lesson-card-toggle-size);
   height: var(--lesson-card-toggle-size);
@@ -272,6 +280,7 @@
   overflow: hidden;
   z-index: 101;
   box-shadow: var(--underlay-shadow-sm);
+  translate: calc(-1 * var(--info-card-extra-x, 0px)) calc(-1 * var(--info-card-extra-y, 0px));
   opacity: 0;
   pointer-events: none;
   transition:
@@ -300,7 +309,7 @@
 .lesson-card-split.is-plan-collapsed .lesson-card-plan-toggle {
   left: calc(
     var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) -
-      var(--info-card-padding) - 1px + var(--lesson-card-toggle-bleed-compensation)
+      var(--info-card-padding-resolved) - 1px + var(--lesson-card-toggle-bleed-compensation)
   );
 }
 
@@ -368,6 +377,9 @@
   border-radius: 0.4rem;
   background: #0b0a09;
   overflow: hidden;
+  /* In fullscreen the screen grows out to the card's edges (by the spare
+     space InfoCard reports), so the video uses the whole width. */
+  margin: calc(-1 * var(--info-card-extra-y, 0px)) calc(-1 * var(--info-card-extra-x, 0px));
 }
 
 .lesson-card-video-label {
@@ -559,6 +571,6 @@
   }
 
   .lesson-card-split {
-    column-gap: var(--info-card-padding);
+    column-gap: var(--info-card-padding-resolved);
   }
 }

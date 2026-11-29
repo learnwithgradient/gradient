@@ -187,22 +187,26 @@ function InfoCard({
 
   // Card content is laid out once at the card-mode size and scaled as a whole to
   // fit the card's current size, so fullscreen shows the same arrangement
-  // (same line breaks, same positions) only bigger, and the transition is a
-  // single smooth zoom.
+  // (same line breaks) only bigger, and the transition is a single smooth zoom.
+  // When the card's shape differs from the layout's (fullscreen is wider), the
+  // spare space on each side, in layout pixels, is exposed as
+  // --info-card-extra-x / -y so edge-anchored pieces (a sidebar, a corner
+  // control) can translate out to the card's edges.
   useEffect(() => {
     const shell = shellRef.current;
     const content = contentRef.current;
     if (!shell || !content || typeof ResizeObserver === "undefined") return undefined;
 
     const observer = new ResizeObserver(() => {
-      const scale = Math.min(
-        shell.clientWidth / Math.max(1, content.offsetWidth),
-        shell.clientHeight / Math.max(1, content.offsetHeight)
-      );
-      content.style.setProperty(
-        "--info-card-content-scale",
-        Math.abs(scale - 1) < 0.002 ? "1" : String(scale)
-      );
+      const baseWidth = Math.max(1, content.offsetWidth);
+      const baseHeight = Math.max(1, content.offsetHeight);
+      let scale = Math.min(shell.clientWidth / baseWidth, shell.clientHeight / baseHeight);
+      if (Math.abs(scale - 1) < 0.002) scale = 1;
+      const extraX = Math.max(0, (shell.clientWidth / scale - baseWidth) / 2);
+      const extraY = Math.max(0, (shell.clientHeight / scale - baseHeight) / 2);
+      content.style.setProperty("--info-card-content-scale", String(scale));
+      content.style.setProperty("--info-card-extra-x", `${extraX < 0.5 ? 0 : extraX}px`);
+      content.style.setProperty("--info-card-extra-y", `${extraY < 0.5 ? 0 : extraY}px`);
     });
     observer.observe(shell);
     observer.observe(content);
