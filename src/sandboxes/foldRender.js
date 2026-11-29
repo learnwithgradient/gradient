@@ -3,6 +3,7 @@ import { ACTIVATIONS, evaluateGrid, getNeuronInput, sigmoid, zeroContour } from 
 // Fallbacks only: the real values are the site's color tokens in
 // Navbar.css (:root), read by siteColors() below.
 export const FOLD_COLORS = {
+  font: "sans-serif",
   ink: "#1f1c18",
   paper: "#f7f3ea",
   classA: "#d99a1e",
@@ -21,6 +22,7 @@ export function siteColors() {
     classA: read("--class-a", FOLD_COLORS.classA),
     classB: read("--class-b", FOLD_COLORS.classB),
     highlight: read("--highlight", FOLD_COLORS.highlight),
+    font: read("--font-body", "sans-serif"),
   };
 }
 
@@ -74,6 +76,12 @@ const POINT_STROKE_WIDTH = 1.1;
 // line inside a view looks heavier than the view's own border.
 const BOUNDARY_WIDTH = FRAME_WIDTH;
 const CREASE_WIDTH = FRAME_WIDTH;
+// Axis labels and arrows in the 3D view.
+const AXIS_INK = "rgba(31, 28, 24, 0.7)";
+const AXIS_WIDTH = 1.2;
+const AXIS_HEAD = 5;
+const AXIS_OFFSET = 0.2; // how far outside the sheet's edge, in sheet units
+const ZERO_LABEL_GAP = 12; // layout pixels outside the zero plane's corner
 // Other neurons' creases are thin and dashed; the selected one is solid cyan.
 const OTHER_CREASE_DASH = [4, 3];
 // Surface cells per grid square; the sheet's grid lines land on cell edges.
@@ -318,7 +326,7 @@ function shade(rgb, brightness) {
 // its activation, so the part below zero visibly folds flat.
 export function drawNeuronSurface(
   canvas,
-  { model, points, extent, selected, foldT, yaw, elevation, palette, unitScale }
+  { model, points, extent, selected, foldT, yaw, elevation, palette, unitScale, zeroPlane = 0 }
 ) {
   const colors = resolvePalette(palette);
   const { ctx, width, height } = prepareCanvas(canvas);
@@ -398,6 +406,21 @@ export function drawNeuronSurface(
 
   const hitPath = new Path2D();
   const frameEdges = [];
+  // The zero plane splits the drawing in two: everything below it is drawn
+  // first, then the plane, then everything on or above it. (The camera always
+  // looks from above, so that order is right.) Shown solid, the plane hides
+  // what's under it; otherwise it's a faint outline.
+  const isBelow = (v) => v.h < -1e-9;
+  // The pieces of a polyline on one side of the zero plane.
+  const traceSide = (points, below) => {
+    for (let k = 0; k < points.length - 1; k += 1) {
+      const a = points[k];
+      const b = points[k + 1];
+      if ((isBelow(a) || isBelow(b)) !== below) continue;
+      ctx.moveTo(a.sx, a.sy);
+      ctx.lineTo(b.sx, b.sy);
+    }
+  };
 
   for (let row = 0; row < n - 1; row += 1) {
     for (let col = 0; col < n - 1; col += 1) {
@@ -431,8 +454,9 @@ export function drawNeuronSurface(
 
       items.push({
         depth,
-        draw() {
+        draw(below) {
           pieces.forEach(({ points, fill }) => {
+            if (points.some(isBelow) !== below) return;
             ctx.beginPath();
             tracePolyline(points);
             ctx.closePath();
@@ -447,31 +471,13 @@ export function drawNeuronSurface(
           ctx.strokeStyle = GRID_STROKE;
           ctx.lineWidth = GRID_WIDTH;
           ctx.beginPath();
-          if (col > 0 && col % SURFACE_CELLS_PER_GRID === 0) tracePolyline(edgePath(corners[0], corners[3]));
-          if (row > 0 && row % SURFACE_CELLS_PER_GRID === 0) tracePolyline(edgePath(corners[0], corners[1]));
+          if (col > 0 && col % SURFACE_CELLS_PER_GRID === 0) traceSide(edgePath(corners[0], corners[3]), below);
+          if (row > 0 && row % SURFACE_CELLS_PER_GRID === 0) traceSide(edgePath(corners[0], corners[1]), below);
           ctx.stroke();
         },
       });
     }
   }
-
-  // The zero plane, drawn under the sheet.
-  const floor = [
-    [-1, -1],
-    [1, -1],
-    [1, 1],
-    [-1, 1],
-  ].map(([x, y]) => project(x, y, 0));
-  ctx.beginPath();
-  floor.forEach(([sx, sy], k) => (k === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy)));
-  ctx.closePath();
-  ctx.fillStyle = "rgba(31, 28, 24, 0.05)";
-  ctx.fill();
-  ctx.setLineDash([4, 4]);
-  ctx.strokeStyle = "rgba(31, 28, 24, 0.35)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.setLineDash([]);
 
   // Drop lines from the sheet's corners to the zero plane make heights readable.
   [
@@ -487,7 +493,8 @@ export function drawNeuronSurface(
     const [sx, sy] = project(x, y, h);
     items.push({
       depth: depth + 0.001,
-      draw() {
+      draw(below) {
+        if (h < -1e-9 !== below) return;
         ctx.setLineDash([3, 3]);
         ctx.strokeStyle = "rgba(31, 28, 24, 0.45)";
         ctx.lineWidth = 1;
@@ -499,28 +506,7 @@ export function drawNeuronSurface(
       },
     });
   });
-
   items.sort((a, b) => b.depth - a.depth);
-  items.forEach((item) => item.draw());
-
-  // The sheet's outer edge (the plot's frame), as one continuous line on top
-  // of the cells so neighbouring cells can't nibble at it.
-  ctx.strokeStyle = colors.ink;
-  ctx.lineWidth = FRAME_WIDTH;
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  frameEdges.forEach(tracePolyline);
-  ctx.stroke();
-
-  // The crease: where this neuron's input is exactly zero. With no activation
-  // nothing folds there, so only the output's zero line (the boundary) is drawn.
-  const creaseHeight = (isOutput ? 0 : heightOf(0)) * heightScale;
-  const crease =
-    isOutput || !activation.isLinear ? zeroContour(raw, n, 1, layer.fanOut, selected.index) : [];
-  ctx.strokeStyle = isOutput ? colors.ink : colors.highlight;
-  ctx.lineWidth = isOutput ? BOUNDARY_WIDTH : CREASE_WIDTH;
-  strokeContour(ctx, crease, (x, y) => project(x, y, creaseHeight));
 
   // The same data points as the input space, painted onto the sheet. Each dot
   // is a circle of one fixed size lying flat against the sheet at its point
@@ -532,10 +518,11 @@ export function drawNeuronSurface(
     heightOf(getNeuronInput(model, x * extent, y * extent, selected.layer, selected.index)) *
     heightScale;
   const slopeStep = dotRadius * 0.5;
-  points.forEach((point) => {
+  const drawDots = (below) => points.forEach((point) => {
     const cx = point.x / extent;
     const cy = point.y / extent;
     const ch = sheetHeight(cx, cy);
+    if (ch < -1e-9 !== below) return;
     const hx = (sheetHeight(cx + slopeStep, cy) - sheetHeight(cx - slopeStep, cy)) / (2 * slopeStep);
     const hy = (sheetHeight(cx, cy + slopeStep) - sheetHeight(cx, cy - slopeStep)) / (2 * slopeStep);
     // Two perpendicular unit vectors in the tangent plane: u follows the x
@@ -563,11 +550,112 @@ export function drawNeuronSurface(
     ctx.stroke();
   });
 
+
+  // The crease: where this neuron's input is exactly zero. With no activation
+  // nothing folds there, so only the output's zero line (the boundary) is drawn.
+  const creaseHeight = (isOutput ? 0 : heightOf(0)) * heightScale;
+  const crease =
+    isOutput || !activation.isLinear ? zeroContour(raw, n, 1, layer.fanOut, selected.index) : [];
+
+  const drawSide = (below) => {
+    items.forEach((item) => item.draw(below));
+    // The sheet's outer edge (the plot's frame), on top of the cells so
+    // neighbouring cells can't nibble at it.
+    ctx.strokeStyle = colors.ink;
+    ctx.lineWidth = FRAME_WIDTH;
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    frameEdges.forEach((edge) => traceSide(edge, below));
+    ctx.stroke();
+    if (creaseHeight < -1e-9 === below) {
+      ctx.strokeStyle = isOutput ? colors.ink : colors.highlight;
+      ctx.lineWidth = isOutput ? BOUNDARY_WIDTH : CREASE_WIDTH;
+      strokeContour(ctx, crease, (x, y) => project(x, y, creaseHeight));
+    }
+    drawDots(below);
+  };
+
+  drawSide(true);
+
+  // The zero plane: a faint outline, or a solid gray plane when it's shown.
+  const floor = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([x, y]) => project(x, y, 0));
+  ctx.beginPath();
+  floor.forEach(([sx, sy], k) => (k === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy)));
+  ctx.closePath();
+  ctx.fillStyle = `rgba(31, 28, 24, ${0.05 + 0.4 * zeroPlane})`;
+  ctx.fill();
+  ctx.setLineDash([4, 4]);
+  ctx.strokeStyle = "rgba(31, 28, 24, 0.35)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Axis labels, matching the input square's: x₁ along the front edge and x₂
+  // along the left edge, each with an arrow pointing the way it grows. They lie
+  // on the zero plane, so they turn with the sheet and hide behind any part of
+  // it that's above them.
+  ctx.font = `600 12px ${colors.font}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = AXIS_INK;
+  ctx.strokeStyle = AXIS_INK;
+  ctx.lineWidth = AXIS_WIDTH;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const out = 1 + AXIS_OFFSET;
+  const drawAxis = (label, at, from, to) => {
+    const [ax, ay] = project(from[0], from[1], 0);
+    const [bx, by] = project(to[0], to[1], 0);
+    const angle = Math.atan2(by - ay, bx - ax);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(bx, by);
+    [-1, 1].forEach((side) => {
+      ctx.moveTo(bx, by);
+      ctx.lineTo(
+        bx - AXIS_HEAD * Math.cos(angle + side * 0.5),
+        by - AXIS_HEAD * Math.sin(angle + side * 0.5)
+      );
+    });
+    ctx.stroke();
+    const [lx, ly] = project(at[0], at[1], 0);
+    ctx.fillText(label, lx, ly);
+  };
+  drawAxis("x₁", [-0.3, -out], [-0.12, -out], [0.3, -out]);
+  drawAxis("x₂", [-out, -0.3], [-out, -0.12], [-out, 0.3]);
+
+  drawSide(false);
+
+  // The 0 stays on top: it's something to double-click.
+  // 0 marks the zero plane's height, just outside its back-right corner
+  // (away from the x₁ and x₂ edges, so it isn't read as their origin).
+  const [ccx, ccy] = project(0, 0, 0);
+  const [zx, zy] = project(1, 1, 0);
+  const zLength = Math.hypot(zx - ccx, zy - ccy) || 1;
+  const zeroX = zx + ((zx - ccx) / zLength) * ZERO_LABEL_GAP;
+  const zeroY = zy + ((zy - ccy) / zLength) * ZERO_LABEL_GAP;
+  ctx.font = `600 12px ${colors.font}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = AXIS_INK;
+  ctx.fillText("0", zeroX, zeroY);
+  const zeroHalfWidth = ctx.measureText("0").width / 2 + 6;
+  const zeroHalfHeight = 11;
+
   // Lets the caller tell whether a point (in layout pixels within the canvas)
   // is over the drawn sheet itself rather than the empty space around it.
   const scaleX = canvas.width / width;
   const scaleY = canvas.height / height;
   return {
+    // Whether a point is over the "0" label (with a little room around it).
+    isOverZeroLabel: (x, y) =>
+      Math.abs(x - zeroX) <= zeroHalfWidth && Math.abs(y - zeroY) <= zeroHalfHeight,
     isOverSheet: (x, y) => {
       ctx.save();
       ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);

@@ -113,10 +113,12 @@
      when it's turned to its widest. */
   --fold-surface-width-ratio: 1.45;
   --fold-surface-height-ratio: 1.62;
+  /* Room left of the input square for its x₂ label. */
+  --fold-axis-room: 20px;
   --fold-panel-size: min(
     26rem,
     calc(
-      (100cqw - var(--fold-arrow-width) - 2 * var(--fold-stage-gap)) /
+      (100cqw - var(--fold-arrow-width) - 2 * var(--fold-stage-gap) - var(--fold-axis-room)) /
         (1 + var(--fold-surface-width-ratio))
     ),
     calc(100cqh / var(--fold-surface-height-ratio))
@@ -141,6 +143,10 @@
   width: calc(var(--fold-panel-size) * var(--fold-surface-width-ratio));
 }
 
+.fold-sandbox-panel:not(.is-surface) {
+  margin-left: var(--fold-axis-room);
+}
+
 .fold-sandbox-canvas-shell {
   position: relative;
   width: 100%;
@@ -157,6 +163,53 @@
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Axis labels around the input square: x₁ under it pointing right, x₂ to its
+   left pointing up. Same look as the 3D view's axis labels. */
+.fold-sandbox-axis {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: rgba(31, 28, 24, 0.7);
+  pointer-events: none;
+}
+
+.fold-sandbox-axis svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.fold-sandbox-axis.is-x1 {
+  top: calc(100% + 9px);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.fold-sandbox-axis.is-x1 svg {
+  width: 28px;
+  height: 10px;
+}
+
+.fold-sandbox-axis.is-x2 {
+  right: calc(100% + 9px);
+  top: 50%;
+  translate: 0 -50%;
+  flex-direction: column;
+}
+
+.fold-sandbox-axis.is-x2 svg {
+  width: 10px;
+  height: 28px;
 }
 
 /* Holds the previous picture for a crossfade; never takes the pointer. */

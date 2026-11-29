@@ -302,6 +302,8 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
 
 const TOOLTIP_FADE_MS = 160;
 
+const ZERO_PLANE_FADE_MS = 420;
+
 const CROSSFADE_MS = 320;
 
 // Where a screen point falls on a canvas, in the canvas's layout pixels. The
@@ -414,6 +416,8 @@ function FoldingSandbox() {
   const [isTraining, setIsTraining] = useState(true);
   const [selected, setSelected] = useState({ layer: 0, index: 0 });
   const [foldT, setFoldT] = useState(1);
+  // How solid the zero plane in the 3D view is (0 = faint outline, 1 = shown).
+  const [zeroPlane, setZeroPlane] = useState(0);
   // Bumped while training so the network map redraws with the new weights.
   const [, setTrainingFrame] = useState(0);
   const [tip, setTip] = useState(null);
@@ -434,6 +438,7 @@ function FoldingSandbox() {
   const viewRef = useRef({ yaw: -0.22, elevation: 0.62 });
   const dragRef = useRef(null);
   const foldAnimationRef = useRef(0);
+  const zeroPlaneAnimationRef = useRef(0);
   const lossHistoryRef = useRef([]);
   const tipPointerRef = useRef({ id: null, x: 0, y: 0 });
   const surfaceHitRef = useRef(null);
@@ -457,7 +462,7 @@ function FoldingSandbox() {
       : { layer: 0, index: 0 };
 
   const latestRef = useRef({});
-  latestRef.current = { model, points, selected: safeSelected, foldT };
+  latestRef.current = { model, points, selected: safeSelected, foldT, zeroPlane };
 
   const drawSurface = useCallback(() => {
     const canvas = surfaceCanvasRef.current;
@@ -471,6 +476,7 @@ function FoldingSandbox() {
       foldT: latest.foldT,
       yaw: viewRef.current.yaw,
       elevation: viewRef.current.elevation,
+      zeroPlane: latest.zeroPlane,
       // The sheet is drawn exactly as big as the input square beside it.
       unitScale: planeCanvasRef.current ? planeCanvasRef.current.offsetWidth / 2 : undefined,
     });
@@ -557,7 +563,7 @@ function FoldingSandbox() {
     if (isTraining) return;
     drawPlane();
     drawSurface();
-  }, [isTraining, safeSelected, foldT, model, points, drawPlane, drawSurface]);
+  }, [isTraining, safeSelected, foldT, zeroPlane, model, points, drawPlane, drawSurface]);
 
   // The sandbox has one fixed layout (SANDBOX_WIDTH x SANDBOX_HEIGHT) that is
   // scaled as a whole to fit the card, so card and fullscreen show the same
@@ -591,6 +597,7 @@ function FoldingSandbox() {
   useEffect(
     () => () => {
       cancelAnimationFrame(foldAnimationRef.current);
+      cancelAnimationFrame(zeroPlaneAnimationRef.current);
       window.clearTimeout(tipTimerRef.current);
     },
     []
@@ -612,6 +619,21 @@ function FoldingSandbox() {
       if (progress < 1) foldAnimationRef.current = requestAnimationFrame(step);
     };
     foldAnimationRef.current = requestAnimationFrame(step);
+  };
+
+  // Double-clicking the 0 in the 3D view fades the zero plane in or out.
+  const toggleZeroPlane = () => {
+    cancelAnimationFrame(zeroPlaneAnimationRef.current);
+    const from = zeroPlane;
+    const to = zeroPlane > 0.5 ? 0 : 1;
+    const start = performance.now();
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / ZERO_PLANE_FADE_MS);
+      const eased = progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2;
+      setZeroPlane(from + (to - from) * eased);
+      if (progress < 1) zeroPlaneAnimationRef.current = requestAnimationFrame(step);
+    };
+    zeroPlaneAnimationRef.current = requestAnimationFrame(step);
   };
 
   // ── Tooltips: one shared tooltip, shown a beat after the pointer settles on
@@ -650,10 +672,11 @@ function FoldingSandbox() {
     const target = event.target instanceof Element ? event.target.closest("[data-tip]") : null;
     let id = target ? target.getAttribute("data-tip") : null;
     // The 3D view's canvas is larger than the sheet drawn on it; only the sheet
-    // itself shows the tooltip.
+    // itself (and the 0 beside it) shows a tooltip.
     if (id === "surface") {
       const [x, y] = toCanvasLayoutPoint(target, event.clientX, event.clientY);
-      if (!surfaceHitRef.current?.isOverSheet(x, y)) id = null;
+      if (surfaceHitRef.current?.isOverZeroLabel(x, y)) id = "zero";
+      else if (!surfaceHitRef.current?.isOverSheet(x, y)) id = null;
     }
     const pointer = tipPointerRef.current;
     pointer.x = event.clientX;
@@ -690,6 +713,14 @@ function FoldingSandbox() {
     const [x, y] = toCanvasLayoutPoint(event.currentTarget, event.clientX, event.clientY);
     return Boolean(surfaceHitRef.current?.isOverSheet(x, y));
   };
+  const isOnZeroLabel = (event) => {
+    const [x, y] = toCanvasLayoutPoint(event.currentTarget, event.clientX, event.clientY);
+    return Boolean(surfaceHitRef.current?.isOverZeroLabel(x, y));
+  };
+  const surfaceCursor = (event) => {
+    if (isOnZeroLabel(event)) return "pointer";
+    return isOnSheet(event) ? "grab" : "";
+  };
 
   const handleSurfacePointerDown = (event) => {
     hideTip();
@@ -702,7 +733,7 @@ function FoldingSandbox() {
   const handleSurfacePointerMove = (event) => {
     const drag = dragRef.current;
     if (!drag) {
-      event.currentTarget.style.cursor = isOnSheet(event) ? "grab" : "";
+      event.currentTarget.style.cursor = surfaceCursor(event);
       return;
     }
     viewRef.current = {
@@ -714,7 +745,7 @@ function FoldingSandbox() {
 
   const handleSurfacePointerUp = (event) => {
     dragRef.current = null;
-    event.currentTarget.style.cursor = isOnSheet(event) ? "grab" : "";
+    event.currentTarget.style.cursor = surfaceCursor(event);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -757,6 +788,13 @@ function FoldingSandbox() {
           : "\n\nYou can drag to turn it around.";
         return { title: neuronLabel, body: `${body}${gestures}` };
       }
+      case "zero":
+        return {
+          title: "Zero",
+          body: `This is the zero level. Wherever the sheet is above it, the value is positive, and wherever it's below, the value is negative.\n\nYou can double-click the 0 to ${
+            zeroPlane > 0.5 ? "hide" : "show"
+          } the zero level as a flat plane.`,
+        };
       case "arrow":
         return {
           body: "Each neuron folds its sheet on the left, and together those folds decide how the network splits the square on the right.",
@@ -869,10 +907,18 @@ function FoldingSandbox() {
               onPointerUp={handleSurfacePointerUp}
               onPointerCancel={handleSurfacePointerUp}
               onMouseDown={(event) => {
-                // Keep a double-click on the sheet from also toggling fullscreen.
-                if (event.detail >= 2 && isOnSheet(event)) event.stopPropagation();
+                // Keep a double-click on the sheet or the 0 from also toggling
+                // fullscreen.
+                if (event.detail >= 2 && (isOnSheet(event) || isOnZeroLabel(event))) {
+                  event.stopPropagation();
+                }
               }}
               onDoubleClick={(event) => {
+                if (isOnZeroLabel(event)) {
+                  event.stopPropagation();
+                  toggleZeroPlane();
+                  return;
+                }
                 if (!isOnSheet(event)) return;
                 event.stopPropagation();
                 if (canFold) animateFold();
@@ -902,6 +948,19 @@ function FoldingSandbox() {
               data-tip="input-space"
             />
             <canvas ref={planeFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
+            {/* Axis labels, each with an arrow pointing the way it grows. */}
+            <span className="fold-sandbox-axis is-x1" aria-hidden="true">
+              x₁
+              <svg viewBox="0 0 28 10">
+                <path d="M1 5 H26 M21.5 1.5 L26 5 L21.5 8.5" />
+              </svg>
+            </span>
+            <span className="fold-sandbox-axis is-x2" aria-hidden="true">
+              <svg viewBox="0 0 10 28">
+                <path d="M5 27 V2 M1.5 6.5 L5 2 L8.5 6.5" />
+              </svg>
+              x₂
+            </span>
           </div>
         </figure>
       </div>
