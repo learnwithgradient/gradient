@@ -1,349 +1,820 @@
 "use client";
 
 // Dev page for choosing how learners set a real network's weights and biases
-// by hand in Hands-On 2. Every option shows the same moment: Layer 2,
-// Neuron 1 is picked, and it adds up two Layer 1 neurons (h₁ and h₂), each
-// times its weight, plus its bias, then passes the total through ReLU. The
-// pictures are static mockups in the site's colors; each says how it works.
+// by hand in Hands-On 2. Each option is a working prototype, shown inside a
+// replica of the sandbox it's for: the card, the network map in its corner,
+// the picked neuron's graph, the number line with the accuracy, and the real
+// control bar (Data, Activation, Layers and Neurons all work). Every neuron
+// adds up its inputs, each times its weight, plus its bias, then passes the
+// total through the activation. Everything starts at zero.
 
-import React from "react";
+import React, { useMemo, useRef, useState } from "react";
 import katex from "katex";
 import "katex/dist/katex.min.css";
-
-// The neuron every mockup shows.
-const W1 = 0.8;
-const W2 = -0.7;
-const BIAS = -0.25;
-const h1 = (x) => Math.max(0, 1.2 * (x + 0.45));
-const h2 = (x) => Math.max(0, -1.1 * (x - 0.35));
-const z = (x) => W1 * h1(x) + W2 * h2(x) + BIAS;
-const relu = (v) => Math.max(0, v);
+import { ACTIVATIONS, ACTIVATION_IDS, LINE_DATASETS, LINE_DATASET_IDS, createRng } from "../../../src/sandboxes/foldNet";
+import { ChoiceGroup, Stepper } from "../../../src/sandboxes/sandboxUI";
 
 const EXTENT = 1.2;
-const RANGE = 1.8;
+const RANGE = 2;
+const SAMPLES = 161;
+const XS = Array.from({ length: SAMPLES }, (_, k) => -EXTENT + (k / (SAMPLES - 1)) * 2 * EXTENT);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const fmt = (v) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(2)}`;
+const signColor = (v) => (v < 0 ? "var(--negative)" : "var(--positive)");
+const SHORT = { leaky: "Leaky" };
+const HEIGHT_TEX = {
+  relu: "\\mathrm{ReLU}(z)",
+  leaky: "\\mathrm{LeakyReLU}(z)",
+  tanh: "\\tanh(z)",
+  sigmoid: "\\sigma(z)",
+  gelu: "\\mathrm{GELU}(z)",
+  silu: "\\mathrm{SiLU}(z)",
+  none: "z",
+};
+
+// ── A real, fully connected network whose weights are set by hand ──
+
+// One layer per hidden width, then the output. W[i][j]: neuron i's weight on
+// input j. Everything starts at zero.
+function emptyNet(widths) {
+  const sizes = [1, ...widths, 1];
+  return sizes.slice(1).map((fanOut, l) => ({
+    W: Array.from({ length: fanOut }, () => Array(sizes[l]).fill(0)),
+    b: Array(fanOut).fill(0),
+  }));
+}
+
+// The same network with new widths, keeping every weight that still fits.
+function resized(net, widths) {
+  const next = emptyNet(widths);
+  next.forEach((layer, l) => {
+    const old = l === next.length - 1 ? net[net.length - 1] : net[l];
+    if (!old) return;
+    layer.W.forEach((row, i) =>
+      row.forEach((_, j) => {
+        if (old.W[i] && old.W[i][j] !== undefined) row[j] = old.W[i][j];
+      })
+    );
+    layer.b.forEach((_, i) => {
+      if (old.b[i] !== undefined) layer.b[i] = old.b[i];
+    });
+  });
+  return next;
+}
+
+// Every neuron's total (z) and output (a) at x.
+function forward(net, act, x) {
+  let input = [x];
+  return net.map((layer, l) => {
+    const isOutput = l === net.length - 1;
+    const z = layer.W.map((row, i) => row.reduce((sum, w, j) => sum + w * input[j], layer.b[i]));
+    const a = isOutput ? z : z.map(act);
+    input = a;
+    return { z, a };
+  });
+}
+
+function useNet() {
+  const [widths, setWidths] = useState([2]);
+  const [net, setNet] = useState(() => emptyNet([2]));
+  const [activationId, setActivationId] = useState("relu");
+  const [datasetId, setDatasetId] = useState("middle");
+  const [picked, setPicked] = useState({ l: 0, i: 0 });
+  const [lit, setLit] = useState(null);
+  const act = ACTIVATIONS[activationId].fn;
+  const points = useMemo(
+    () => LINE_DATASETS[datasetId].generate(createRng(7 + LINE_DATASET_IDS.indexOf(datasetId))),
+    [datasetId]
+  );
+  const table = useMemo(() => XS.map((x) => forward(net, act, x)), [net, act]);
+  const outputLayer = net.length - 1;
+  const safe = picked.l <= outputLayer && picked.i < net[picked.l].b.length ? picked : { l: 0, i: 0 };
+  const isOutput = safe.l === outputLayer;
+  const layer = net[safe.l];
+
+  // The picked neuron's inputs as sampled curves: x₁, or the layer before's outputs.
+  const inputs = layer.W[safe.i].map((w, j) => ({
+    j,
+    key: `${safe.l}-${safe.i}-${j}`,
+    weight: w,
+    label: safe.l === 0 ? "x_1" : `h_{${j + 1}}`,
+    values: XS.map((x, k) => (safe.l === 0 ? x : table[k][safe.l - 1].a[j])),
+  }));
+  const zValues = table.map((row) => row[safe.l].z[safe.i]);
+  const outputAt = (x) => forward(net, act, x)[outputLayer].z[0];
+  const accuracy = points.filter((p) => (outputAt(p.x) > 0 ? 1 : 0) === p.label).length / points.length;
+
+  const edit = (l, i, change) =>
+    setNet((current) =>
+      current.map((target, ll) => {
+        if (ll !== l) return target;
+        const copy = { W: target.W.map((row) => row.slice()), b: target.b.slice() };
+        change(copy);
+        return copy;
+      })
+    );
+  const setWeightAt = (l, i, j, value) => edit(l, i, (target) => (target.W[i][j] = clamp(value, -6, 6)));
+  const setBiasAt = (l, i, value) => edit(l, i, (target) => (target.b[i] = clamp(value, -RANGE, RANGE)));
+
+  return {
+    net,
+    widths,
+    picked: safe,
+    setPicked,
+    lit,
+    setLit,
+    activationId,
+    setActivationId,
+    datasetId,
+    setDatasetId,
+    act,
+    points,
+    isOutput,
+    name: isOutput ? "Output" : `Layer ${safe.l + 1}, Neuron ${safe.i + 1}`,
+    inputs,
+    bias: layer.b[safe.i],
+    zValues,
+    outputAt,
+    accuracy,
+    setWeight: (j, value) => setWeightAt(safe.l, safe.i, j, value),
+    setBias: (value) => setBiasAt(safe.l, safe.i, value),
+    setWeightAt,
+    setBiasAt,
+    setDepth: (depth) => {
+      const next = Array.from({ length: depth }, (_, k) => widths[k] ?? widths[widths.length - 1]);
+      setWidths(next);
+      setNet((current) => resized(current, next));
+    },
+    setWidth: (width) => {
+      const next = widths.map(() => width);
+      setWidths(next);
+      setNet((current) => resized(current, next));
+    },
+    reset: () => setNet(emptyNet(widths)),
+  };
+}
+
+// ── Drawing ──
+
+const toX = (x, size) => 2 + ((x + EXTENT) / (2 * EXTENT)) * (size - 4);
+const toY = (v, size) => size / 2 - (v / RANGE) * (size / 2 - 12);
+const fromY = (py, size) => ((size / 2 - py) / (size / 2 - 12)) * RANGE;
+const sampleIndex = (x) => Math.round(((x + EXTENT) / (2 * EXTENT)) * (SAMPLES - 1));
+
+function pathOf(values, size) {
+  return values
+    .map((v, k) => `${k === 0 ? "M" : "L"}${toX(XS[k], size).toFixed(1)},${toY(clamp(v, -3, 3), size).toFixed(1)}`)
+    .join("");
+}
+
+// Starts a pointer drag: calls onMove(event, start) until release.
+function startDrag(onMove, onEnd) {
+  return (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const start = { x: event.clientX, y: event.clientY };
+    const move = (e) => onMove(e, start);
+    const up = () => {
+      target.removeEventListener("pointermove", move);
+      target.removeEventListener("pointerup", up);
+      target.removeEventListener("pointercancel", up);
+      onEnd?.();
+    };
+    target.addEventListener("pointermove", move);
+    target.addEventListener("pointerup", up);
+    target.addEventListener("pointercancel", up);
+  };
+}
 
 function math(tex) {
   return <span dangerouslySetInnerHTML={{ __html: katex.renderToString(tex, { throwOnError: false }) }} />;
 }
 
-// A plot over the number line, like the sandbox's graph.
-function Plot({ size = 230, children }) {
-  const pad = 2;
-  const toX = (x) => pad + ((x + EXTENT) / (2 * EXTENT)) * (size - 2 * pad);
-  const toY = (v) => size / 2 - (v / RANGE) * (size / 2 - 12);
-  const path = (fn) => {
-    let d = "";
-    for (let k = 0; k <= 120; k += 1) {
-      const x = -EXTENT + (k / 120) * 2 * EXTENT;
-      d += `${k === 0 ? "M" : "L"}${toX(x).toFixed(1)},${toY(fn(x)).toFixed(1)}`;
+// Where each input's dot goes: where that input is big and the others are
+// small, at least 26 pixels from every earlier dot, so dots never stack.
+function dotSpots(inputs, size) {
+  const taken = [];
+  return inputs.map((input) => {
+    const candidates = [];
+    for (let k = 0; k < SAMPLES; k += 4) {
+      if (Math.abs(XS[k]) > 1) continue;
+      const v = input.values[k];
+      const rest = inputs.reduce((sum, other) => (other === input ? sum : sum + Math.abs(other.values[k])), 0);
+      candidates.push({ k, v, score: Math.abs(v) * (Math.abs(v) / (Math.abs(v) + rest + 1e-6)) });
     }
-    return d;
-  };
-  const grid = [-0.8, -0.4, 0, 0.4, 0.8];
+    candidates.sort((a, b) => b.score - a.score);
+    const spot = candidates.find(
+      (c) => Math.abs(c.v) > 1e-3 && taken.every((t) => Math.abs(toX(XS[c.k], size) - t) > 26)
+    );
+    if (spot) taken.push(toX(XS[spot.k], size));
+    return spot ? { x: XS[spot.k], v: spot.v } : null;
+  });
+}
+
+function Frame({ size, children, svgRef }) {
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ overflow: "visible" }}>
+    <svg ref={svgRef} width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ overflow: "visible", touchAction: "none", display: "block" }}>
       <defs>
-        <clipPath id={`clip-${size}`}>
+        <clipPath id={`frame-${size}`}>
           <rect x={1} y={1} width={size - 2} height={size - 2} />
         </clipPath>
       </defs>
-      <g clipPath={`url(#clip-${size})`}>
-        {grid.map((x) => (
-          <line key={x} x1={toX(x)} x2={toX(x)} y1={0} y2={size} stroke="rgba(31,28,24,0.16)" />
+      <g clipPath={`url(#frame-${size})`}>
+        {[-0.8, -0.4, 0, 0.4, 0.8].map((x) => (
+          <line key={x} x1={toX(x, size)} x2={toX(x, size)} y1={0} y2={size} stroke="rgba(31,28,24,0.14)" />
         ))}
-        <line x1={0} x2={size} y1={toY(0)} y2={toY(0)} stroke="rgba(31,28,24,0.55)" />
-        {children({ toX, toY, path })}
+        <line x1={0} x2={size} y1={toY(0, size)} y2={toY(0, size)} stroke="rgba(31,28,24,0.55)" />
+        {children}
       </g>
       <rect x={1} y={1} width={size - 2} height={size - 2} fill="none" stroke="var(--line)" strokeWidth={2} />
     </svg>
   );
 }
 
-function Dot({ x, y, color, ring = false }) {
+// The picked neuron's sum z (thin) and its output (thick); the output's z is
+// the network's answer (thick).
+function Result({ api, size }) {
+  if (api.isOutput) return <path d={pathOf(api.zValues, size)} stroke="var(--line)" strokeWidth={2.6} fill="none" />;
   return (
-    <g>
-      {ring ? <circle cx={x} cy={y} r={10} fill="none" stroke={color} strokeOpacity={0.35} strokeWidth={4} /> : null}
+    <>
+      <path d={pathOf(api.zValues, size)} stroke="rgba(31,28,24,0.4)" strokeWidth={1.2} fill="none" />
+      <path d={pathOf(api.zValues.map(api.act), size)} stroke="var(--line)" strokeWidth={2.6} fill="none" />
+    </>
+  );
+}
+
+function Handle({ x, y, color, active, onPointerDown, onEnter, onLeave, bubble }) {
+  return (
+    <g style={{ cursor: "ns-resize" }} onPointerDown={onPointerDown} onPointerEnter={onEnter} onPointerLeave={onLeave}>
+      <circle cx={x} cy={y} r={14} fill="transparent" />
+      <circle cx={x} cy={y} r={active ? 11 : 9} fill={color} fillOpacity={active ? 0.24 : 0.14} />
       <circle cx={x} cy={y} r={5.5} fill={color} stroke="var(--surface)" strokeWidth={1.6} />
+      {bubble ? <Bubble x={x} y={y - 14}>{bubble}</Bubble> : null}
     </g>
   );
 }
 
-function Bubble({ x, y, children, color = "var(--line)" }) {
+function Bubble({ x, y, children }) {
   return (
-    <g transform={`translate(${x},${y})`}>
-      <rect x={-26} y={-30} width={52} height={20} rx={10} fill="var(--line)" />
-      <text x={0} y={-16} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--surface)" style={{ fontFamily: "var(--font-body)" }}>
+    <g transform={`translate(${x},${y})`} style={{ pointerEvents: "none" }}>
+      <rect x={-27} y={-22} width={54} height={19} rx={9.5} fill="var(--line)" />
+      <text x={0} y={-8.5} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--surface)" style={{ fontFamily: "var(--font-body)" }}>
         {children}
       </text>
-      <path d="M-4,-10 L0,-5 L4,-10" fill="var(--line)" />
-      <path d={`M${-2},${8} l2,-4 l2,4 M${-2},${14} l2,4 l2,-4`} stroke={color} strokeWidth={1.4} fill="none" />
     </g>
   );
 }
 
-// A small network map: x₁ → two Layer 1 neurons → the picked Layer 2 neuron → ŷ.
-function MiniMap({ width = 190, highlightEdge = "1", big = false, biasRing = false, bubbleOnEdge = false }) {
-  const height = big ? 170 : 110;
-  const col = [18, width * 0.36, width * 0.66, width - 16];
-  const mid = height / 2;
-  const l1 = [mid - (big ? 32 : 20), mid + (big ? 32 : 20)];
-  const r = big ? 11 : 7;
-  const edges = [
-    { id: "in1", x1: col[0], y1: mid, x2: col[1], y2: l1[0], w: 1.2 },
-    { id: "in2", x1: col[0], y1: mid, x2: col[1], y2: l1[1], w: -1.1 },
-    { id: "1", x1: col[1], y1: l1[0], x2: col[2], y2: mid, w: W1 },
-    { id: "2", x1: col[1], y1: l1[1], x2: col[2], y2: mid, w: W2 },
-    { id: "out", x1: col[2], y1: mid, x2: col[3], y2: mid, w: 1 },
-  ];
+// The network map: click a neuron to pick it. With `editable` (option C) it's
+// the controller: drag a line for its weight, a neuron's orange dot for its bias.
+function NetMap({ api, width = 200, height = 110, editable = false }) {
+  const { net, picked, setPicked, lit, setLit } = api;
+  const [dragging, setDragging] = useState(null);
+  const columns = net.length + 1;
+  const widest = Math.max(1, ...net.map((layer) => layer.b.length));
+  const spacing = Math.min(editable ? 44 : 24, (height - 30) / Math.max(1, widest - 1));
+  const r = editable ? 11 : 7.5;
+  const colX = (c) => 18 + (c * (width - 36)) / (columns - 1);
+  const rowY = (i, count) => height / 2 + (i - (count - 1) / 2) * spacing;
+  const at = (l, i) => [colX(l + 1), rowY(i, net[l].b.length)];
+  const inputAt = [colX(0), height / 2];
+  const edges = [];
+  net.forEach((layer, l) =>
+    layer.W.forEach((row, i) =>
+      row.forEach((w, j) => {
+        edges.push({ id: `${l}-${i}-${j}`, l, i, j, w, a: l === 0 ? inputAt : at(l - 1, j), b: at(l, i) });
+      })
+    )
+  );
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ overflow: "visible" }}>
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ overflow: "visible", touchAction: "none", display: "block" }}>
       {edges.map((edge) => {
-        const isLit = edge.id === highlightEdge;
-        const color = edge.w < 0 ? "var(--negative)" : "var(--positive)";
+        const strength = Math.min(1, Math.abs(edge.w) / 2);
+        const isLit = lit === edge.id;
         return (
           <g key={edge.id}>
             {isLit ? (
-              <line x1={edge.x1} y1={edge.y1} x2={edge.x2} y2={edge.y2} stroke="var(--highlight)" strokeOpacity={0.35} strokeWidth={big ? 12 : 8} strokeLinecap="round" />
+              <line x1={edge.a[0]} y1={edge.a[1]} x2={edge.b[0]} y2={edge.b[1]} stroke="var(--highlight)" strokeOpacity={0.35} strokeWidth={editable ? 14 : 9} strokeLinecap="round" />
             ) : null}
-            <line x1={edge.x1} y1={edge.y1} x2={edge.x2} y2={edge.y2} stroke={color} strokeWidth={(big ? 1.2 : 0.8) + Math.abs(edge.w) * (big ? 3.4 : 1.8)} strokeOpacity={0.85} />
+            <line
+              x1={edge.a[0]}
+              y1={edge.a[1]}
+              x2={edge.b[0]}
+              y2={edge.b[1]}
+              stroke={edge.w === 0 ? "rgba(31,28,24,0.28)" : signColor(edge.w)}
+              strokeOpacity={0.3 + 0.6 * strength}
+              strokeWidth={(editable ? 1.4 : 0.9) + strength * (editable ? 4 : 2.2)}
+              strokeDasharray={edge.w === 0 ? "3 3" : undefined}
+            />
+            {editable ? (
+              <>
+                <line
+                  x1={edge.a[0]}
+                  y1={edge.a[1]}
+                  x2={edge.b[0]}
+                  y2={edge.b[1]}
+                  stroke="transparent"
+                  strokeWidth={14}
+                  style={{ cursor: "ns-resize" }}
+                  onPointerEnter={() => setLit(edge.id)}
+                  onPointerLeave={() => dragging !== edge.id && setLit(null)}
+                  onPointerDown={(e) => {
+                    setDragging(edge.id);
+                    setLit(edge.id);
+                    setPicked({ l: edge.l, i: edge.i });
+                    const w0 = edge.w;
+                    startDrag(
+                      (ev, start) => api.setWeightAt(edge.l, edge.i, edge.j, w0 - (ev.clientY - start.y) * 0.02),
+                      () => {
+                        setDragging(null);
+                        setLit(null);
+                      }
+                    )(e);
+                  }}
+                />
+                {dragging === edge.id ? (
+                  <Bubble x={(edge.a[0] + edge.b[0]) / 2} y={(edge.a[1] + edge.b[1]) / 2 - 6}>
+                    {fmt(edge.w)}
+                  </Bubble>
+                ) : null}
+              </>
+            ) : null}
           </g>
         );
       })}
-      {bubbleOnEdge ? (
-        <g>
-          <circle cx={(col[1] + col[2]) / 2} cy={(l1[0] + mid) / 2} r={7} fill="var(--positive)" stroke="var(--surface)" strokeWidth={2} />
-          <Bubble x={(col[1] + col[2]) / 2} y={(l1[0] + mid) / 2 - 8} color="var(--positive)">+0.8</Bubble>
-        </g>
-      ) : null}
-      <rect x={col[0] - r} y={mid - r} width={2 * r} height={2 * r} rx={2} fill="var(--surface)" stroke="var(--line)" strokeWidth={1.5} />
-      {l1.map((y) => (
-        <circle key={y} cx={col[1]} cy={y} r={r} fill="var(--surface)" stroke="var(--line)" strokeWidth={1.6} />
-      ))}
-      {biasRing ? (
-        <g>
-          <circle cx={col[2]} cy={mid} r={r + 6} fill="none" stroke="var(--bias)" strokeWidth={3} strokeDasharray="14 60" transform={`rotate(-140 ${col[2]} ${mid})`} />
-          <circle cx={col[2] - (r + 6) * 0.77} cy={mid - (r + 6) * 0.64} r={4.5} fill="var(--bias)" stroke="var(--surface)" strokeWidth={1.5} />
-        </g>
-      ) : null}
-      <circle cx={col[2]} cy={mid} r={r} fill="var(--highlight)" stroke="var(--line)" strokeWidth={1.6} />
-      <circle cx={col[3]} cy={mid} r={r} fill="var(--surface)" stroke="var(--line)" strokeWidth={1.6} />
+      <rect x={inputAt[0] - r} y={inputAt[1] - r} width={2 * r} height={2 * r} rx={2} fill="var(--surface)" stroke="var(--line)" strokeWidth={1.5} />
+      <text x={inputAt[0]} y={inputAt[1] + 3.5} textAnchor="middle" fontSize={editable ? 11 : 8.5} fontStyle="italic" style={{ fontFamily: "KaTeX_Math, serif", pointerEvents: "none" }}>
+        x₁
+      </text>
+      {net.map((layer, l) =>
+        layer.b.map((bias, i) => {
+          const [cx, cy] = at(l, i);
+          const isPicked = picked.l === l && picked.i === i;
+          const biasId = `bias-${l}-${i}`;
+          return (
+            <g key={`${l}-${i}`}>
+              <circle
+                cx={cx}
+                cy={cy}
+                r={r}
+                fill={isPicked ? "var(--highlight)" : "var(--surface)"}
+                stroke="var(--line)"
+                strokeWidth={1.6}
+                style={{ cursor: "pointer", transition: "fill 220ms ease" }}
+                onClick={() => setPicked({ l, i })}
+              />
+              {editable ? (
+                <Handle
+                  x={cx + r + 8}
+                  y={cy - r - 4}
+                  color="var(--bias)"
+                  active={lit === biasId}
+                  bubble={dragging === biasId ? fmt(bias) : null}
+                  onEnter={() => setLit(biasId)}
+                  onLeave={() => dragging !== biasId && setLit(null)}
+                  onPointerDown={(e) => {
+                    setDragging(biasId);
+                    setLit(biasId);
+                    setPicked({ l, i });
+                    const b0 = bias;
+                    startDrag(
+                      (ev, start) => api.setBiasAt(l, i, b0 - (ev.clientY - start.y) * 0.02),
+                      () => {
+                        setDragging(null);
+                        setLit(null);
+                      }
+                    )(e);
+                  }}
+                />
+              ) : null}
+            </g>
+          );
+        })
+      )}
     </svg>
   );
 }
 
-// ── The options ──
+// The number line: the points, shaded by the network's answer.
+function NumberLine({ api, width }) {
+  const height = 40;
+  const cols = 120;
+  return (
+    <div style={{ position: "relative" }}>
+      <span style={{ position: "absolute", right: 0, bottom: "calc(100% + 7px)", fontFamily: "var(--font-display)", fontSize: 15 }}>
+        {Math.floor(api.accuracy * 100 + 1e-6)}%
+      </span>
+      <svg width={width} height={height} style={{ display: "block" }}>
+        {Array.from({ length: cols }, (_, k) => {
+          const x = -EXTENT + ((k + 0.5) / cols) * 2 * EXTENT;
+          return <rect key={k} x={(k / cols) * width} y={0} width={width / cols + 0.5} height={height} fill={api.outputAt(x) > 0 ? "var(--class-a)" : "var(--class-b)"} fillOpacity={0.24} />;
+        })}
+        {[-0.8, -0.4, 0, 0.4, 0.8].map((x) => (
+          <line key={x} x1={toX(x, width)} x2={toX(x, width)} y1={0} y2={height} stroke="rgba(31,28,24,0.14)" />
+        ))}
+        {api.points.map((p) => (
+          <circle key={p.x} cx={toX(p.x, width)} cy={height / 2} r={3.2} fill={p.label ? "var(--class-a)" : "var(--class-b)"} stroke="var(--line)" strokeOpacity={0.55} strokeWidth={1.1} />
+        ))}
+        <rect x={1} y={1} width={width - 2} height={height - 2} fill="none" stroke="var(--line)" strokeWidth={2} />
+      </svg>
+      <span style={styles.axis}>{math("x_1")} ⟶</span>
+    </div>
+  );
+}
+
+// The graph with the sandbox's labels around it.
+function Graph({ api, size, children, svgRef }) {
+  return (
+    <div style={{ position: "relative" }}>
+      <span style={{ ...styles.axisLabel, left: 0, bottom: "calc(100% + 6px)", transform: "translateX(-50%)" }}>
+        {math(api.isOutput ? "z" : HEIGHT_TEX[api.activationId])}
+      </span>
+      <span style={{ ...styles.axisLabel, right: "calc(100% + 10px)", top: toY(0, size) - 9 }}>{math("0")}</span>
+      <Frame size={size} svgRef={svgRef}>
+        {children}
+      </Frame>
+      <span style={styles.axis}>{math("x_1")} ⟶</span>
+    </div>
+  );
+}
+
+// ── The replica of the sandbox: card, corner map, two views, control bar ──
+
+function SandboxReplica({ api, map, left, right }) {
+  return (
+    <div style={{ display: "grid", gap: 8 }}>
+    <div style={styles.card}>
+      <div style={{ position: "absolute", left: 22, top: 22 }}>{map === undefined ? <NetMap api={api} /> : map}</div>
+      <div style={styles.stage}>
+        <div style={styles.half}>{left}</div>
+        <div style={styles.half}>{right}</div>
+      </div>
+      <div className="fold-sandbox-controls" style={styles.bar}>
+        <div className="fold-sandbox-control-group">
+          <ChoiceGroup
+            label="Data"
+            tipPrefix="data"
+            value={api.datasetId}
+            onChange={api.setDatasetId}
+            onReselect={api.reset}
+            options={LINE_DATASET_IDS.map((id) => ({ id, label: LINE_DATASETS[id].label }))}
+          />
+          <span className="fold-sandbox-divider" aria-hidden="true" />
+          <ChoiceGroup
+            label="Activation"
+            tipPrefix="activation"
+            value={api.activationId}
+            onChange={api.setActivationId}
+            options={ACTIVATION_IDS.map((id) => ({ id, label: SHORT[id] ?? ACTIVATIONS[id].label }))}
+          />
+        </div>
+        <span className="fold-sandbox-divider is-between-groups" aria-hidden="true" />
+        <div className="fold-sandbox-control-group">
+          <Stepper label="Layers" tip="layers" value={api.widths.length} min={1} max={3} onChange={api.setDepth} />
+          <span className="fold-sandbox-divider" aria-hidden="true" />
+          <Stepper label="Neurons" tip="neurons" value={api.widths[0]} min={1} max={4} onChange={api.setWidth} />
+        </div>
+      </div>
+    </div>
+    <span style={styles.picked}>Picked: {api.name}</span>
+    </div>
+  );
+}
+
+// ── A. Drag dots on the neuron's graph ──
 
 function OptionDots() {
+  const api = useNet();
+  const size = 224;
+  const svgRef = useRef(null);
+  const [dragging, setDragging] = useState(null);
+  const valueAt = (e) => fromY(e.clientY - svgRef.current.getBoundingClientRect().top, size);
+  const spots = dotSpots(api.inputs, size);
   return (
-    <div style={styles.mock}>
-      <Plot>
-        {({ toX, toY, path }) => (
-          <>
-            <path d={path((x) => W1 * h1(x))} stroke="var(--positive)" strokeWidth={1.5} fill="none" />
-            <path d={path((x) => W2 * h2(x))} stroke="var(--negative)" strokeWidth={1.5} fill="none" />
-            <path d={path(() => BIAS)} stroke="var(--bias)" strokeWidth={1.5} fill="none" />
-            <path d={path(z)} stroke="rgba(31,28,24,0.4)" strokeWidth={1.2} fill="none" />
-            <path d={path((x) => relu(z(x)))} stroke="var(--line)" strokeWidth={2.4} fill="none" />
-            <Dot x={toX(1)} y={toY(W1 * h1(1))} color="var(--positive)" ring />
-            <Bubble x={toX(1)} y={toY(W1 * h1(1)) - 8} color="var(--positive)">+0.8</Bubble>
-            <Dot x={toX(-1)} y={toY(W2 * h2(-1))} color="var(--negative)" />
-            <Dot x={toX(-1.12)} y={toY(BIAS)} color="var(--bias)" />
-          </>
-        )}
-      </Plot>
-      <MiniMap highlightEdge="1" />
-    </div>
+    <SandboxReplica
+      api={api}
+      left={
+        <Graph api={api} size={size} svgRef={svgRef}>
+          {api.inputs.map((input) => (
+            <path key={input.key} d={pathOf(input.values.map((v) => v * input.weight), size)} stroke={signColor(input.weight)} strokeWidth={api.lit === input.key ? 2.4 : 1.4} fill="none" />
+          ))}
+          <path d={pathOf(XS.map(() => api.bias), size)} stroke="var(--bias)" strokeWidth={api.lit === "bias" ? 2.4 : 1.4} fill="none" />
+          <Result api={api} size={size} />
+          {api.inputs.map((input, n) => {
+            const spot = spots[n];
+            if (!spot) return null;
+            return (
+              <Handle
+                key={input.key}
+                x={toX(spot.x, size)}
+                y={toY(input.weight * spot.v, size)}
+                color={input.weight === 0 ? "var(--line)" : signColor(input.weight)}
+                active={api.lit === input.key}
+                bubble={dragging === input.key ? fmt(input.weight) : null}
+                onEnter={() => api.setLit(input.key)}
+                onLeave={() => dragging !== input.key && api.setLit(null)}
+                onPointerDown={(e) => {
+                  setDragging(input.key);
+                  api.setLit(input.key);
+                  startDrag(
+                    (ev) => api.setWeight(input.j, valueAt(ev) / spot.v),
+                    () => {
+                      setDragging(null);
+                      api.setLit(null);
+                    }
+                  )(e);
+                }}
+              />
+            );
+          })}
+          <Handle
+            x={toX(-1.13, size)}
+            y={toY(api.bias, size)}
+            color="var(--bias)"
+            active={api.lit === "bias"}
+            bubble={dragging === "bias" ? fmt(api.bias) : null}
+            onEnter={() => api.setLit("bias")}
+            onLeave={() => dragging !== "bias" && api.setLit(null)}
+            onPointerDown={(e) => {
+              setDragging("bias");
+              api.setLit("bias");
+              startDrag(
+                (ev) => api.setBias(valueAt(ev)),
+                () => {
+                  setDragging(null);
+                  api.setLit(null);
+                }
+              )(e);
+            }}
+          />
+        </Graph>
+      }
+      right={<NumberLine api={api} width={size} />}
+    />
+  );
+}
+
+// ── B. Drag the numbers in the neuron's formula ──
+
+function Scrub({ value, color, isLit, onEnter, onLeave, onChange }) {
+  return (
+    <span
+      onPointerEnter={onEnter}
+      onPointerLeave={onLeave}
+      onPointerDown={(e) => {
+        const v0 = value;
+        startDrag((ev, start) => onChange(v0 + (ev.clientX - start.x) * 0.02), onLeave)(e);
+      }}
+      style={{
+        display: "inline-flex",
+        padding: "0 0.4rem",
+        margin: "0 0.12rem",
+        borderRadius: 999,
+        border: `1.5px solid ${color}`,
+        background: isLit ? color : "transparent",
+        color: isLit ? "var(--surface)" : color,
+        fontWeight: 700,
+        fontSize: 12,
+        cursor: "ew-resize",
+        userSelect: "none",
+        touchAction: "none",
+        transition: "background-color 160ms ease, color 160ms ease",
+        fontVariantNumeric: "tabular-nums",
+      }}
+    >
+      {fmt(value)}
+    </span>
   );
 }
 
 function OptionFormula() {
-  const pill = (text, color, hovered = false) => (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        padding: "0.05rem 0.45rem",
-        margin: "0 0.15rem",
-        borderRadius: 999,
-        border: `1.5px solid ${color}`,
-        background: hovered ? color : "transparent",
-        color: hovered ? "var(--surface)" : color,
-        fontWeight: 700,
-        cursor: "ew-resize",
-        boxShadow: hovered ? `0 0 0 4px color-mix(in srgb, ${color} 25%, transparent)` : "none",
-      }}
-    >
-      {text}
-    </span>
-  );
+  const api = useNet();
+  const size = 200;
   return (
-    <div style={{ display: "grid", gap: "0.8rem", justifyItems: "start" }}>
-      <div style={{ fontSize: "1.05rem", display: "flex", alignItems: "center", flexWrap: "wrap" }}>
-        {math("z =")}
-        {pill("+0.8", "var(--positive)", true)}
-        {math("h_1")}
-        {pill("−0.7", "var(--negative)")}
-        {math("h_2")}
-        {pill("−0.25", "var(--bias)")}
-        <span style={{ marginLeft: "0.8rem", color: "#4d473f" }}>⟵ drag a number sideways</span>
-      </div>
-      <div style={styles.mock}>
-        <Plot>
-          {({ path }) => (
-            <>
-              <path d={path((x) => W1 * h1(x))} stroke="var(--positive)" strokeWidth={1.8} fill="none" />
-              <path d={path(z)} stroke="rgba(31,28,24,0.4)" strokeWidth={1.2} fill="none" />
-              <path d={path((x) => relu(z(x)))} stroke="var(--line)" strokeWidth={2.4} fill="none" />
-            </>
-          )}
-        </Plot>
-        <MiniMap highlightEdge="1" />
-      </div>
-    </div>
+    <SandboxReplica
+      api={api}
+      left={
+        <div style={{ display: "grid", gap: 14, justifyItems: "center" }}>
+          <Graph api={api} size={size}>
+            {api.inputs.map((input) =>
+              api.lit === input.key ? <path key={input.key} d={pathOf(input.values.map((v) => v * input.weight), size)} stroke={signColor(input.weight)} strokeWidth={2} fill="none" /> : null
+            )}
+            {api.lit === "bias" ? <path d={pathOf(XS.map(() => api.bias), size)} stroke="var(--bias)" strokeWidth={2} fill="none" /> : null}
+            <Result api={api} size={size} />
+          </Graph>
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", justifyContent: "center", maxWidth: 330, fontSize: 14, rowGap: 4, marginTop: 30 }}>
+            {math("z =")}
+            {api.inputs.map((input) => (
+              <React.Fragment key={input.key}>
+                <Scrub
+                  value={input.weight}
+                  color={input.weight === 0 ? "var(--line)" : signColor(input.weight)}
+                  isLit={api.lit === input.key}
+                  onEnter={() => api.setLit(input.key)}
+                  onLeave={() => api.setLit(null)}
+                  onChange={(v) => api.setWeight(input.j, v)}
+                />
+                {math(input.label)}
+              </React.Fragment>
+            ))}
+            <Scrub value={api.bias} color="var(--bias)" isLit={api.lit === "bias"} onEnter={() => api.setLit("bias")} onLeave={() => api.setLit(null)} onChange={api.setBias} />
+          </div>
+        </div>
+      }
+      right={<NumberLine api={api} width={size} />}
+    />
   );
 }
+
+// ── C. Drag the lines on the network map ──
 
 function OptionMap() {
+  const api = useNet();
+  const size = 190;
   return (
-    <div style={styles.mock}>
-      <MiniMap width={330} big highlightEdge="1" biasRing bubbleOnEdge />
-      <Plot size={170}>
-        {({ path }) => (
-          <>
-            <path d={path(z)} stroke="rgba(31,28,24,0.4)" strokeWidth={1.2} fill="none" />
-            <path d={path((x) => relu(z(x)))} stroke="var(--line)" strokeWidth={2.4} fill="none" />
-          </>
-        )}
-      </Plot>
-    </div>
+    <SandboxReplica
+      api={api}
+      map={null}
+      left={<NetMap api={api} width={300} height={260} editable />}
+      right={
+        <div style={{ display: "grid", gap: 58, justifyItems: "center" }}>
+          <Graph api={api} size={size}>
+            <Result api={api} size={size} />
+          </Graph>
+          <NumberLine api={api} width={size} />
+        </div>
+      }
+    />
   );
 }
 
-function Thumb({ fn, label }) {
-  return (
-    <div style={{ display: "grid", gap: "0.25rem", justifyItems: "center" }}>
-      <div style={{ padding: 4, border: "1.5px solid rgba(31,28,24,0.3)", borderRadius: 8, background: "var(--surface)", cursor: "grab" }}>
-        <Plot size={84}>
-          {({ path }) => <path d={path(fn)} stroke="var(--line)" strokeWidth={1.8} fill="none" />}
-        </Plot>
-      </div>
-      <span style={{ fontSize: "0.7rem", color: "#4d473f" }}>{label}</span>
-    </div>
-  );
-}
+// ── D. Stack the layer before it ──
 
 function OptionStack() {
+  const api = useNet();
+  const size = 210;
+  const svgRef = useRef(null);
+  const [dragging, setDragging] = useState(null);
+  const [carried, setCarried] = useState(null);
+  const carriedRef = useRef(null);
+  const valueAt = (e) => fromY(e.clientY - svgRef.current.getBoundingClientRect().top, size);
+  const added = api.inputs.filter((input) => input.weight !== 0);
+  // Each band sits on the bias plus every band before it.
+  const baseOf = (index) => XS.map((_, k) => added.slice(0, index).reduce((sum, input) => sum + input.weight * input.values[k], api.bias));
+  const band = (input, base) => {
+    const upper = input.values
+      .map((v, k) => `${k === 0 ? "M" : "L"}${toX(XS[k], size).toFixed(1)},${toY(clamp(base[k] + v * input.weight, -3, 3), size).toFixed(1)}`)
+      .join("");
+    let lower = "";
+    for (let k = SAMPLES - 1; k >= 0; k -= 1) lower += `L${toX(XS[k], size).toFixed(1)},${toY(clamp(base[k], -3, 3), size).toFixed(1)}`;
+    return `${upper}${lower}Z`;
+  };
+  const carry = (input) => (e) => {
+    api.setLit(input.key);
+    carriedRef.current = { input, x: e.clientX, y: e.clientY };
+    setCarried(carriedRef.current);
+    startDrag(
+      (ev) => {
+        carriedRef.current = { ...carriedRef.current, x: ev.clientX, y: ev.clientY };
+        setCarried(carriedRef.current);
+      },
+      () => {
+        const current = carriedRef.current;
+        const rect = svgRef.current?.getBoundingClientRect();
+        if (current && rect && current.input.weight === 0) {
+          const inside = current.x >= rect.left && current.x <= rect.right && current.y >= rect.top && current.y <= rect.bottom;
+          if (inside) api.setWeight(current.input.j, 1);
+        }
+        carriedRef.current = null;
+        setCarried(null);
+        api.setLit(null);
+      }
+    )(e);
+  };
+  const spots = dotSpots(added, size);
   return (
-    <div style={styles.mock}>
-      <div style={{ display: "grid", gap: "0.6rem" }}>
-        <Thumb fn={h1} label="Layer 1, Neuron 1" />
-        <Thumb fn={h2} label="Layer 1, Neuron 2" />
-      </div>
-      <svg width={40} height={60} style={{ alignSelf: "center" }}>
-        <path d="M4 30 H32 M26 24 L32 30 L26 36" stroke="var(--line)" strokeWidth={1.4} fill="none" />
-      </svg>
-      <Plot>
-        {({ toX, toY, path }) => {
-          const band = (fn, base) => {
-            let top = "";
-            let bottom = "";
-            for (let k = 0; k <= 80; k += 1) {
-              const x = -EXTENT + (k / 80) * 2 * EXTENT;
-              top += `${k === 0 ? "M" : "L"}${toX(x).toFixed(1)},${toY(base(x) + fn(x)).toFixed(1)}`;
-            }
-            for (let k = 80; k >= 0; k -= 1) {
-              const x = -EXTENT + (k / 80) * 2 * EXTENT;
-              bottom += `L${toX(x).toFixed(1)},${toY(base(x)).toFixed(1)}`;
-            }
-            return `${top}${bottom}Z`;
-          };
-          return (
-            <>
-              <path d={band((x) => W1 * h1(x), () => BIAS)} fill="var(--positive)" fillOpacity={0.22} />
-              <path d={band((x) => W2 * h2(x), (x) => BIAS + W1 * h1(x))} fill="var(--negative)" fillOpacity={0.22} />
-              <path d={path(() => BIAS)} stroke="var(--bias)" strokeWidth={2} fill="none" />
-              <Dot x={toX(-1.12)} y={toY(BIAS)} color="var(--bias)" />
-              <path d={path(z)} stroke="var(--line)" strokeWidth={2.2} fill="none" />
-            </>
-          );
-        }}
-      </Plot>
-    </div>
+    <SandboxReplica
+      api={api}
+      left={
+        <div style={{ display: "flex", alignItems: "center", gap: 34 }}>
+          <div style={{ display: "grid", gap: 8 }}>
+            {api.inputs.map((input) => (
+              <div
+                key={input.key}
+                onPointerDown={carry(input)}
+                onPointerEnter={() => api.setLit(input.key)}
+                onPointerLeave={() => !carried && api.setLit(null)}
+                style={{ display: "grid", justifyItems: "center", gap: 1, padding: 3, border: "1.5px solid rgba(31,28,24,0.3)", borderRadius: 7, background: "var(--surface)", cursor: "grab", touchAction: "none", opacity: input.weight === 0 ? 1 : 0.4, transition: "opacity 200ms ease" }}
+              >
+                <Frame size={50}>
+                  <path d={pathOf(input.values, 50)} stroke="var(--line)" strokeWidth={1.6} fill="none" />
+                </Frame>
+                <span style={{ fontSize: 10 }}>{math(input.label)}</span>
+              </div>
+            ))}
+          </div>
+          <Graph api={api} size={size} svgRef={svgRef}>
+            {added.map((input, index) => (
+              <path key={input.key} d={band(input, baseOf(index))} fill={signColor(input.weight)} fillOpacity={api.lit === input.key ? 0.38 : 0.22} />
+            ))}
+            <path d={pathOf(XS.map(() => api.bias), size)} stroke="var(--bias)" strokeWidth={2} fill="none" />
+            <Result api={api} size={size} />
+            {added.map((input, index) => {
+              const spot = spots[index];
+              if (!spot) return null;
+              const base = baseOf(index)[sampleIndex(spot.x)];
+              return (
+                <Handle
+                  key={input.key}
+                  x={toX(spot.x, size)}
+                  y={toY(base + input.weight * spot.v, size)}
+                  color={signColor(input.weight)}
+                  active={api.lit === input.key}
+                  bubble={dragging === input.key ? fmt(input.weight) : null}
+                  onEnter={() => api.setLit(input.key)}
+                  onLeave={() => dragging !== input.key && api.setLit(null)}
+                  onPointerDown={(e) => {
+                    setDragging(input.key);
+                    startDrag(
+                      (ev) => api.setWeight(input.j, (valueAt(ev) - base) / spot.v),
+                      () => setDragging(null)
+                    )(e);
+                  }}
+                />
+              );
+            })}
+            <Handle
+              x={toX(-1.13, size)}
+              y={toY(api.bias, size)}
+              color="var(--bias)"
+              active={api.lit === "bias"}
+              bubble={dragging === "bias" ? fmt(api.bias) : null}
+              onEnter={() => api.setLit("bias")}
+              onLeave={() => dragging !== "bias" && api.setLit(null)}
+              onPointerDown={(e) => {
+                setDragging("bias");
+                startDrag((ev) => api.setBias(valueAt(ev)), () => setDragging(null))(e);
+              }}
+            />
+          </Graph>
+          {carried ? (
+            <div style={{ position: "fixed", left: carried.x - 28, top: carried.y - 28, pointerEvents: "none", opacity: 0.85, zIndex: 10 }}>
+              <Frame size={50}>
+                <path d={pathOf(carried.input.values, 50)} stroke="var(--line)" strokeWidth={1.6} fill="none" />
+              </Frame>
+            </div>
+          ) : null}
+        </div>
+      }
+      right={<NumberLine api={api} width={224} />}
+    />
   );
 }
 
 const OPTIONS = [
   {
     name: "A. Drag dots on the neuron's graph",
-    Mock: OptionDots,
-    how: "Pick a neuron on the map. Its graph shows each input's share as a thin line (green or red, by its weight's sign) and its bias as an orange line, each with one dot. Drag a dot up or down to change that one number; the black line is their sum, and the thick line is what ReLU makes of it.",
-    good: "You see the weighted sum being built on the graph itself, and the dot you drag lights up its line on the map.",
-    watch: "With many inputs, the graph gets busy with lines and dots.",
+    Proto: OptionDots,
+    how: "Click a neuron on the map. Its graph shows each input times its weight as a thin line (green or red) and its bias as an orange line, each with a dot. Drag a dot up or down. The thin black line is their sum; the thick one is what the activation makes of it.",
   },
   {
-    name: "B. Drag the numbers in the neuron's formula",
-    Mock: OptionFormula,
-    how: "Pick a neuron. Its formula sits above its graph, with every weight and the bias as a colored number you drag sideways. Hovering a number shows its share on the graph and lights up its line on the map.",
-    good: "The clearest link to the math: what you drag is literally a number in z = w₁h₁ + w₂h₂ + b. No guessing which thing on the graph moves.",
-    watch: "Puts a formula on screen (more text than the other sandboxes), and the shape changes indirectly.",
+    name: "B. Drag the numbers in its formula",
+    Proto: OptionFormula,
+    how: "Click a neuron on the map. Drag a number in its formula (under the graph) sideways. Hovering a number shows its part on the graph.",
   },
   {
     name: "C. Drag the lines on the network map",
-    Mock: OptionMap,
-    how: "The map gets big and becomes the controller: drag a line (a weight) to change it, and drag the orange handle on a neuron's ring to change its bias. The picked neuron's graph beside it updates as you go.",
-    good: "Matches the textbook picture of a network: weights live on the connections, biases on the neurons.",
-    watch: "Dragging a line doesn't show the shape it makes, so the link to the graph is one step removed.",
+    Proto: OptionMap,
+    how: "The map is the big view on the left. Drag a line up or down to change that weight, or a neuron's orange dot for its bias. The graph shows whichever neuron you last touched.",
   },
   {
     name: "D. Stack the layer before it",
-    Mock: OptionStack,
-    how: "The previous layer's neurons sit beside the graph as small cards. Drag a card onto the graph to add it, then drag its stripe up or down to scale it (its weight). The orange baseline is the bias. The graph is the stack.",
-    good: "Closest to “stack shapes on top of each other”: you literally pile up the layer before.",
-    watch: "Most new UI to build and learn, and stacked bands get hard to read past three inputs.",
+    Proto: OptionStack,
+    how: "Click a neuron on the map. Drag one of its inputs' cards onto the graph to stack it in (it comes in with weight +1), then drag its band's dot to scale it. The orange line is the bias; the bands pile up to the black line.",
   },
-];
-
-const FIXES = [
-  "One look for everything draggable: a round dot with a soft ring. Nothing else on screen moves when dragged; neurons and lines are only ever clicked (to pick).",
-  "A small bubble with the value (+0.8) while dragging, and the cursor turns into an up-down arrow over any dot.",
-  "Linked highlights: hovering a dot, a number, or a map line lights up the same weight in all three places.",
-  "The picked neuron stays cyan on the map and its name sits on the graph's tooltip, so it's always clear whose weights you're changing.",
 ];
 
 export default function BuildUxPage() {
   return (
     <main style={styles.page}>
-      <h1 style={styles.title}>Setting weights by hand: four ways</h1>
+      <h1 style={styles.title}>Setting weights by hand: try four ways</h1>
       <p style={styles.intro}>
-        Every option is a real network: each neuron adds up its inputs, each times its weight, plus its bias, then passes the
-        total through the activation, and you pick a neuron on the map to work on it. They differ only in what you drag. Each
-        mockup shows the same moment: Layer 2, Neuron 1 is picked and is being given the weight +0.8 on Layer 1, Neuron 1.
+        Each one is the Hands-On 2 layout with a real network that starts with every weight and bias at zero. Every neuron
+        adds up its inputs, each times its weight, plus its bias, then passes the total through the activation. Click neurons
+        on the map to pick them, use the control bar (it all works, including Layers and Neurons), and try to get Middle to
+        100%. Clicking the selected dataset again sets everything back to zero.
       </p>
-      {OPTIONS.map(({ name, Mock, how, good, watch }) => (
+      {OPTIONS.map(({ name, Proto, how }) => (
         <section key={name} style={styles.row}>
           <header style={styles.rowHeader}>
             <h2 style={styles.name}>{name}</h2>
             <p style={styles.note}>{how}</p>
-            <p style={styles.note}>
-              <strong style={{ color: "var(--positive)" }}>Good:</strong> {good}
-            </p>
-            <p style={styles.note}>
-              <strong style={{ color: "var(--negative)" }}>Watch out:</strong> {watch}
-            </p>
           </header>
-          <Mock />
+          <Proto />
         </section>
       ))}
-      <section style={{ ...styles.row, gridTemplateColumns: "1fr" }}>
-        <h2 style={styles.name}>Fixes that help whichever we pick</h2>
-        <ul style={{ margin: 0, paddingLeft: "1.2rem", display: "grid", gap: "0.35rem", maxWidth: "52rem" }}>
-          {FIXES.map((fix) => (
-            <li key={fix} style={styles.note}>
-              {fix}
-            </li>
-          ))}
-        </ul>
-      </section>
     </main>
   );
 }
@@ -354,22 +825,48 @@ const styles = {
     zIndex: 1,
     minHeight: "100vh",
     padding: "2.5rem clamp(1rem, 4vw, 3rem) 4rem",
-    background: "#f7f3ea",
+    background: "#e9e2d3",
     color: "#1c1a17",
     fontFamily: "var(--font-body)",
+    userSelect: "none",
   },
   title: { margin: 0, fontFamily: "var(--font-display)", fontWeight: 400, fontSize: "2.6rem" },
-  intro: { margin: "0.4rem 0 1.5rem", maxWidth: "52rem", color: "#4d473f", lineHeight: 1.45 },
+  intro: { margin: "0.4rem 0 1.5rem", maxWidth: "56rem", color: "#4d473f", lineHeight: 1.45 },
   row: {
     display: "grid",
-    gridTemplateColumns: "22rem 1fr",
+    gridTemplateColumns: "16rem 740px",
     gap: "2rem",
-    alignItems: "center",
-    padding: "1.4rem 0",
+    alignItems: "start",
+    padding: "1.6rem 0",
     borderTop: "1.5px solid rgba(31, 28, 24, 0.18)",
   },
   rowHeader: { display: "grid", gap: "0.45rem" },
   name: { margin: 0, fontFamily: "var(--font-display)", fontWeight: 400, fontSize: "1.45rem" },
   note: { margin: 0, fontSize: "0.86rem", lineHeight: 1.45, color: "#4d473f" },
-  mock: { display: "flex", alignItems: "center", gap: "1.6rem" },
+  card: {
+    position: "relative",
+    width: 740,
+    height: 540,
+    boxSizing: "border-box",
+    border: "3px solid var(--line)",
+    borderRadius: 18,
+    background: "var(--surface)",
+    boxShadow: "6px 6px 0 rgba(31,28,24,0.18)",
+    overflow: "hidden",
+    "--fold-bar-height": "38px",
+  },
+  stage: {
+    position: "absolute",
+    left: 16,
+    right: 16,
+    top: 60,
+    bottom: 60,
+    display: "grid",
+    gridTemplateColumns: "1fr 1fr",
+  },
+  half: { display: "grid", placeItems: "center" },
+  bar: { position: "absolute", left: 16, right: 16, bottom: 12 },
+  picked: { fontSize: 11, fontWeight: 700, letterSpacing: "0.1em", textTransform: "uppercase", color: "#6d665c" },
+  axis: { position: "absolute", left: "50%", top: "calc(100% + 6px)", transform: "translateX(-50%)", fontSize: 15, color: "rgba(31,28,24,0.7)", whiteSpace: "nowrap" },
+  axisLabel: { position: "absolute", fontSize: 15, color: "rgba(31,28,24,0.7)", whiteSpace: "nowrap" },
 };
