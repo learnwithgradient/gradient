@@ -205,6 +205,104 @@ export const LINE_DATASETS = {
 
 export const LINE_DATASET_IDS = ["split", "middle", "stripes"];
 
+// ── A network built by hand, one bend at a time ──
+//
+// In the build-it-yourself sandbox, the learner presses on the graph at `at`
+// and drags to `to`: that adds one hidden neuron whose bend is at `at` and
+// whose part of the graph has risen by `rise` at `to` (so the graph follows
+// the pointer). The network is one hidden layer of these neurons feeding an
+// output whose bias starts the empty graph just below zero.
+export const BUILT_START = -0.2;
+export const MAX_PIECES = 8;
+// How far each activation's neuron turns between its bend and the drag's
+// end (its input there, w * (to - at)), so smooth ones have finished most of
+// their bend by the time they reach the pointer.
+const PIECE_SHARPNESS = { none: 1, relu: 1, leaky: 1, tanh: 2.5, sigmoid: 5, gelu: 4, silu: 4 };
+
+// A piece's neuron: input weight w and bias b (its input is zero at `at`),
+// and its output weight v. Each piece is measured from its own value at the
+// bend, so the output's bias makes up for activations that aren't zero there
+// (sigmoid's one half).
+export function pieceWeights(piece, activation) {
+  const act = ACTIVATIONS[activation];
+  const sharpness = PIECE_SHARPNESS[activation] ?? 1;
+  const w = sharpness / (piece.to - piece.at);
+  const v = piece.rise / (act.fn(sharpness) - act.fn(0));
+  return { w, b: -w * piece.at, v, offset: v * act.fn(0) };
+}
+
+// How much one piece adds to the graph at x.
+export function pieceValue(piece, activation, x) {
+  const act = ACTIVATIONS[activation];
+  const { w, b, v } = pieceWeights(piece, activation);
+  return v * (act.fn(w * x + b) - act.fn(0));
+}
+
+// The built network's output at x, optionally leaving one piece out.
+export function builtValue(pieces, activation, x, skip = -1) {
+  return pieces.reduce(
+    (sum, piece, k) => (k === skip ? sum : sum + pieceValue(piece, activation, x)),
+    BUILT_START
+  );
+}
+
+// The same bends under another activation, sized so the graph still passes
+// through every bend's dot (its drag's end): only the shape between the dots
+// changes. Each bend's size is solved for together, since they all add up at
+// every dot. Keeps the old sizes if that can't be done sensibly.
+export function retargetPieces(pieces, from, to) {
+  const n = pieces.length;
+  if (n === 0) return pieces;
+  const act = ACTIVATIONS[to];
+  const sharpness = PIECE_SHARPNESS[to] ?? 1;
+  const lift = act.fn(sharpness) - act.fn(0);
+  // Row i: each bend's shape at bend i's dot (for a unit size), and what the
+  // graph should add up to there.
+  const rows = pieces.map((target) => {
+    const shapes = pieces.map((piece) => {
+      const w = sharpness / (piece.to - piece.at);
+      return (act.fn(w * (target.to - piece.at)) - act.fn(0)) / lift;
+    });
+    return [...shapes, builtValue(pieces, from, target.to) - BUILT_START];
+  });
+  // Gaussian elimination with partial pivoting.
+  for (let col = 0; col < n; col += 1) {
+    let pivot = col;
+    for (let row = col + 1; row < n; row += 1) {
+      if (Math.abs(rows[row][col]) > Math.abs(rows[pivot][col])) pivot = row;
+    }
+    if (Math.abs(rows[pivot][col]) < 1e-6) return pieces;
+    [rows[col], rows[pivot]] = [rows[pivot], rows[col]];
+    for (let row = 0; row < n; row += 1) {
+      if (row === col) continue;
+      const factor = rows[row][col] / rows[col][col];
+      for (let k = col; k <= n; k += 1) rows[row][k] -= factor * rows[col][k];
+    }
+  }
+  const rises = rows.map((row, i) => row[n] / row[i]);
+  if (rises.some((rise) => !Number.isFinite(rise) || Math.abs(rise) > 20)) return pieces;
+  return pieces.map((piece, i) => ({ ...piece, rise: rises[i] }));
+}
+
+// The built network as a model the rest of the sandbox can draw, evaluate
+// and show on the map.
+export function buildModel(pieces, activation) {
+  const params = pieces.map((piece) => pieceWeights(piece, activation));
+  const layer = (fanIn, fanOut, W, b) => ({
+    fanIn,
+    fanOut,
+    W: Float64Array.from(W),
+    b: Float64Array.from(b),
+    z: new Float64Array(fanOut),
+    a: new Float64Array(fanOut),
+  });
+  const n = pieces.length;
+  const hidden = layer(1, n, params.map((p) => p.w), params.map((p) => p.b));
+  const offsets = params.reduce((sum, p) => sum + p.offset, 0);
+  const output = layer(n, 1, params.map((p) => p.v), [BUILT_START - offsets]);
+  return { sizes: [1, n, 1], layers: [hidden, output], activation, step: 0 };
+}
+
 // A point's inputs: (x, y) on the plane, or just x on the line.
 function inputsOf(model, x, y) {
   return model.sizes[0] === 1 ? [x] : [x, y];
