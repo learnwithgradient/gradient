@@ -1,7 +1,8 @@
-// A tiny fully connected network for the Folding Space sandbox.
-// Inputs are 2D points, every hidden layer uses the same activation, and the
-// output is one logit (> 0 means class A). Plain typed arrays keep it fast
-// enough to train and to evaluate on a grid every animation frame.
+// A tiny fully connected network for the Folding Space sandboxes.
+// Inputs are 2D points (the plane) or single numbers (the line), every hidden
+// layer uses the same activation, and the output is one logit (> 0 means
+// class A). Plain typed arrays keep it fast enough to train and to evaluate on
+// a grid every animation frame.
 
 export function createRng(seed) {
   let state = seed >>> 0;
@@ -161,9 +162,57 @@ export const DATASETS = {
 
 export const DATASET_IDS = ["split", "xor", "circle", "spiral"];
 
-export function createModel({ depth, width, activation, seed }) {
+// Points on a number line, for the one-input sandbox: each point is a single
+// number x (y stays 0). Points are spread evenly, one near the middle of each
+// of `count` slots, so neighbouring dots never overlap, with a small gap kept
+// clear on each side of every place the class changes.
+function linePoints(rng, labelAt, count = 22) {
+  const points = [];
+  for (let i = 0; i < count; i += 1) {
+    const x = -1 + ((i + 0.42 + rng() * 0.16) * 2) / count;
+    const label = labelAt(x);
+    if (label === null) continue;
+    points.push({ x, y: 0, label });
+  }
+  return points;
+}
+
+// The class at x, for classes that take turns at each edge starting with
+// `first` on the far left, or null inside the gap around a change of class.
+function bandsLabel(x, edges, gap, first) {
+  if (edges.some((edge) => Math.abs(x - edge) < gap)) return null;
+  const crossed = edges.filter((edge) => x > edge).length;
+  return crossed % 2 === 0 ? first : 1 - first;
+}
+
+export const LINE_DATASETS = {
+  // Class A on the left, class B on the right: one cut does it.
+  split: {
+    label: "Split",
+    generate: (rng) => linePoints(rng, (x) => bandsLabel(x, [0.1], 0.07, 1)),
+  },
+  // Class A in the middle, class B on both sides: it takes two cuts.
+  middle: {
+    label: "Middle",
+    generate: (rng) => linePoints(rng, (x) => bandsLabel(x, [-0.42, 0.42], 0.06, 0)),
+  },
+  // The classes take turns along the line: four cuts.
+  stripes: {
+    label: "Stripes",
+    generate: (rng) => linePoints(rng, (x) => bandsLabel(x, [-0.6, -0.2, 0.2, 0.6], 0.045, 1)),
+  },
+};
+
+export const LINE_DATASET_IDS = ["split", "middle", "stripes"];
+
+// A point's inputs: (x, y) on the plane, or just x on the line.
+function inputsOf(model, x, y) {
+  return model.sizes[0] === 1 ? [x] : [x, y];
+}
+
+export function createModel({ depth, width, activation, seed, inputs = 2 }) {
   const rng = createRng(seed);
-  const sizes = [2, ...Array.from({ length: depth }, () => width), 1];
+  const sizes = [inputs, ...Array.from({ length: depth }, () => width), 1];
   // ReLU-like activations (zero-ish below zero) start from He initialization.
   const isRectifier = ["relu", "leaky", "gelu", "silu"].includes(activation);
 
@@ -198,7 +247,7 @@ export function createModel({ depth, width, activation, seed }) {
 function forwardPoint(model, x, y) {
   const act = ACTIVATIONS[model.activation];
   const lastIndex = model.layers.length - 1;
-  let input = [x, y];
+  let input = inputsOf(model, x, y);
 
   model.layers.forEach((layer, l) => {
     for (let j = 0; j < layer.fanOut; j += 1) {
@@ -241,7 +290,7 @@ export function trainSteps(model, points, steps, learningRate = 0.03) {
 
       for (let l = lastIndex; l >= 0; l -= 1) {
         const layer = layers[l];
-        const input = l === 0 ? [point.x, point.y] : layers[l - 1].a;
+        const input = l === 0 ? inputsOf(model, point.x, point.y) : layers[l - 1].a;
 
         for (let j = 0; j < layer.fanOut; j += 1) {
           const dz = layer.dz[j];
@@ -333,15 +382,42 @@ export function evaluateGrid(model, extent, res) {
   return { res, extent, pre };
 }
 
+// Evaluates a one-input network at `res` evenly spaced spots across
+// [-extent, extent]. pre[l][col * fanOut + j] is neuron j's pre-activation in
+// layer l at spot col; the last layer's single value is the output logit.
+export function evaluateLine(model, extent, res) {
+  const pre = model.layers.map((layer) => new Float32Array(res * layer.fanOut));
+  for (let col = 0; col < res; col += 1) {
+    const x = -extent + (2 * extent * col) / (res - 1);
+    forwardPoint(model, x, 0);
+    model.layers.forEach((layer, l) => {
+      pre[l].set(layer.z, col * layer.fanOut);
+    });
+  }
+  return { res, extent, pre };
+}
+
+// Where one channel of a line of values crosses zero, as x positions.
+export function zeroCrossings(values, res, extent, stride = 1, channel = 0) {
+  const crossings = [];
+  const step = (2 * extent) / (res - 1);
+  for (let col = 0; col < res - 1; col += 1) {
+    const a = values[col * stride + channel];
+    const b = values[(col + 1) * stride + channel];
+    if (a > 0 !== b > 0) crossings.push(-extent + (col + a / (a - b)) * step);
+  }
+  return crossings;
+}
+
 // Hidden neurons whose input is below zero all over the grid, as "layer:index"
 // keys. With ReLU such a neuron outputs 0 everywhere (Leaky ReLU: a tenth of
 // its input), so it has no crease and passes (almost) nothing on.
 export function findOffNeurons(model, grid) {
   const off = [];
   if (!ACTIVATIONS[model.activation].creases) return off;
-  const cells = grid.res * grid.res;
   grid.pre.slice(0, -1).forEach((values, l) => {
     const width = model.layers[l].fanOut;
+    const cells = values.length / width;
     for (let j = 0; j < width; j += 1) {
       let isOff = true;
       for (let cell = 0; cell < cells && isOff; cell += 1) {
