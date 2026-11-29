@@ -47,6 +47,7 @@ function resolvePalette(palette) {
   const classB = palette?.classB ?? site.classB;
   return {
     ...site,
+    highlight: palette?.highlight ?? site.highlight,
     classA,
     classB,
     classARgb: hexToRgb(classA),

@@ -180,7 +180,7 @@ function Stepper({ label, tip, value, min, max, onChange }) {
 // Wiring diagram of the network. Hidden and output neurons are buttons that
 // choose which neuron the 3D view shows. Neurons that are off everywhere in
 // the input space fade, along with the lines they feed.
-function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
+export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
   const fadeIf = (isOff, color) =>
     isOff ? `color-mix(in srgb, ${color} 40%, var(--surface))` : color;
   // The viewBox hugs what's drawn (the outermost nodes and the labels), so the
