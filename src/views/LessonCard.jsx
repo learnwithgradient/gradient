@@ -34,6 +34,7 @@ const DOCUMENT_PLACEHOLDER_BODY = "Document body text placeholder.";
 const SCROLL_FADE_EDGE_TOLERANCE_PX = 2;
 const YOUTUBE_EMBED_ORIGIN = "https://www.youtube.com";
 const YOUTUBE_STATE_ENDED = 0;
+const YOUTUBE_STATE_PLAYING = 1;
 const PLAN_COLLAPSE_DELAY_MS = 500;
 // How long the pointer must rest at the card's left edge to open the plan, and
 // how long after any press or release that edge stays inert.
@@ -245,6 +246,7 @@ function useYouTubeEnded(frameRef, entryKey, onEnded, onInfo) {
       }
       hasAnswered = true;
       if (data?.event === "infoDelivery" && data.info) onInfoRef.current?.(data.info);
+      if (data?.event === "onStateChange") onInfoRef.current?.({ playerState: data.info });
       const state =
         data?.event === "onStateChange"
           ? data.info
@@ -281,15 +283,25 @@ function LessonContent({
   const isLectureVideo = entry?.kind === "video";
   const [isLectureVideoLoaded, setIsLectureVideoLoaded] = useState(false);
 
-  // Which seconds of the lecture have been played: each time update a
-  // little after the last one (not a jump, which is skipping) marks the
-  // seconds in between as watched.
+  // Which seconds of the lecture have been played. Between two of the
+  // player's updates while it plays, the video can only have moved as far
+  // as the real time that passed allows at its playback speed (with a
+  // little slack for updates arriving late). A move that fits played, so
+  // the seconds in between count as watched, at any speed and however
+  // rarely updates come (a background tab gets them seldom). A move past
+  // that is a skip and doesn't count. Pausing starts over, so a skip after
+  // a pause never counts either.
   const watchRef = useRef(null);
   const lastTimeRef = useRef(null);
+  const lastWallRef = useRef(0);
+  const rateRef = useRef(1);
+  const isPlayingRef = useRef(false);
   const lastSaveRef = useRef(0);
   useEffect(() => {
     watchRef.current = isLectureVideo ? loadVideoWatch(entry) : null;
     lastTimeRef.current = null;
+    rateRef.current = 1;
+    isPlayingRef.current = false;
     return () => {
       if (isLectureVideo && watchRef.current) saveVideoWatch(entry, watchRef.current);
     };
@@ -304,13 +316,21 @@ function LessonContent({
       watch.duration = info.duration;
       watch.seconds = seconds;
     }
-    if (typeof info.currentTime !== "number") return;
+    if (typeof info.playbackRate === "number" && info.playbackRate > 0) rateRef.current = info.playbackRate;
+    if (typeof info.playerState === "number") {
+      isPlayingRef.current = info.playerState === YOUTUBE_STATE_PLAYING;
+      if (!isPlayingRef.current) lastTimeRef.current = null;
+    }
+    if (typeof info.currentTime !== "number" || !isPlayingRef.current) return;
+    const now = performance.now();
     const last = lastTimeRef.current;
+    const elapsed = (now - lastWallRef.current) / 1000;
     lastTimeRef.current = info.currentTime;
-    if (last === null || info.currentTime <= last || info.currentTime - last > 2) return;
+    lastWallRef.current = now;
+    if (last === null || info.currentTime <= last) return;
+    if (info.currentTime - last > elapsed * rateRef.current * 1.25 + 0.75) return;
     markWatched(watch, last, info.currentTime);
     onEntryProgress?.(entry.id, videoShare(watch, entry));
-    const now = performance.now();
     if (now - lastSaveRef.current > VIDEO_SAVE_EVERY_MS) {
       lastSaveRef.current = now;
       saveVideoWatch(entry, watch);
