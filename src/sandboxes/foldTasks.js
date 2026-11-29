@@ -44,73 +44,73 @@ const hasUprightCrease = (report) =>
 export const FOLD_TASKS = {
   // Hands-On 1: one input, trains itself.
   line: [
-    { id: "split-none", text: "Get Split to 99% with no activation function (None).", test: solves("split", "none") },
-    { id: "middle-relu", text: "Get Middle to 99% with ReLU.", test: solves("middle", "relu") },
-    { id: "middle-tanh", text: "Get Middle to 99% with Tanh.", test: solves("middle", "tanh") },
-    { id: "stripes-relu", text: "Get Stripes to 99% with ReLU.", test: solves("stripes", "relu") },
+    { id: "split-none", text: "Get Split to 99% with no activation function", test: solves("split", "none") },
+    { id: "middle-relu", text: "Get Middle to 99% with ReLU", test: solves("middle", "relu") },
+    { id: "middle-tanh", text: "Get Middle to 99% with Tanh", test: solves("middle", "tanh") },
+    { id: "stripes-relu", text: "Get Stripes to 99% with ReLU", test: solves("stripes", "relu") },
     {
       id: "pick-off",
-      text: "Find a neuron that's off everywhere (faded on the map) and click it.",
+      text: "Find and click a neuron that's off everywhere",
       test: isPickedOff,
     },
   ],
 
   // Hands-On 2: one input, built by hand.
   "build-line": [
-    { id: "split-none", text: "Get Split to 99% with no activation function (None).", test: solves("split", "none") },
-    { id: "middle-relu", text: "Get Middle to 99% with ReLU.", test: solves("middle", "relu") },
-    { id: "middle-tanh", text: "Get Middle to 99% with Tanh.", test: solves("middle", "tanh") },
+    { id: "split-none", text: "Get Split to 99% with no activation function", test: solves("split", "none") },
+    { id: "middle-relu", text: "Get Middle to 99% with ReLU", test: solves("middle", "relu") },
+    { id: "middle-tanh", text: "Get Middle to 99% with Tanh", test: solves("middle", "tanh") },
     {
       id: "off-with-weights",
-      text: "Make a ReLU neuron that's off everywhere, even though its weights aren't all zero.",
+      text: "Turn a ReLU neuron off everywhere without zeroing its weights",
       test: hasOffNeuronWithWeights,
     },
-    { id: "stripes", text: "Get Stripes to 99%.", test: solves("stripes") },
+    { id: "stripes", text: "Get Stripes to 99%", test: solves("stripes") },
     {
       id: "stripes-two-wide",
-      text: "Get Stripes to 99% with at most two neurons in each layer.",
+      text: "Get Stripes to 99% with at most two neurons per layer",
       test: (report) => solves("stripes")(report) && report.widths.every((width) => width <= 2),
     },
     {
       id: "middle-one-neuron",
-      text: "Get Middle to 99% with just one neuron.",
+      text: "Get Middle to 99% with a single neuron",
       test: (report) => solves("middle")(report) && totalNeurons(report) === 1,
     },
   ],
 
   // Hands-On 3: two inputs, trains itself.
   plane: [
-    { id: "split-none", text: "Get Split to 99% with no activation function (None).", test: solves("split", "none") },
-    { id: "xor-relu", text: "Get XOR to 99% with ReLU.", test: solves("xor", "relu") },
-    { id: "circle-tanh", text: "Get Circle to 99% with Tanh.", test: solves("circle", "tanh") },
-    { id: "spiral", text: "Get Spiral to 99%.", test: solves("spiral") },
+    { id: "split-none", text: "Get Split to 99% with no activation function", test: solves("split", "none") },
+    { id: "xor-relu", text: "Get XOR to 99% with ReLU", test: solves("xor", "relu") },
+    { id: "circle-tanh", text: "Get Circle to 99% with Tanh", test: solves("circle", "tanh") },
+    { id: "spiral", text: "Get Spiral to 99%", test: solves("spiral") },
     {
       id: "circle-three",
-      text: "Get Circle to 99% with one layer of three neurons.",
+      text: "Get Circle to 99% with one layer of three neurons",
       test: (report) => solves("circle")(report) && report.widths.length === 1 && report.widths[0] <= 3,
     },
   ],
 
   // Hands-On 4: two inputs, built by hand.
   "build-plane": [
-    { id: "split-none", text: "Get Split to 99% with no activation function (None).", test: solves("split", "none") },
-    { id: "split-relu", text: "Get Split to 99% with ReLU.", test: solves("split", "relu") },
+    { id: "split-none", text: "Get Split to 99% with no activation function", test: solves("split", "none") },
+    { id: "split-relu", text: "Get Split to 99% with ReLU", test: solves("split", "relu") },
     {
       id: "upright-crease",
-      text: "Turn a neuron so its crease runs straight up and down the grid.",
+      text: "Make a neuron's crease run straight up and down",
       test: hasUprightCrease,
     },
-    { id: "xor-relu", text: "Get XOR to 99% with ReLU.", test: solves("xor", "relu") },
-    { id: "circle-relu", text: "Get Circle to 99% with ReLU.", test: solves("circle", "relu") },
+    { id: "xor-relu", text: "Get XOR to 99% with ReLU", test: solves("xor", "relu") },
+    { id: "circle-relu", text: "Get Circle to 99% with ReLU", test: solves("circle", "relu") },
     {
       id: "off-with-weights",
-      text: "Make a ReLU neuron that's off everywhere on the grid, even though its weights aren't all zero.",
+      text: "Turn a ReLU neuron off across the whole grid without zeroing its weights",
       test: hasOffNeuronWithWeights,
     },
-    { id: "xor-tanh", text: "Get XOR to 99% with Tanh.", test: solves("xor", "tanh") },
+    { id: "xor-tanh", text: "Get XOR to 99% with Tanh", test: solves("xor", "tanh") },
     {
       id: "circle-three",
-      text: "Get Circle to 99% with only three neurons.",
+      text: "Get Circle to 99% with only three neurons",
       test: (report) => solves("circle")(report) && totalNeurons(report) <= 3,
     },
   ],

@@ -97,8 +97,9 @@ Each clause leads to the next one, and the cause comes before the effect.
 
 ## Checklist items
 
-These are short, concrete things to do, one per line, in the same voice.
-They state the goal ("Get Middle to 99% with Tanh."), naming datasets and
+These are short, concrete things to do, one per line, in the same voice:
+natural, concise prose with no period at the end and no parentheses. They
+state the goal ("Get Middle to 99% with Tanh"), naming datasets and
 activations the way the control bar does. They don't give away how to get
 there, and they stay within the lesson's topic. Since each one ticks itself
 (see `lessons.md`), it has to be a state the sandbox can check, not
