@@ -393,6 +393,7 @@ function FoldingSandbox() {
   const foldAnimationRef = useRef(0);
   const lossHistoryRef = useRef([]);
   const tipPointerRef = useRef({ id: null, x: 0, y: 0 });
+  const surfaceHitRef = useRef(null);
   const tipTimerRef = useRef(0);
 
   const points = useMemo(
@@ -419,7 +420,7 @@ function FoldingSandbox() {
     const canvas = surfaceCanvasRef.current;
     if (!canvas) return;
     const latest = latestRef.current;
-    drawNeuronSurface(canvas, {
+    surfaceHitRef.current = drawNeuronSurface(canvas, {
       model: latest.model,
       points: latest.points,
       extent: EXTENT,
@@ -611,7 +612,13 @@ function FoldingSandbox() {
       return;
     }
     const target = event.target instanceof Element ? event.target.closest("[data-tip]") : null;
-    const id = target ? target.getAttribute("data-tip") : null;
+    let id = target ? target.getAttribute("data-tip") : null;
+    // The 3D view's canvas is larger than the sheet drawn on it; only the sheet
+    // itself shows the tooltip.
+    if (id === "surface") {
+      const [x, y] = toCanvasLayoutPoint(target, event.clientX, event.clientY);
+      if (!surfaceHitRef.current?.isOverSheet(x, y)) id = null;
+    }
     const pointer = tipPointerRef.current;
     pointer.x = event.clientX;
     pointer.y = event.clientY;
@@ -641,15 +648,27 @@ function FoldingSandbox() {
     setTip({ id: tipPointerRef.current.id, x: rect.left, y: rect.bottom });
   };
 
+  // The 3D view's canvas is larger than the sheet drawn on it. Dragging,
+  // double-clicking and the grab cursor only apply on the sheet itself.
+  const isOnSheet = (event) => {
+    const [x, y] = toCanvasLayoutPoint(event.currentTarget, event.clientX, event.clientY);
+    return Boolean(surfaceHitRef.current?.isOverSheet(x, y));
+  };
+
   const handleSurfacePointerDown = (event) => {
     hideTip();
+    if (!isOnSheet(event)) return;
     event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.style.cursor = "grabbing";
     dragRef.current = { x: event.clientX, y: event.clientY, ...viewRef.current };
   };
 
   const handleSurfacePointerMove = (event) => {
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag) {
+      event.currentTarget.style.cursor = isOnSheet(event) ? "grab" : "";
+      return;
+    }
     viewRef.current = {
       yaw: drag.yaw + (event.clientX - drag.x) * 0.01,
       elevation: Math.min(1.5, Math.max(0.12, drag.elevation + (event.clientY - drag.y) * 0.008)),
@@ -659,6 +678,7 @@ function FoldingSandbox() {
 
   const handleSurfacePointerUp = (event) => {
     dragRef.current = null;
+    event.currentTarget.style.cursor = isOnSheet(event) ? "grab" : "";
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
@@ -768,13 +788,20 @@ function FoldingSandbox() {
               role="img"
               aria-label={`3D view of ${neuronLabel}`}
               data-tip="surface"
-              data-fullscreen-ignore
               tabIndex={canFold ? 0 : undefined}
               onPointerDown={handleSurfacePointerDown}
               onPointerMove={handleSurfacePointerMove}
               onPointerUp={handleSurfacePointerUp}
               onPointerCancel={handleSurfacePointerUp}
-              onDoubleClick={canFold ? animateFold : undefined}
+              onMouseDown={(event) => {
+                // Keep a double-click on the sheet from also toggling fullscreen.
+                if (event.detail >= 2 && isOnSheet(event)) event.stopPropagation();
+              }}
+              onDoubleClick={(event) => {
+                if (!isOnSheet(event)) return;
+                event.stopPropagation();
+                if (canFold) animateFold();
+              }}
               onKeyDown={(event) => {
                 if (canFold && (event.key === "Enter" || event.key === " ")) {
                   event.preventDefault();

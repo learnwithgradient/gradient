@@ -125,13 +125,9 @@
   pointer-events: none;
 }
 
+/* The grab cursor is set in JS, and only over the sheet itself. */
 .fold-sandbox-canvas.is-draggable {
-  cursor: grab;
   touch-action: none;
-}
-
-.fold-sandbox-canvas.is-draggable:active {
-  cursor: grabbing;
 }
 
 .fold-sandbox-arrow {
