@@ -16,8 +16,9 @@ function youtubeLecture(id, label, startSeconds = 0) {
 
 // A reading: the page itself, embedded in the card (served through
 // app/api/reading, which reports how far it's been read), opened at the part
-// to read. That part runs from the anchor `from` to the anchor `to` on the
-// page; leave either out for the page's start or end.
+// to read. That part runs from `from` to `to` on the page, each an anchor's
+// id or a CSS selector (like "h1" for a post's title); leave either out for
+// the page's start or end.
 function reading(id, label, title, page, { from = null, to = null } = {}) {
   return { id: `reading-${id}`, kind: "reading", label, title, page, from, to };
 }
@@ -36,14 +37,14 @@ const LESSON_CONTENT = {
       { from: "commonly-used-activation-functions", to: "neural-network-architectures" }
     ),
     // Chris Olah, "Neural Networks, Manifolds, and Topology": how each layer
-    // bends the data until a line can split it (up to the manifold
-    // hypothesis, where it moves past this lesson).
+    // bends the data until a line can split it, from its title up to the
+    // manifold hypothesis, where it moves past this lesson.
     reading(
       "olah-manifolds",
       "Reading 2",
       "Chris Olah, Neural Networks, Manifolds, and Topology",
       "https://colah.github.io/posts/2014-03-NN-Manifolds-Topology/",
-      { from: "a-simple-example", to: "the-manifold-hypothesis" }
+      { from: "h1", to: "the-manifold-hypothesis" }
     ),
     // Welch Labs, "Why Deep Learning Works Unreasonably Well".
     youtubeLecture("qx7hirqgfuU", "Lecture 2"),

@@ -11,17 +11,45 @@ import { findReading } from "../../../src/engine/lessonContent";
 
 const SANDBOX = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox";
 
-// Runs inside the reading. Reports, as 0 to 1, how far the bottom of the
-// window has come through the part to read (from one anchor to the next, or
-// the page's start and end), and keeps in-page links (#…) in the page.
+// Runs inside the reading. Opens it at the part to read, with the space the
+// page itself leaves above that heading (not with the heading's first pixel
+// at the top), reports as 0 to 1 how far the bottom of the window has come
+// through the part (from one anchor to the next, or the page's start and
+// end), and keeps in-page links (#…) in the page.
 function reporterScript(from, to) {
   return `<script>
 (function () {
   var from = ${JSON.stringify(from ?? null)};
   var to = ${JSON.stringify(to ?? null)};
   var last = -1;
-  function topOf(id) {
-    var element = id && document.getElementById(id);
+  var hasMoved = false;
+  // The space above the start: the gap the page leaves above that heading
+  // (its top margin, or the margin of what comes before it), at least 24px.
+  // An anchor's id, or else a CSS selector (like "h1" for a post's title).
+  function find(where) {
+    if (!where) return null;
+    var element = document.getElementById(where);
+    if (element) return element;
+    try {
+      return document.querySelector(where);
+    } catch (error) {
+      return null;
+    }
+  }
+  function openAtStart() {
+    if (hasMoved) return;
+    var element = find(from);
+    if (!element) return;
+    var style = window.getComputedStyle(element);
+    var before = element.previousElementSibling;
+    var gap = Math.max(parseFloat(style.marginTop) || 0, before ? parseFloat(window.getComputedStyle(before).marginBottom) || 0 : 0, 24);
+    window.scrollTo(0, Math.max(0, element.getBoundingClientRect().top + window.scrollY - gap));
+  }
+  ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (name) {
+    window.addEventListener(name, function () { hasMoved = true; }, { passive: true, capture: true });
+  });
+  function topOf(where) {
+    var element = find(where);
     return element ? element.getBoundingClientRect().top + window.scrollY : null;
   }
   function report() {
@@ -46,7 +74,7 @@ function reporterScript(from, to) {
   }
   window.addEventListener("scroll", queue, { passive: true });
   window.addEventListener("resize", queue);
-  window.addEventListener("load", queue);
+  window.addEventListener("load", function () { openAtStart(); queue(); });
   // Images and typeset math can move things after load.
   var checks = 0;
   var timer = window.setInterval(function () { queue(); if (++checks > 20) window.clearInterval(timer); }, 500);
@@ -58,6 +86,7 @@ function reporterScript(from, to) {
     event.preventDefault();
     target.scrollIntoView({ behavior: "smooth" });
   });
+  openAtStart();
   queue();
 })();
 </script>`;

@@ -388,7 +388,8 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate, on
 }
 
 // A reading is the page itself, filling the card right out to its edges,
-// opened at the part to read. It fades in once it has loaded. The page runs
+// opened at the part to read (the page's own script does that, with room
+// above it). It fades in once it has loaded. The page runs
 // sandboxed (it can't steer the lesson away or act as this site), and tells
 // the card how far through the part to read it's been scrolled. A bar along
 // the card's bottom edge shows the furthest it has got, remembered in this
@@ -443,7 +444,7 @@ function LessonReading({ entry }) {
       <iframe
         ref={frameRef}
         className={`lesson-card-reading-frame${isLoaded ? " is-loaded" : ""}`}
-        src={`/api/reading?id=${encodeURIComponent(entry.id)}${anchor}`}
+        src={`/api/reading?id=${encodeURIComponent(entry.id)}`}
         title={entry.title}
         sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
         referrerPolicy="strict-origin-when-cross-origin"
