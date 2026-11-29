@@ -257,6 +257,8 @@ const HEIGHT_LABELS = {
   leaky: activationOfZ("LeakyReLU"),
   tanh: activationOfZ("tanh"),
   sigmoid: activationOfZ("σ", true),
+  gelu: activationOfZ("GELU"),
+  silu: activationOfZ("SiLU"),
 };
 // Other neurons' creases are thin and dashed; the selected one is solid cyan.
 const OTHER_CREASE_DASH = [4, 3];

@@ -249,7 +249,7 @@
 /* ── Control bar, along the bottom ── */
 
 .fold-sandbox-controls {
-  --fold-bar-gap: 14px;
+  --fold-bar-gap: 12px;
   grid-area: controls;
   height: var(--fold-bar-height);
   display: flex;
@@ -305,7 +305,7 @@
   justify-content: center;
   border: 0;
   border-radius: 999px;
-  padding: 0.36rem 0.5rem;
+  padding: 0.36rem 0.34rem;
   background: transparent;
   font: inherit;
   font-size: 0.64rem;

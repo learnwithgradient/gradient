@@ -57,6 +57,8 @@ const ACTIVATION_TIPS = {
   tanh: "Tanh squeezes each neuron's sheet between a floor and a ceiling. The formula for tanh is $$\\tanh(z) = \\frac{e^{z} - e^{-z}}{e^{z} + e^{-z}}.$$ Instead of a sharp crease, the sheet bends smoothly, so the dividing line comes out curved with no sharp corners.",
   sigmoid:
     "Sigmoid bends smoothly like Tanh, but squeezes every value between 0 and 1. The formula for sigmoid is $$\\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That makes the sheets flatter, so the network usually learns more slowly.",
+  gelu: "GELU is like a smooth ReLU. Instead of a sharp crease, it rounds the bend, and just below zero it dips a little before flattening out. The formula for GELU is $$\\mathrm{GELU}(z) = z\\,\\Phi(z),$$ where $\\Phi(z)$ is how much of a bell curve lies to the left of $z$. It's what most language models, like GPT, use.",
+  silu: "SiLU, also called Swish, is another smooth ReLU, with almost the same shape as GELU. The formula for SiLU is $$\\mathrm{SiLU}(z) = z\\,\\sigma(z),$$ which is $z$ times the sigmoid of $z$. It's the activation inside SwiGLU, the layer that models like LLaMA use.",
 };
 
 function getNeuronLabel(selected, outputLayer) {
@@ -343,12 +345,16 @@ const HEIGHT_LABEL_NAMES = {
   leaky: "\\mathrm{LeakyReLU}",
   tanh: "\\tanh",
   sigmoid: "\\sigma",
+  gelu: "\\mathrm{GELU}",
+  silu: "\\mathrm{SiLU}",
 };
 const HEIGHT_LABEL_EFFECTS = {
   relu: "$z$ with everything below zero flattened",
   leaky: "$z$ with everything below zero made much shallower",
   tanh: "$z$ squeezed between a floor and a ceiling",
   sigmoid: "$z$ squeezed between 0 and 1",
+  gelu: "$z$ with everything below zero smoothly flattened",
+  silu: "$z$ with everything below zero smoothly flattened",
 };
 
 const CROSSFADE_MS = 320;
@@ -933,6 +939,8 @@ function FoldingSandbox() {
           body = `${sheet} ReLU flattens everything below zero, so the sheet folds along the cyan line.`;
         } else if (activationId === "leaky") {
           body = `${sheet} Leaky ReLU makes everything below zero much shallower, so the sheet bends along the cyan line.`;
+        } else if (activationId === "gelu" || activationId === "silu") {
+          body = `${sheet} ${activation.label} smoothly flattens everything below zero, so the sheet bends around the cyan line with a rounded fold instead of a sharp crease.`;
         } else {
           body = `${sheet} ${activation.label} squeezes the sheet between a floor and a ceiling, so instead of a sharp fold, it bends smoothly around the cyan line.`;
         }

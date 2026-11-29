@@ -20,6 +20,8 @@ function gaussian(rng) {
 
 export const sigmoid = (z) => 1 / (1 + Math.exp(-z));
 
+const GELU_K = Math.sqrt(2 / Math.PI);
+
 const softplus = (z) => (z > 0 ? z + Math.log1p(Math.exp(-z)) : Math.log1p(Math.exp(z)));
 
 // `creases`: the activation has a sharp corner, so it cuts input space into
@@ -62,9 +64,30 @@ export const ACTIVATIONS = {
     },
     creases: false,
   },
+  // GELU, with the usual tanh approximation (JavaScript has no erf). Used by
+  // most transformer language models.
+  gelu: {
+    label: "GELU",
+    fn: (z) => 0.5 * z * (1 + Math.tanh(GELU_K * (z + 0.044715 * z ** 3))),
+    grad: (z) => {
+      const t = Math.tanh(GELU_K * (z + 0.044715 * z ** 3));
+      return 0.5 * (1 + t) + 0.5 * z * (1 - t * t) * GELU_K * (1 + 3 * 0.044715 * z * z);
+    },
+    creases: false,
+  },
+  // SiLU, also called Swish: z times sigmoid(z). The activation inside SwiGLU.
+  silu: {
+    label: "SiLU",
+    fn: (z) => z * sigmoid(z),
+    grad: (z) => {
+      const s = sigmoid(z);
+      return s * (1 + z * (1 - s));
+    },
+    creases: false,
+  },
 };
 
-export const ACTIVATION_IDS = ["none", "relu", "leaky", "tanh", "sigmoid"];
+export const ACTIVATION_IDS = ["none", "relu", "leaky", "tanh", "sigmoid", "gelu", "silu"];
 
 // Labels: 1 = class A, 0 = class B. Coordinates stay inside roughly [-1, 1].
 export const DATASETS = {
@@ -141,7 +164,8 @@ export const DATASET_IDS = ["split", "xor", "circle", "spiral"];
 export function createModel({ depth, width, activation, seed }) {
   const rng = createRng(seed);
   const sizes = [2, ...Array.from({ length: depth }, () => width), 1];
-  const isRectifier = activation === "relu" || activation === "leaky";
+  // ReLU-like activations (zero-ish below zero) start from He initialization.
+  const isRectifier = ["relu", "leaky", "gelu", "silu"].includes(activation);
 
   const layers = sizes.slice(1).map((fanOut, index) => {
     const fanIn = sizes[index];
