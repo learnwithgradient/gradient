@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import katex from "katex";
 import {
   ACTIVATIONS,
   ACTIVATION_IDS,
@@ -328,7 +329,12 @@ const ZERO_PLANE_FADE_MS = 420;
 
 // For the height axis's tooltip: how each activation's name is written in
 // its label, and what it does to z.
-const HEIGHT_LABEL_NAMES = { relu: "ReLU", leaky: "LeakyReLU", tanh: "tanh", sigmoid: "σ" };
+const HEIGHT_LABEL_NAMES = {
+  relu: "\\mathrm{ReLU}",
+  leaky: "\\mathrm{LeakyReLU}",
+  tanh: "\\tanh",
+  sigmoid: "\\sigma",
+};
 const HEIGHT_LABEL_EFFECTS = {
   relu: "flattens everything below zero",
   leaky: "makes everything below zero much shallower",
@@ -374,18 +380,43 @@ function crossfadeCanvas(canvas, layer) {
 
 // The shared tooltip. It fades in, follows the pointer, and when it's
 // dismissed keeps its last content just long enough to fade back out.
-// "{Class 1}" and "{Class 2}" in tooltip text are shown in that class's color,
-// so the words match the points they name.
+// Tooltip text: "{Class 1}" and "{Class 2}" are shown in that class's color,
+// so the words match the points they name, and $...$ is math, typeset like
+// LaTeX with KaTeX.
 function renderTipText(text) {
-  return text.split(/(\{Class [12]\})/).map((part, i) => {
-    const match = /^\{Class ([12])\}$/.exec(part);
-    if (!match) return part;
-    return (
-      <span key={i} className={`fold-sandbox-tooltip-class is-class-${match[1]}`}>
-        Class {match[1]}
-      </span>
-    );
+  return text.split(/(\{Class [12]\}|\$[^$]+\$)/).map((part, i) => {
+    const classMatch = /^\{Class ([12])\}$/.exec(part);
+    if (classMatch) {
+      return (
+        <span key={i} className={`fold-sandbox-tooltip-class is-class-${classMatch[1]}`}>
+          Class {classMatch[1]}
+        </span>
+      );
+    }
+    if (/^\$[^$]+\$$/.test(part)) {
+      const html = katex.renderToString(part.slice(1, -1), { throwOnError: false });
+      return <span key={i} className="fold-sandbox-tooltip-math" dangerouslySetInnerHTML={{ __html: html }} />;
+    }
+    return part;
   });
+}
+
+// A hidden neuron's z written out with its current weights, in TeX, like
+// "z = 1.3x_1 - 0.8x_2 + 0.2". Past the first layer its inputs are the
+// previous layer's neurons, h_1, h_2, ...
+function neuronFormula(model, layerIndex, index) {
+  const layer = model.layers[layerIndex];
+  const symbol = (i) => (layerIndex === 0 ? `x_{${i + 1}}` : `h_{${i + 1}}`);
+  const terms = Array.from({ length: layer.fanIn }, (_, i) => ({
+    value: layer.W[index * layer.fanIn + i],
+    symbol: symbol(i),
+  }));
+  terms.push({ value: layer.b[index], symbol: "" });
+  return terms.reduce((tex, { value, symbol: name }, k) => {
+    const magnitude = Math.abs(value).toFixed(1);
+    if (k === 0) return `${tex} ${value < 0 ? "-" : ""}${magnitude}${name}`;
+    return `${tex} ${value < 0 ? "-" : "+"} ${magnitude}${name}`;
+  }, "z =");
 }
 
 function Tooltip({ tip, content }) {
@@ -844,17 +875,23 @@ function FoldingSandbox() {
             body: "The height is the network's output at each spot. Where it's above zero, the network says {Class 1}, and where it's below zero, it says {Class 2}.",
           };
         }
-        const z = "z is everything feeding into this neuron, added up.";
+        const layer = model.layers[safeSelected.layer];
+        const inputs =
+          safeSelected.layer === 0
+            ? ""
+            : `, where $h_1$ to $h_{${layer.fanIn}}$ are what Layer ${safeSelected.layer}'s neurons pass on`;
+        const formula = neuronFormula(model, safeSelected.layer, safeSelected.index);
+        const z = `$z$ is everything feeding into this neuron, added up. For this neuron, that's $${formula}$${inputs}.`;
         if (activation.isLinear) {
           return {
             title: "Height",
-            body: `${z} Without an activation function, nothing changes it, so the height is just z.`,
+            body: `${z} Without an activation function, nothing changes it, so the height is just $z$.`,
           };
         }
         const name = HEIGHT_LABEL_NAMES[activationId];
         return {
           title: "Height",
-          body: `${z} ${name}(z) is what's left after ${activation.label} ${HEIGHT_LABEL_EFFECTS[activationId]}. So as the sheet folds, the height goes from z to ${name}(z).`,
+          body: `${z} $${name}(z)$ is what's left after ${activation.label} ${HEIGHT_LABEL_EFFECTS[activationId]}. So as the sheet folds, the height goes from $z$ to $${name}(z)$.`,
         };
       }
       case "zero":

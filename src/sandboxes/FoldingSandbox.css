@@ -429,6 +429,16 @@
 
 /* Class names wear their class's color, lifted toward the paper so they
    read on the dark tooltip, like the light fill of the points themselves. */
+/* Math in tooltips, typeset by KaTeX; it takes the tooltip's color and never
+   breaks across lines. */
+.fold-sandbox-tooltip-math {
+  white-space: nowrap;
+}
+
+.fold-sandbox-tooltip-math .katex {
+  font-size: 1.1em;
+}
+
 .fold-sandbox-tooltip-class {
   font-weight: 700;
 }
