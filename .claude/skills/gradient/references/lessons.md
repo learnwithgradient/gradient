@@ -94,6 +94,10 @@ keep them as they are.
   (`isChecklistShown`), so no path that switches entries (the plan, a
   playlist reset, Fast Refresh) can leave the content making room for a
   checklist that isn't there.
+- Its toggle mirrors the plan's: hidden until the pointer comes near, in the
+  top-right corner when closed (pointing left) and just left of the
+  checklist when open (pointing right). Opened by the toggle, it stays open
+  until the toggle closes it.
 - Checks are saved in `localStorage` per lesson entry, with every access
   wrapped in try/catch. The header shows "Checklist" and "N of M", and each
   item is a checkbox that fills with ink while its check draws itself in.

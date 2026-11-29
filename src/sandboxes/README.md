@@ -16,8 +16,9 @@ with as few moving parts as possible.
 
 ## Keep the card's corners clear
 
-- **Top right:** the projector rope hangs there. Nothing may sit there or
-  ever be hidden under it.
+- **Top right:** the projector rope hangs there, and the checklist's toggle
+  sits in the corner. Nothing in the sandbox may sit there or ever be hidden
+  under either.
 - **Top left:** the lesson plan toggle owns the corner. An overview map (like
   a network diagram) may sit just inside it, the same distance from the top
   and left edges (`--lesson-card-corner-inset`), and stays in the corner in

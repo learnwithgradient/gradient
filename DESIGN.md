@@ -24,7 +24,9 @@ consistent everywhere, and use as few moving parts as possible.
   card, measured from what's actually drawn, not from empty padding.
 - The lesson plan toggle owns the top-left corner. Corner content (like a
   sandbox's network map) uses `--lesson-card-corner-inset` so it clears it.
-- The projector rope hangs over the top-right corner; nothing goes there.
+- The projector rope hangs near the top-right corner. On entries with a
+  checklist, the checklist's toggle (the plan toggle's mirror) owns the
+  corner itself, clear of the rope; nothing else goes there.
 
 ## Text
 

@@ -508,22 +508,30 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   const planCollapseTimerRef = useRef(0);
   const planToggleRef = useRef(null);
   const [isPlanToggleNear, setIsPlanToggleNear] = useState(false);
+  const checklistToggleRef = useRef(null);
+  const [isChecklistToggleNear, setIsChecklistToggleNear] = useState(false);
 
-  // The plan toggle stays hidden until the mouse comes close to it.
+  // The corner toggles (the plan's, and the checklist's on entries that have
+  // one) stay hidden until the mouse comes close to them.
   useEffect(() => {
     let frameId = 0;
     let pointer = null;
 
-    const update = () => {
-      frameId = 0;
-      const toggle = planToggleRef.current;
-      if (!toggle || !pointer) return;
+    const isNear = (toggle) => {
+      if (!toggle || !pointer) return false;
       const rect = toggle.getBoundingClientRect();
       const distance = Math.hypot(
         pointer.x - (rect.left + rect.width / 2),
         pointer.y - (rect.top + rect.height / 2)
       );
-      setIsPlanToggleNear(distance <= PLAN_TOGGLE_REVEAL_RADIUS_PX);
+      return distance <= PLAN_TOGGLE_REVEAL_RADIUS_PX;
+    };
+
+    const update = () => {
+      frameId = 0;
+      if (!pointer) return;
+      setIsPlanToggleNear(isNear(planToggleRef.current));
+      setIsChecklistToggleNear(isNear(checklistToggleRef.current));
     };
 
     const handlePointerMove = (event) => {
@@ -535,6 +543,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     const handlePointerExit = () => {
       pointer = null;
       setIsPlanToggleNear(false);
+      setIsChecklistToggleNear(false);
     };
 
     window.addEventListener("pointermove", handlePointerMove, { passive: true });
@@ -695,8 +704,11 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     // movement when what's under a resting pointer changes (like new lesson
     // content appearing), and those must not collapse the plan.
     if (event.type !== "pointermove" || (event.movementX === 0 && event.movementY === 0)) return;
-    // The checklist closes once the pointer is back in the main area, clear of it.
-    if (closeChecklistOnMainRef.current) {
+    // The checklist closes once the pointer is back in the main area, clear of
+    // it (its toggle belongs to it).
+    const isOnChecklistToggle =
+      event.target instanceof Element && event.target.closest(".lesson-card-checklist-toggle");
+    if (closeChecklistOnMainRef.current && !isOnChecklistToggle) {
       const checklistRect = checklistPaneRef.current?.getBoundingClientRect();
       if (!checklistRect || event.clientX < checklistRect.left) {
         closeChecklistOnMainRef.current = false;
@@ -715,8 +727,14 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
 
   // ── The checklist on the right mirrors the plan ──
   // Resting the pointer at the card's right edge opens it (same rules as the
-  // left edge), and it closes once the pointer is back in the main area.
+  // left edge), and it closes once the pointer is back in the main area. Its
+  // toggle in the top-right corner opens and closes it too, and what the
+  // toggle opens stays open until it's closed again.
   const closeChecklistOnMainRef = useRef(false);
+  const handleChecklistToggle = () => {
+    closeChecklistOnMainRef.current = false;
+    setIsChecklistOpen((current) => !current);
+  };
   const checklistPaneRef = useRef(null);
   const rightEdgeTimerRef = useRef(0);
   const cancelRightEdgeOpen = () => {
@@ -838,6 +856,27 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
               <MdChevronLeft focusable="false" />
             </span>
           </button>
+          {hasChecklist ? (
+            <button
+              ref={checklistToggleRef}
+              type="button"
+              className={[
+                "lesson-card-plan-toggle",
+                "lesson-card-checklist-toggle",
+                isChecklistShown ? "" : "is-collapsed",
+                isChecklistToggleNear ? "is-revealed" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              aria-expanded={isChecklistShown}
+              aria-label={isChecklistShown ? "Hide checklist" : "Show checklist"}
+              onClick={handleChecklistToggle}
+            >
+              <span className="lesson-card-plan-toggle-icon" aria-hidden="true">
+                <MdChevronLeft focusable="false" />
+              </span>
+            </button>
+          ) : null}
 
           <LessonContent
             key={selectedEntry?.id}
