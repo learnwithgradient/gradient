@@ -23,7 +23,7 @@ const LESSON_CONTENT = {
     {
       id: "folding-sandbox",
       kind: "sandbox",
-      label: "Sandbox",
+      label: "Hands-On 1",
       sandbox: "folding-space",
       // Things to try before the sandbox is done (filler for now).
       checklist: [

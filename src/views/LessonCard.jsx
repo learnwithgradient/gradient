@@ -46,7 +46,7 @@ function getLessonPlanEntryLabel(entry) {
     case "lab-problem":
       return "Lab Problem";
     case "sandbox":
-      return "Sandbox";
+      return "Hands-On";
     case "video":
     default:
       return "Lecture";
