@@ -60,8 +60,10 @@ with as few moving parts as possible.
   e.g. "Without an activation function, there's no crease along the sheet,
   so there's no way to separate points. Thus, our final sheet will also be
   flat." Avoid jargon like "pre-activation" or "input space"; say "the
-  square on the right". Name the classes "Class 1" and "Class 2", written in
+  grid on the right". Name the classes "Class 1" and "Class 2", written in
   their own colors.
+- One name per view, everywhere: the 3D view is "the sheet" and the 2D view
+  is "the grid" (never "the square").
 - No colons or other textbook punctuation in tooltips. Join ideas the way
   you'd say them out loud ("…is ReLU(z), which is z with everything below
   zero flattened").

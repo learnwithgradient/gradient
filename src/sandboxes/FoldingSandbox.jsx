@@ -169,6 +169,14 @@ function Stepper({ label, tip, value, min, max, onChange }) {
   );
 }
 
+// ŷ (LaTeX's \hat{y}) from KaTeX's fonts, as fractions of the font size: the
+// italic y's ink runs 0.019 to 0.496 across, and from 0.442 above to 0.205
+// below the baseline; the hat (ˆ) sits 0.0506 right of the y's origin (LaTeX's
+// accent skew for y), its ink reaching 0.694 above the baseline. Together
+// their ink is centered 0.2575 right of the y's origin and 0.2445 above the
+// baseline.
+const Y_HAT = { inkCenterX: 0.2575, inkCenterAboveBaseline: 0.2445, hatOffset: 0.0506 };
+
 // An axis label typeset the way LaTeX sets it ($x_1$): an italic math x with
 // a smaller upright subscript, in KaTeX's fonts (see .fold-math).
 function MathLabel({ base, sub }) {
@@ -313,6 +321,24 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
           );
         })
       )}
+      {/* ŷ in the output neuron, set like LaTeX's \hat{y}: an italic y with a
+          hat placed the way LaTeX skews accents over italic letters, the two
+          centered together by their ink. */}
+      {(() => {
+        const size = radius * 1.35;
+        const yOriginX = xOf(columns - 1) - Y_HAT.inkCenterX * size;
+        const baseline = Y_HAT.inkCenterAboveBaseline * size;
+        return (
+          <g className="fold-sandbox-diagram-input-label" style={{ fontSize: size }}>
+            <text x={yOriginX} y={baseline} className="fold-math-base">
+              y
+            </text>
+            <text x={yOriginX + Y_HAT.hatOffset * size} y={baseline}>
+              ˆ
+            </text>
+          </g>
+        );
+      })()}
       {model.sizes.map((_, column) => (
         <text
           key={`label-${column}`}
@@ -925,7 +951,7 @@ function FoldingSandbox() {
     switch (kind) {
       case "surface": {
         const sheet =
-          "Each spot on this sheet matches a spot in the square on the right, and its height is this neuron's value there.";
+          "Each spot on this sheet matches a spot on the grid on the right, and its height is this neuron's value there.";
         let body;
         if (isOutputSelected) {
           body =
@@ -933,7 +959,7 @@ function FoldingSandbox() {
         } else if (activation.isLinear) {
           body = `${sheet} Without an activation function, there's no crease along the sheet, so there's no way to separate points. Thus, our final sheet will also be flat.`;
         } else if (isSelectedOff) {
-          body = `${sheet} Everything feeding into this neuron adds up to a negative number at every spot in the square, so ${
+          body = `${sheet} Everything feeding into this neuron adds up to a negative number at every spot on the grid, so ${
             activationId === "leaky"
               ? "Leaky ReLU makes the whole sheet much shallower"
               : "ReLU flattens the whole sheet"
@@ -948,15 +974,15 @@ function FoldingSandbox() {
           body = `${sheet} ${activation.label} squeezes the sheet between a floor and a ceiling, so instead of a sharp fold, it bends smoothly around the cyan line.`;
         }
         const gestures = canFold
-          ? `\n\nYou can double-click to ${foldT > 0.5 ? "unfold" : "fold"} it, drag to turn it around, or press and hold to see it from above, lined up with the square.`
-          : "\n\nYou can drag to turn it around, or press and hold to see it from above, lined up with the square.";
+          ? `\n\nYou can double-click to ${foldT > 0.5 ? "unfold" : "fold"} it, drag to turn it around, or press and hold to see it from above, lined up with the grid.`
+          : "\n\nYou can drag to turn it around, or press and hold to see it from above, lined up with the grid.";
         return { title: neuronLabel, body: `${body}${gestures}` };
       }
       case "height": {
         if (isOutputSelected) {
           return {
             title: "Height",
-            body: "The height is the network's output at each spot. Where it's above zero, the network says {Class 1}, and where it's below zero, it says {Class 2}.",
+            body: "The height is $z$, the output neuron's score at each spot. Where it's above zero, $\\hat{y} = \\sigma(z)$ is over one half, so the network says {Class 1}. Where it's below zero, it says {Class 2}.",
           };
         }
         const layer = model.layers[safeSelected.layer];
@@ -1025,7 +1051,7 @@ function FoldingSandbox() {
       case "layers":
         return {
           title: "Layers",
-          body: "How many layers of neurons sit between the input and the answer. Each layer folds the already-folded square again, so more layers can make more complicated shapes.",
+          body: "How many layers of neurons sit between the input and the answer. Each layer folds what the layer before it already folded, so more layers can make more complicated shapes.",
         };
       case "neurons":
         return {
@@ -1037,7 +1063,7 @@ function FoldingSandbox() {
           title: "Network",
           body: `Each line is a weight. Green ones add to the next neuron and red ones subtract from it, and darker, thicker lines count for more.${
             offNeurons.size > 0
-              ? " Faded neurons add up to a negative number everywhere in the square, so they're turned off and pass nothing on."
+              ? " Faded neurons add up to a negative number everywhere on the grid, so they're turned off and pass nothing on."
               : ""
           }\n\nYou can click a neuron to see its sheet on the left.`,
         };
@@ -1048,7 +1074,7 @@ function FoldingSandbox() {
           title: `Input x${n === 1 ? "₁" : "₂"}`,
           body: `$x_${n}$ is your ${n === 1 ? "first" : "second"} input neuron's value. Here, we use each point's coordinates as its inputs, so $x_${n}$ is how far ${
             n === 1 ? "left or right" : "up or down"
-          } the point sits in the square.`,
+          } the point sits on the grid.`,
         };
       }
       case "node": {
@@ -1056,17 +1082,35 @@ function FoldingSandbox() {
         const index = Number(second);
         const isPicked = safeSelected.layer === layer && safeSelected.index === index;
         const offNote = offNeurons.has(`${layer}:${index}`)
-          ? `Everything feeding into this neuron adds up to a negative number at every spot in the square. ${
+          ? `\n\nEverything feeding into this neuron adds up to a negative number at every spot on the grid. ${
               activationId === "leaky"
                 ? "Leaky ReLU shrinks negative numbers to a tenth, so it's almost off everywhere. That means it has no crease and passes on only a little."
                 : "ReLU turns negative numbers into zero, so it's off everywhere. That means it has no crease, passes nothing on, and gets nothing to learn from, so it stays off."
             }`
           : "";
+        const sum = neuronFormula(model, layer, index).replace(/^z = /, "");
+        const fanIn = model.layers[layer].fanIn;
+        const action = isPicked
+          ? "Its sheet is the one on the left."
+          : "You can click it to see its sheet on the left.";
+        if (layer === outputLayer) {
+          const instead = activation.isLinear ? "It then" : `Instead of ${activation.label}, it then`;
+          return {
+            title: "Output",
+            body: `The output neuron adds up what the last layer passes on, the same way the other neurons do. For this network, that's $$z = ${sum},$$ where $h_1$ to $h_{${fanIn}}$ are what Layer ${layer}'s neurons pass on.\n\n${instead} uses sigmoid to squeeze $z$ between 0 and 1, $$\\hat{y} = \\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That's how likely the network thinks the point is {Class 1}. Sigmoid fits because there are two classes. With more, networks use softmax instead, which turns one score per class into chances that add up to 1.\n\n${action}`,
+          };
+        }
+        const inputs =
+          layer === 0 ? "" : ` Here, $h_1$ to $h_{${fanIn}}$ are what Layer ${layer}'s neurons pass on.`;
+        const formula = activation.isLinear
+          ? `$$${sum}.$$`
+          : `$$${HEIGHT_LABEL_NAMES[activationId]}(${sum}).$$`;
+        const what = activation.isLinear
+          ? "This neuron adds up everything feeding into it, each times its weight, plus a bias. Here's what that looks like,"
+          : `This neuron adds up everything feeding into it, each times its weight, plus a bias, and then passes the total through ${activation.label}. Here's what that looks like,`;
         return {
           title: getNeuronLabel({ layer, index }, outputLayer),
-          body: `${offNote}\n\n${
-            isPicked ? "Its sheet is the one on the left." : "You can click it to see its sheet on the left."
-          }`,
+          body: `${what} ${formula}${inputs}${offNote}\n\n${action}`,
         };
       }
       default:

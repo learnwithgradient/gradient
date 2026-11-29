@@ -944,7 +944,8 @@ export function drawNeuronSurface(
   });
   // The height label's spot (see below), which x₁ and x₂ keep clear of too.
   const [topX, topY] = project(AXIS_CORNER, AXIS_CORNER, SHEET_MAX_HEIGHT + AXIS_TOP_ABOVE_SHEET);
-  const unfolded = isOutput ? [{ text: "output" }] : [{ text: "z", italic: true }];
+  // The output sheet shows z too (its score, before sigmoid turns it into ŷ).
+  const unfolded = [{ text: "z", italic: true }];
   const folded = isOutput || activation.isLinear ? null : HEIGHT_LABELS[model.activation];
   const heightLabelX = clampTo(topX, HEIGHT_LABEL_HALF_WIDTH, width);
   const heightLabelY = clampTo(topY - HEIGHT_LABEL_GAP, 10, height);
