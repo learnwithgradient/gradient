@@ -249,7 +249,9 @@ function LessonContent({ entry, metadataByWatchUrl, lesson, onLessonNavigate }) 
       </div>
 
       <div className="lesson-card-video-meta">
-        <p className="lesson-card-video-title">Video Title Placeholder</p>
+        <p className="lesson-card-video-title" title={selectedVideoTitle}>
+          {selectedVideoTitle}
+        </p>
         {selectedVideoMetadata?.authorName ? (
           selectedVideoMetadata.authorUrl ? (
             <a
