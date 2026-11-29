@@ -176,7 +176,7 @@ export function MathLabel({ base, sub }) {
 // Wiring diagram of the network. Hidden and output neurons are buttons that
 // choose which neuron the 3D view shows. Neurons that are off everywhere in
 // the input space fade, along with the lines they feed.
-export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
+export function NetworkDiagram({ model, selected, offNeurons, onSelect, endScale = 1 }) {
   const fadeIf = (isOff, color) =>
     isOff ? `color-mix(in srgb, ${color} 40%, var(--surface))` : color;
   // The viewBox hugs what's drawn (the outermost nodes and the labels), so the
@@ -188,7 +188,8 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
   const radius = Math.min(8, spacing * 0.36);
   // Input squares are a little bigger than the neurons' circles, and the
   // output neuron (ŷ) is as wide as an input square.
-  const inputHalf = radius * 1.2;
+  // (`endScale` makes both bigger where the map has room, like Hands-On 2's.)
+  const inputHalf = radius * 1.2 * endScale;
   const outputRadius = inputHalf;
   const xOf = (column) => (column * span) / (columns - 1);
   const yOf = (index, count) => (index - (count - 1) / 2) * spacing;

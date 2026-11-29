@@ -474,7 +474,7 @@ function BuildSandbox() {
         <div className="fold-sandbox-stage is-build">
           {/* The network: pick a neuron to work on. */}
           <div className="fold-build-map">
-            <NetworkDiagram model={model} selected={safe} offNeurons={offNeurons} onSelect={setPicked} />
+            <NetworkDiagram model={model} selected={safe} offNeurons={offNeurons} onSelect={setPicked} endScale={1.5} />
           </div>
 
           {/* The picked neuron: its graph, and its formula under it. */}
