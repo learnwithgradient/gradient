@@ -191,12 +191,15 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect, endScale
   // (`endScale` makes both bigger where the map has room, like Hands-On 2's.)
   const inputHalf = radius * 1.2 * endScale;
   const outputRadius = inputHalf;
+  // Bigger input squares spread apart as they grow, so the gap between them
+  // stays the same.
+  const inputSpacing = spacing + 2 * radius * 1.2 * (endScale - 1);
   const xOf = (column) => (column * span) / (columns - 1);
-  const yOf = (index, count) => (index - (count - 1) / 2) * spacing;
+  const yOf = (index, count, gap = spacing) => (index - (count - 1) / 2) * gap;
   const pad = 1.5;
   const inputCount = model.sizes[0];
   const nodeExtent =
-    Math.max(((widest - 1) / 2) * spacing + radius, ((inputCount - 1) / 2) * spacing + inputHalf) + pad;
+    Math.max(((widest - 1) / 2) * spacing + radius, ((inputCount - 1) / 2) * inputSpacing + inputHalf) + pad;
   const labelY = nodeExtent + 16;
   const viewBox = [
     -inputHalf - pad,
@@ -217,7 +220,7 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect, endScale
             key={`${l}-${j}-${i}`}
             className={`fold-sandbox-diagram-edge${isFromOff ? " is-off" : ""}`}
             x1={xOf(l)}
-            y1={yOf(i, layer.fanIn)}
+            y1={yOf(i, layer.fanIn, l === 0 ? inputSpacing : spacing)}
             x2={xOf(l + 1)}
             y2={yOf(j, layer.fanOut)}
             style={{ stroke: weight < 0 ? "var(--negative)" : "var(--positive)" }}
@@ -242,7 +245,7 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect, endScale
         <rect
           key={`input-${i}`}
           x={xOf(0) - inputHalf}
-          y={yOf(i, inputCount) - inputHalf}
+          y={yOf(i, inputCount, inputSpacing) - inputHalf}
           width={inputHalf * 2}
           height={inputHalf * 2}
           rx={2}
@@ -257,7 +260,7 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect, endScale
         const sub = String(i + 1);
         const layout = layoutMathLabel({ base: "x", sub }, inputHalf * 1.3);
         const cx = xOf(0);
-        const cy = yOf(i, inputCount);
+        const cy = yOf(i, inputCount, inputSpacing);
         return (
           <g key={`input-label-${i}`} className="fold-sandbox-diagram-input-label">
             <text
