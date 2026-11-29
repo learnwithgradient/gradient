@@ -567,30 +567,96 @@ export function drawNeuronSurface(
   // split exactly along the crease (where the neuron's input is zero), so the
   // fold bends right at the crease and the colors meet along it smoothly
   // instead of stepping from cell to cell.
-  const vertex = (x, y, z) => {
+  //
+  // With a creasing activation (ReLU, Leaky ReLU), the sheet is also made of
+  // flat facets meeting along the creases of the neurons before this one.
+  // Cells are cut along those too, an earlier layer's creases before a later
+  // one's (so each cut lands exactly where the crease is), and every new
+  // corner is worked out exactly by the network. That way each facet is drawn
+  // flat in one even shade, rather than in cell-sized patches that step
+  // across the creases.
+  const creaseNeurons = activation.creases
+    ? model.layers
+        .slice(0, selected.layer)
+        .flatMap((earlier, l) => Array.from({ length: earlier.fanOut }, (_, j) => ({ l, j })))
+    : [];
+  const vertex = (x, y, z, creaseValues = null) => {
     const h = heightOf(z) * heightScale;
     const [sx, sy, depth] = project(x, y, h);
-    return { x, y, z, h, sx, sy, depth };
+    return { x, y, z, h, sx, sy, depth, creaseValues };
+  };
+  const gridVertex = (col, row) => {
+    const cell = row * n + col;
+    return vertex(
+      toUnit(col),
+      toUnit(row),
+      valueAt(cell),
+      creaseNeurons.map(({ l, j }) => grid.pre[l][cell * model.layers[l].fanOut + j])
+    );
+  };
+  // Where an earlier neuron's crease (number k) crosses a segment.
+  const creaseCrossing = (a, b, k) => {
+    const s = a.creaseValues[k] / (a.creaseValues[k] - b.creaseValues[k]);
+    const x = a.x + (b.x - a.x) * s;
+    const y = a.y + (b.y - a.y) * s;
+    const z = getNeuronInput(model, x * extent, y * extent, selected.layer, selected.index);
+    const creaseValues = creaseNeurons.map(({ l, j }) => model.layers[l].z[j]);
+    creaseValues[k] = 0;
+    return vertex(x, y, z, creaseValues);
   };
   const crossing = (a, b) => {
     const t = a.z / (a.z - b.z);
     return vertex(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 0);
   };
   const isPositive = (v) => v.z > 0;
-  // An edge as a polyline, with the crease crossing inserted when it has one.
-  const edgePath = (a, b) => (isPositive(a) !== isPositive(b) ? [a, crossing(a, b), b] : [a, b]);
-  // The part of a polygon on one side of the crease.
-  const clipBySign = (polygon, positive) => {
-    const out = [];
+  // A polyline with a vertex added wherever a value changes sign along it.
+  const cutPolyline = (polyline, valueOf, cut) =>
+    polyline.flatMap((a, k) => {
+      const b = polyline[k + 1];
+      return b && valueOf(a) > 0 !== valueOf(b) > 0 ? [a, cut(a, b)] : [a];
+    });
+  // An edge as a polyline, with every crease crossing inserted.
+  const edgePath = (a, b) =>
+    cutPolyline(
+      creaseNeurons.reduce(
+        (path, _, k) => cutPolyline(path, (v) => v.creaseValues[k], (p, q) => creaseCrossing(p, q, k)),
+        [a, b]
+      ),
+      (v) => v.z,
+      crossing
+    );
+  // A polygon split where a value changes sign: its positive and negative
+  // parts (either may be null).
+  const splitPolygon = (polygon, valueOf, cut) => {
+    const positive = [];
+    const negative = [];
     polygon.forEach((a, k) => {
       const b = polygon[(k + 1) % polygon.length];
-      const aIn = isPositive(a) === positive;
-      const bIn = isPositive(b) === positive;
-      if (aIn) out.push(a);
-      if (aIn !== bIn) out.push(crossing(a, b));
+      const aPositive = valueOf(a) > 0;
+      (aPositive ? positive : negative).push(a);
+      if (aPositive !== valueOf(b) > 0) {
+        const point = cut(a, b);
+        positive.push(point);
+        negative.push(point);
+      }
     });
-    return out.length >= 3 ? out : null;
+    return {
+      positive: positive.length >= 3 ? positive : null,
+      negative: negative.length >= 3 ? negative : null,
+    };
   };
+  // A cell cut along every earlier crease that crosses it, as flat facets.
+  const facetsOf = (polygon) =>
+    creaseNeurons.reduce(
+      (parts, _, k) =>
+        parts.flatMap((part) => {
+          const valueOf = (v) => v.creaseValues[k];
+          if (part.every((v) => valueOf(v) > 0 === valueOf(part[0]) > 0)) return [part];
+          const { positive, negative } = splitPolygon(part, valueOf, (a, b) => creaseCrossing(a, b, k));
+          return [positive, negative].filter(Boolean);
+        }),
+      [polygon]
+    );
   const brightnessOf = (points) => {
     // Newell's method for the polygon's normal, then Lambert shading.
     let nx = 0;
@@ -694,16 +760,18 @@ export function drawNeuronSurface(
         [col + 1, row],
         [col + 1, row + 1],
         [col, row + 1],
-      ].map(([c, r]) => vertex(toUnit(c), toUnit(r), valueAt(r * n + c)));
-      const uniform = corners.every((v) => isPositive(v) === isPositive(corners[0]));
-      const pieces = (
-        uniform
-          ? [{ positive: isPositive(corners[0]), points: corners }]
-          : [
-              { positive: true, points: clipBySign(corners, true) },
-              { positive: false, points: clipBySign(corners, false) },
-            ]
-      )
+      ].map(([c, r]) => gridVertex(c, r));
+      const pieces = facetsOf(corners)
+        .flatMap((facet) => {
+          if (facet.every((v) => isPositive(v) === isPositive(facet[0]))) {
+            return [{ positive: isPositive(facet[0]), points: facet }];
+          }
+          const { positive, negative } = splitPolygon(facet, (v) => v.z, crossing);
+          return [
+            { positive: true, points: positive },
+            { positive: false, points: negative },
+          ];
+        })
         .filter((piece) => piece.points)
         .map((piece) => ({ ...piece, fill: shade(baseFor(piece.positive), brightnessOf(piece.points)) }));
       const depth = corners.reduce((sum, v) => sum + v.depth, 0) / 4;
@@ -716,6 +784,11 @@ export function drawNeuronSurface(
       if (col === n - 2) frameEdges.push(edgePath(corners[1], corners[2]));
       if (row === 0) frameEdges.push(edgePath(corners[0], corners[1]));
       if (row === n - 2) frameEdges.push(edgePath(corners[3], corners[2]));
+
+      // The shared grid lines that fall on this cell's edges.
+      const gridEdges = [];
+      if (col > 0 && col % SURFACE_CELLS_PER_GRID === 0) gridEdges.push(edgePath(corners[0], corners[3]));
+      if (row > 0 && row % SURFACE_CELLS_PER_GRID === 0) gridEdges.push(edgePath(corners[0], corners[1]));
 
       const parts = pieces.flatMap(({ points, fill }) =>
         polygonParts(points).map((part) => ({ ...part, fill }))
@@ -735,12 +808,10 @@ export function drawNeuronSurface(
             ctx.stroke();
           });
 
-          // The shared grid lines that fall on this cell's edges.
           ctx.strokeStyle = GRID_STROKE;
           ctx.lineWidth = GRID_WIDTH;
           ctx.beginPath();
-          if (col > 0 && col % SURFACE_CELLS_PER_GRID === 0) traceBand(edgePath(corners[0], corners[3]), band);
-          if (row > 0 && row % SURFACE_CELLS_PER_GRID === 0) traceBand(edgePath(corners[0], corners[1]), band);
+          gridEdges.forEach((edge) => traceBand(edge, band));
           ctx.stroke();
         },
       });
