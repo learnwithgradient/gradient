@@ -597,8 +597,7 @@ function FoldingSandbox({ space = "plane", onTaskState }) {
 
       {/* Two groups: one row with dividers on wide cards, two centered rows
           (each keeping its dividers) on narrower ones. */}
-      {/* The lesson card's notes keep above it (data-card-bottom-bar). */}
-      <div className="fold-sandbox-controls" data-card-bottom-bar>
+      <div className="fold-sandbox-controls">
         <div className="fold-sandbox-control-group">
           <ChoiceGroup
             label="Distribution types"

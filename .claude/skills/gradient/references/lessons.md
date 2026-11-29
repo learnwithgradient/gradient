@@ -114,12 +114,12 @@ keep them as they are.
   checklist when open (pointing right). Opened by the toggle, it stays open
   until the toggle closes it.
 - When a task ticks, a small ink note ("Item completed: …") slides in from
-  the card's left edge in the bottom-left corner, stays a moment and slides
-  back out; several queue up. It sits as far from the left edge as the
-  corner toggles do, and above a sandbox's control bar (marked
-  `data-card-bottom-bar`, which LessonCard measures) so it never covers a
-  control. Clicking it opens the checklist, scrolls that task to the middle
-  and flashes it in cyan.
+  the card's right edge by the top-right corner, where the checklist lives,
+  stays a moment and slides back out; several queue up. It lines up with
+  the checklist's toggle (as far from the right edge, or just left of the
+  open checklist) and sits where the checklist's list rests, below the
+  toggle and the projector rope. Clicking it opens the checklist, scrolls
+  that task to the middle and flashes it in cyan.
 - Done tasks are saved in `localStorage` per lesson entry (by task id),
   with every access wrapped in try/catch. The header shows "Checklist" and
   "N of M" at the card's top edge, level with the checklist's toggle (its

@@ -855,8 +855,7 @@ function BuildSandbox({ space = "line", onTaskState }) {
           </figure>
         </div>
 
-        {/* The lesson card's notes keep above it (data-card-bottom-bar). */}
-        <div className="fold-sandbox-controls" data-card-bottom-bar>
+        <div className="fold-sandbox-controls">
           <div className="fold-sandbox-control-group">
             <ChoiceGroup
               label="Distribution types"

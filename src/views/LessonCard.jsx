@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { MdChevronLeft } from "react-icons/md";
 import InfoCard from "../components/InfoCard";
 import { getLessonEntries } from "../engine/lessonContent";
@@ -6,7 +6,6 @@ import { findNextLesson } from "../engine/lessonRouting";
 import BuildSandbox, { BuildSpaceSandbox } from "../sandboxes/BuildSandbox";
 import { createTaskReporter, useTaskProgress } from "../engine/lessonTasks";
 import FoldingSandbox, { FoldingLineSandbox } from "../sandboxes/FoldingSandbox";
-import { toCanvasLayoutPoint } from "../sandboxes/sandboxUI";
 
 const SANDBOXES = {
   "folding-line": FoldingLineSandbox,
@@ -488,29 +487,11 @@ const LessonChecklist = React.forwardRef(function LessonChecklist(
   );
 });
 
-// A task just got done: a small note slides in from the card's left edge,
-// in the bottom-left corner, stays a moment, and slides back out. Clicking it
-// opens the checklist at that task, and it slides away. Where the entry has a
-// bar along the bottom (a sandbox's controls, marked data-card-bottom-bar),
-// it sits just above the bar instead, so it never covers a control.
+// A task just got done: a small note slides in from the card's right edge,
+// near the top-right corner where the checklist lives, stays a moment, and
+// slides back out. Clicking it opens the checklist at that task, and it
+// slides away.
 const TASK_TOAST_SLIDE_MS = 460;
-
-// Where an element's top edge is, in another element's own pixels (untilted
-// and unscaled, so it holds under the card's tilt and a sandbox's scaling).
-function topEdgeIn(element, frame) {
-  const card = frame.closest(".info-card-shell");
-  const matrix = card ? new DOMMatrixReadOnly(getComputedStyle(card).transform) : null;
-  const angle = matrix ? Math.atan2(matrix.b, matrix.a) : 0;
-  const cos = Math.abs(Math.cos(angle));
-  const sin = Math.abs(Math.sin(angle));
-  // Screen pixels per one of an element's own pixels.
-  const screenScale = (target) =>
-    target.getBoundingClientRect().width / (target.offsetWidth * cos + target.offsetHeight * sin) || 1;
-  const rect = element.getBoundingClientRect();
-  const [, centerY] = toCanvasLayoutPoint(frame, rect.left + rect.width / 2, rect.top + rect.height / 2);
-  const height = (element.offsetHeight * screenScale(element)) / screenScale(frame);
-  return centerY - height / 2;
-}
 const TASK_TOAST_HOLD_MS = 2600;
 
 function TaskToast({ task, onOpen, onFinish }) {
@@ -519,17 +500,6 @@ function TaskToast({ task, onOpen, onFinish }) {
   onFinishRef.current = onFinish;
   const hideTimerRef = useRef(0);
   const finishTimerRef = useRef(0);
-  const toastRef = useRef(null);
-  // How far above the card's content bottom the bar's top is, in the card's
-  // own (untilted) pixels, or null with no bar.
-  const [lift, setLift] = useState(null);
-
-  useLayoutEffect(() => {
-    const split = toastRef.current?.parentElement;
-    const bar = split?.querySelector("[data-card-bottom-bar]");
-    if (!bar) return;
-    setLift(Math.max(0, split.offsetHeight - topEdgeIn(bar, split)));
-  }, []);
 
   const slideOut = (after) => {
     window.clearTimeout(hideTimerRef.current);
@@ -554,10 +524,8 @@ function TaskToast({ task, onOpen, onFinish }) {
 
   return (
     <button
-      ref={toastRef}
       type="button"
-      className={`lesson-card-toast${isShown ? " is-shown" : ""}${lift !== null ? " is-lifted" : ""}`}
-      style={lift !== null ? { "--toast-lift": `${lift}px` } : undefined}
+      className={`lesson-card-toast${isShown ? " is-shown" : ""}`}
       aria-label={`Item completed: ${task.text}. Show it in the checklist`}
       onClick={() => {
         slideOut(0);
