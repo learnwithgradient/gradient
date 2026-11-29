@@ -46,6 +46,8 @@
   grid-area: map;
   justify-self: start;
   width: 210px;
+  /* Clear of the lesson plan toggle in the card's top-left corner. */
+  margin-left: 28px;
 }
 
 .fold-sandbox-diagram {

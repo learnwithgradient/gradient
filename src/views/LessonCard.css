@@ -257,7 +257,7 @@
   appearance: none;
   position: absolute;
   left: 0;
-  bottom: calc(
+  top: calc(
     var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) -
       var(--info-card-padding) + var(--lesson-card-toggle-bleed-compensation)
   );
@@ -296,7 +296,7 @@
 }
 
 /* With the plan collapsed, sit as far from the card's left edge as from its
-   bottom edge: undo the card padding and the 1px divider column. */
+   top edge: undo the card padding and the 1px divider column. */
 .lesson-card-split.is-plan-collapsed .lesson-card-plan-toggle {
   left: calc(
     var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) -
