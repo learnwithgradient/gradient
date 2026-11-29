@@ -470,6 +470,7 @@ function readReadingProgress(storageKey) {
 function LessonReading({ entry, onProgress }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const frameRef = useRef(null);
+  const readingRef = useRef(null);
   const storageKey = readingStorageKey(entry);
   const [progress, setProgress] = useState(() => readReadingProgress(storageKey));
   const onProgressRef = useRef(onProgress);
@@ -484,6 +485,12 @@ function LessonReading({ entry, onProgress }) {
   useEffect(() => {
     const handleMessage = (event) => {
       if (event.source !== frameRef.current?.contentWindow) return;
+      // A double-click in the page toggles fullscreen, as anywhere else on
+      // the card.
+      if (event.data?.type === "gradient:reading-dblclick") {
+        readingRef.current?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+        return;
+      }
       if (event.data?.type !== "gradient:reading-progress") return;
       const reported = Number(event.data.progress);
       if (!Number.isFinite(reported)) return;
@@ -504,7 +511,7 @@ function LessonReading({ entry, onProgress }) {
   }, [storageKey]);
 
   return (
-    <div className="lesson-card-reading">
+    <div ref={readingRef} className="lesson-card-reading">
       <iframe
         ref={frameRef}
         className={`lesson-card-reading-frame${isLoaded ? " is-loaded" : ""}`}

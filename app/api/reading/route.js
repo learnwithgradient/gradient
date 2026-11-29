@@ -15,7 +15,9 @@ const SANDBOX = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandb
 // page itself leaves above that heading (not with the heading's first pixel
 // at the top), reports as 0 to 1 how far the bottom of the window has come
 // through the part (from one anchor to the next, or the page's start and
-// end), and keeps in-page links (#…) in the page.
+// end), keeps in-page links (#…) in the page, and passes double-clicks on to
+// the card (which can't see them inside the page) so they still toggle
+// fullscreen.
 function reporterScript(from, to) {
   return `<script>
 (function () {
@@ -85,6 +87,12 @@ function reporterScript(from, to) {
     if (!target) return;
     event.preventDefault();
     target.scrollIntoView({ behavior: "smooth" });
+  });
+  document.addEventListener("dblclick", function (event) {
+    if (event.target.closest && event.target.closest("a, button, input, textarea, select, label, video, audio")) return;
+    var selection = window.getSelection && window.getSelection();
+    if (selection) selection.removeAllRanges();
+    window.parent.postMessage({ type: "gradient:reading-dblclick" }, "*");
   });
   openAtStart();
   queue();
