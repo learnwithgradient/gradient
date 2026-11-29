@@ -527,12 +527,13 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     setIsPlanCollapsed((currentIsPlanCollapsed) => !currentIsPlanCollapsed);
   };
 
-  // Lectures get the whole card: switch to the lecture first, then tuck the
-  // plan away a beat later. The plan comes back when the video ends.
+  // Every entry except the intro title card gets the whole card: switch to it
+  // first, then tuck the plan away a beat later. After a lecture video ends,
+  // the plan comes back.
   const handlePlanSelect = (entry) => {
     window.clearTimeout(planCollapseTimerRef.current);
     setSelectedVideoId(entry.id);
-    if (entry.kind === "video") {
+    if (entry.kind !== "intro") {
       planCollapseTimerRef.current = window.setTimeout(() => {
         setIsPlanCollapsed(true);
       }, PLAN_COLLAPSE_DELAY_MS);
