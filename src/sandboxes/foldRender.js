@@ -304,114 +304,116 @@ export function drawNeuronSurface(
   const toUnit = (index) => -1 + (2 * index) / (n - 1);
   const items = [];
 
+  // Each grid cell is drawn flat, but a cell the crease passes through is
+  // split exactly along the crease (where the neuron's input is zero), so the
+  // fold bends right at the crease and the colors meet along it smoothly
+  // instead of stepping from cell to cell.
+  const vertex = (x, y, z) => {
+    const h = heightOf(z) * heightScale;
+    const [sx, sy, depth] = project(x, y, h);
+    return { x, y, z, h, sx, sy, depth };
+  };
+  const crossing = (a, b) => {
+    const t = a.z / (a.z - b.z);
+    return vertex(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, 0);
+  };
+  const isPositive = (v) => v.z > 0;
+  // An edge as a polyline, with the crease crossing inserted when it has one.
+  const edgePath = (a, b) => (isPositive(a) !== isPositive(b) ? [a, crossing(a, b), b] : [a, b]);
+  // The part of a polygon on one side of the crease.
+  const clipBySign = (polygon, positive) => {
+    const out = [];
+    polygon.forEach((a, k) => {
+      const b = polygon[(k + 1) % polygon.length];
+      const aIn = isPositive(a) === positive;
+      const bIn = isPositive(b) === positive;
+      if (aIn) out.push(a);
+      if (aIn !== bIn) out.push(crossing(a, b));
+    });
+    return out.length >= 3 ? out : null;
+  };
+  const brightnessOf = (points) => {
+    // Newell's method for the polygon's normal, then Lambert shading.
+    let nx = 0;
+    let ny = 0;
+    let nh = 0;
+    points.forEach((a, k) => {
+      const b = points[(k + 1) % points.length];
+      nx += (a.y - b.y) * (a.h + b.h);
+      ny += (a.h - b.h) * (a.x + b.x);
+      nh += (a.x - b.x) * (a.y + b.y);
+    });
+    const length = Math.hypot(nx, ny, nh) || 1;
+    const sign = nh < 0 ? -1 : 1;
+    const light = Math.max(0, (sign * (nx * -0.35 + ny * -0.45 + nh * 0.82)) / length);
+    return 0.78 + 0.24 * light;
+  };
+  const baseFor = (positive) => {
+    if (isOutput) return positive ? colors.classARgb : colors.classBRgb;
+    return positive || activation.isLinear ? PAPER_RGB : FOLDED_RGB;
+  };
+  const tracePolyline = (points) => {
+    points.forEach((v, k) => (k === 0 ? ctx.moveTo(v.sx, v.sy) : ctx.lineTo(v.sx, v.sy)));
+  };
+
+  const hitPath = new Path2D();
+  const frameEdges = [];
+
   for (let row = 0; row < n - 1; row += 1) {
     for (let col = 0; col < n - 1; col += 1) {
-      const cells = [
-        row * n + col,
-        row * n + col + 1,
-        (row + 1) * n + col + 1,
-        (row + 1) * n + col,
-      ];
-      const coords = [
+      const corners = [
         [col, row],
         [col + 1, row],
         [col + 1, row + 1],
         [col, row + 1],
-      ];
-      const corners = cells.map((cell, k) => {
-        const x = toUnit(coords[k][0]);
-        const y = toUnit(coords[k][1]);
-        const h = heightOf(valueAt(cell)) * heightScale;
-        return { x, y, h, screen: project(x, y, h) };
+      ].map(([c, r]) => vertex(toUnit(c), toUnit(r), valueAt(r * n + c)));
+      const uniform = corners.every((v) => isPositive(v) === isPositive(corners[0]));
+      const pieces = (
+        uniform
+          ? [{ positive: isPositive(corners[0]), points: corners }]
+          : [
+              { positive: true, points: clipBySign(corners, true) },
+              { positive: false, points: clipBySign(corners, false) },
+            ]
+      )
+        .filter((piece) => piece.points)
+        .map((piece) => ({ ...piece, fill: shade(baseFor(piece.positive), brightnessOf(piece.points)) }));
+      const depth = corners.reduce((sum, v) => sum + v.depth, 0) / 4;
+
+      pieces.forEach(({ points }) => {
+        points.forEach((v, k) => (k === 0 ? hitPath.moveTo(v.sx, v.sy) : hitPath.lineTo(v.sx, v.sy)));
+        hitPath.closePath();
       });
-      const meanRaw = cells.reduce((sum, cell) => sum + valueAt(cell), 0) / 4;
-      const depth = corners.reduce((sum, c) => sum + c.screen[2], 0) / 4;
-
-      // Lambert shading from the quad's normal.
-      const ax = corners[2].x - corners[0].x;
-      const ay = corners[2].y - corners[0].y;
-      const ah = corners[2].h - corners[0].h;
-      const bx = corners[3].x - corners[1].x;
-      const by = corners[3].y - corners[1].y;
-      const bh = corners[3].h - corners[1].h;
-      let nx = ay * bh - ah * by;
-      let ny = ah * bx - ax * bh;
-      let nh = ax * by - ay * bx;
-      const length = Math.hypot(nx, ny, nh) || 1;
-      nx /= length;
-      ny /= length;
-      nh /= length;
-      if (nh < 0) {
-        nx = -nx;
-        ny = -ny;
-        nh = -nh;
-      }
-      const light = Math.max(0, nx * -0.35 + ny * -0.45 + nh * 0.82);
-      const brightness = 0.78 + 0.24 * light;
-
-      let base;
-      if (isOutput) {
-        base = meanRaw > 0 ? colors.classARgb : colors.classBRgb;
-      } else {
-        base = meanRaw > 0 || activation.isLinear ? PAPER_RGB : FOLDED_RGB;
-      }
+      if (col === 0) frameEdges.push(edgePath(corners[0], corners[3]));
+      if (col === n - 2) frameEdges.push(edgePath(corners[1], corners[2]));
+      if (row === 0) frameEdges.push(edgePath(corners[0], corners[1]));
+      if (row === n - 2) frameEdges.push(edgePath(corners[3], corners[2]));
 
       items.push({
         depth,
         draw() {
-          ctx.beginPath();
-          corners.forEach((corner, k) => {
-            const [sx, sy] = corner.screen;
-            if (k === 0) ctx.moveTo(sx, sy);
-            else ctx.lineTo(sx, sy);
+          pieces.forEach(({ points, fill }) => {
+            ctx.beginPath();
+            tracePolyline(points);
+            ctx.closePath();
+            ctx.fillStyle = fill;
+            ctx.strokeStyle = fill;
+            ctx.lineWidth = 0.7;
+            ctx.fill();
+            ctx.stroke();
           });
-          ctx.closePath();
-          const fill = shade(base, brightness);
-          ctx.fillStyle = fill;
-          ctx.strokeStyle = fill;
-          ctx.lineWidth = 0.7;
-          ctx.fill();
-          ctx.stroke();
 
-          // The shared grid, then the sheet's outer edge (the plot's frame).
+          // The shared grid lines that fall on this cell's edges.
           ctx.strokeStyle = GRID_STROKE;
           ctx.lineWidth = GRID_WIDTH;
           ctx.beginPath();
-          if (col > 0 && col % SURFACE_CELLS_PER_GRID === 0) {
-            ctx.moveTo(...corners[0].screen.slice(0, 2));
-            ctx.lineTo(...corners[3].screen.slice(0, 2));
-          }
-          if (row > 0 && row % SURFACE_CELLS_PER_GRID === 0) {
-            ctx.moveTo(...corners[0].screen.slice(0, 2));
-            ctx.lineTo(...corners[1].screen.slice(0, 2));
-          }
-          ctx.stroke();
-
-          ctx.strokeStyle = colors.ink;
-          ctx.lineWidth = FRAME_WIDTH;
-          ctx.beginPath();
-          if (col === 0) {
-            ctx.moveTo(...corners[0].screen.slice(0, 2));
-            ctx.lineTo(...corners[3].screen.slice(0, 2));
-          }
-          if (col === n - 2) {
-            ctx.moveTo(...corners[1].screen.slice(0, 2));
-            ctx.lineTo(...corners[2].screen.slice(0, 2));
-          }
-          if (row === 0) {
-            ctx.moveTo(...corners[0].screen.slice(0, 2));
-            ctx.lineTo(...corners[1].screen.slice(0, 2));
-          }
-          if (row === n - 2) {
-            ctx.moveTo(...corners[3].screen.slice(0, 2));
-            ctx.lineTo(...corners[2].screen.slice(0, 2));
-          }
+          if (col > 0 && col % SURFACE_CELLS_PER_GRID === 0) tracePolyline(edgePath(corners[0], corners[3]));
+          if (row > 0 && row % SURFACE_CELLS_PER_GRID === 0) tracePolyline(edgePath(corners[0], corners[1]));
           ctx.stroke();
         },
       });
     }
   }
-
 
   // The zero plane, drawn under the sheet.
   const floor = [
@@ -461,6 +463,16 @@ export function drawNeuronSurface(
   items.sort((a, b) => b.depth - a.depth);
   items.forEach((item) => item.draw());
 
+  // The sheet's outer edge (the plot's frame), as one continuous line on top
+  // of the cells so neighbouring cells can't nibble at it.
+  ctx.strokeStyle = colors.ink;
+  ctx.lineWidth = FRAME_WIDTH;
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  frameEdges.forEach(tracePolyline);
+  ctx.stroke();
+
   // The crease: where this neuron's input is exactly zero. With no activation
   // nothing folds there, so only the output's zero line (the boundary) is drawn.
   const creaseHeight = (isOutput ? 0 : heightOf(0)) * heightScale;
@@ -504,4 +516,18 @@ export function drawNeuronSurface(
     ctx.strokeStyle = point.label ? colors.dotEdgeA : colors.dotEdgeB;
     ctx.stroke();
   });
+
+  // Lets the caller tell whether a point (in layout pixels within the canvas)
+  // is over the drawn sheet itself rather than the empty space around it.
+  const scaleX = canvas.width / width;
+  const scaleY = canvas.height / height;
+  return {
+    isOverSheet: (x, y) => {
+      ctx.save();
+      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+      const inside = ctx.isPointInPath(hitPath, x * scaleX, y * scaleY);
+      ctx.restore();
+      return inside;
+    },
+  };
 }
