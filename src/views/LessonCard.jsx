@@ -19,6 +19,10 @@ const SCROLL_FADE_EDGE_TOLERANCE_PX = 2;
 const YOUTUBE_EMBED_ORIGIN = "https://www.youtube.com";
 const YOUTUBE_STATE_ENDED = 0;
 const PLAN_COLLAPSE_DELAY_MS = 500;
+// How long the pointer must rest at the card's left edge to open the plan, and
+// how long after any press or release that edge stays inert.
+const EDGE_OPEN_DWELL_MS = 240;
+const EDGE_OPEN_QUIET_AFTER_PRESS_MS = 500;
 const PLAN_TOGGLE_REVEAL_RADIUS_PX = 110;
 
 function getVideoDisplayTitle(video, metadataByWatchUrl, lesson) {
@@ -555,28 +559,91 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
     .filter(Boolean)
     .join(" ");
 
-  useEffect(() => () => window.clearTimeout(planCollapseTimerRef.current), []);
+  // ── How the plan opens and closes on its own ──
+  // * Picking any entry but the intro marks the plan to collapse, and it does
+  //   so only once the pointer reaches the main area; while the pointer stays
+  //   in the plan, the plan stays open. (Touch has no pointer to follow, so
+  //   there it collapses a beat after the tap.)
+  // * With the plan collapsed, resting the pointer at the card's left edge
+  //   opens it, and it collapses again once the pointer is back in the main
+  //   area. That never happens while a button is held, right after a press or
+  //   release, or when the pointer only sweeps across the edge.
+  // * After a lecture video ends the plan opens and stays open.
+  const collapseOnMainRef = useRef(false);
+  const lastPressRef = useRef(-Infinity);
+  const lastPointerTypeRef = useRef("mouse");
+  const edgeTimerRef = useRef(0);
+
+  const cancelEdgeOpen = () => {
+    window.clearTimeout(edgeTimerRef.current);
+    edgeTimerRef.current = 0;
+  };
+
+  useEffect(() => {
+    const markPress = (event) => {
+      lastPressRef.current = performance.now();
+      lastPointerTypeRef.current = event.pointerType || "mouse";
+    };
+    window.addEventListener("pointerdown", markPress, true);
+    window.addEventListener("pointerup", markPress, true);
+    return () => {
+      window.removeEventListener("pointerdown", markPress, true);
+      window.removeEventListener("pointerup", markPress, true);
+      window.clearTimeout(planCollapseTimerRef.current);
+      window.clearTimeout(edgeTimerRef.current);
+    };
+  }, []);
 
   const handlePlanToggle = () => {
     window.clearTimeout(planCollapseTimerRef.current);
+    cancelEdgeOpen();
+    collapseOnMainRef.current = false;
     setIsPlanCollapsed((currentIsPlanCollapsed) => !currentIsPlanCollapsed);
   };
 
-  // Every entry except the intro title card gets the whole card: switch to it
-  // first, then tuck the plan away a beat later. After a lecture video ends,
-  // the plan comes back.
   const handlePlanSelect = (entry) => {
     window.clearTimeout(planCollapseTimerRef.current);
     setSelectedVideoId(entry.id);
-    if (entry.kind !== "intro") {
+    if (entry.kind === "intro") {
+      collapseOnMainRef.current = false;
+      return;
+    }
+    if (lastPointerTypeRef.current === "touch") {
       planCollapseTimerRef.current = window.setTimeout(() => {
         setIsPlanCollapsed(true);
       }, PLAN_COLLAPSE_DELAY_MS);
+      return;
     }
+    collapseOnMainRef.current = true;
+  };
+
+  const handleMainPointer = (event) => {
+    if (!collapseOnMainRef.current || event.pointerType === "touch") return;
+    // The plan toggle sits in the main area but belongs to the plan.
+    if (event.target instanceof Element && event.target.closest(".lesson-card-plan-toggle")) return;
+    collapseOnMainRef.current = false;
+    setIsPlanCollapsed(true);
+  };
+
+  const handleEdgePointer = (event) => {
+    if (event.pointerType === "touch") return;
+    if (event.buttons !== 0) {
+      cancelEdgeOpen();
+      return;
+    }
+    if (edgeTimerRef.current) return;
+    if (performance.now() - lastPressRef.current < EDGE_OPEN_QUIET_AFTER_PRESS_MS) return;
+    edgeTimerRef.current = window.setTimeout(() => {
+      edgeTimerRef.current = 0;
+      collapseOnMainRef.current = true;
+      setIsPlanCollapsed(false);
+    }, EDGE_OPEN_DWELL_MS);
   };
 
   const handleVideoEnded = () => {
     window.clearTimeout(planCollapseTimerRef.current);
+    cancelEdgeOpen();
+    collapseOnMainRef.current = false;
     setIsPlanCollapsed(false);
   };
 
@@ -622,7 +689,22 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
 
         <div className="lesson-card-divider" aria-hidden="true" />
 
-        <section className="lesson-card-content-pane">
+        {isPlanCollapsed ? (
+          <div
+            className="lesson-card-edge-zone"
+            aria-hidden="true"
+            onPointerEnter={handleEdgePointer}
+            onPointerMove={handleEdgePointer}
+            onPointerDown={cancelEdgeOpen}
+            onPointerLeave={cancelEdgeOpen}
+          />
+        ) : null}
+
+        <section
+          className="lesson-card-content-pane"
+          onPointerEnter={handleMainPointer}
+          onPointerMove={handleMainPointer}
+        >
           <button
             ref={planToggleRef}
             type="button"
