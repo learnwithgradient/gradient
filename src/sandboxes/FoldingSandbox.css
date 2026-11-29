@@ -193,6 +193,29 @@
   height: 100%;
 }
 
+/* Training accuracy, in the grid's bottom-right corner, in the site's title
+   font, with a paper halo so it reads over the shading and the points. */
+.fold-sandbox-accuracy {
+  position: absolute;
+  right: 7px;
+  bottom: 4px;
+  z-index: 2;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--line);
+  text-shadow:
+    0 0 3px var(--surface),
+    0 0 6px var(--surface),
+    0 0 10px var(--surface);
+  font-variant-numeric: tabular-nums;
+  transition: opacity 260ms ease;
+}
+
+.fold-sandbox-accuracy.is-waiting {
+  opacity: 0;
+}
+
 /* Axis labels around the input square: x₁ under it pointing right, x₂ to its
    left pointing up. Same look as the 3D view's axis labels. */
 .fold-sandbox-axis {

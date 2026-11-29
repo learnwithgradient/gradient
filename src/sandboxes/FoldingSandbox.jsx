@@ -9,6 +9,7 @@ import {
   createModel,
   createRng,
   findOffNeurons,
+  getAccuracy,
   trainSteps,
 } from "./foldNet";
 import { drawInputSpace, drawNeuronSurface, layoutMathLabel } from "./foldRender";
@@ -168,6 +169,39 @@ function Stepper({ label, tip, value, min, max, onChange }) {
     </div>
   );
 }
+
+// The training accuracy in the grid's corner, in the site's title font. The
+// number glides to each new value rather than jumping.
+function AccuracyReadout({ value }) {
+  const [shown, setShown] = useState(value ?? 0);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  useEffect(() => {
+    if (value === null) return undefined;
+    const from = shownRef.current;
+    const start = performance.now();
+    let frame = 0;
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / ACCURACY_GLIDE_MS);
+      const eased = 1 - (1 - progress) ** 3;
+      setShown(from + (value - from) * eased);
+      if (progress < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return (
+    <span
+      className={`fold-sandbox-accuracy${value === null ? " is-waiting" : ""}`}
+      data-tip="accuracy"
+      aria-label={value === null ? undefined : `Training accuracy ${Math.round(value * 100)} percent`}
+    >
+      {Math.round(shown * 100)}%
+    </span>
+  );
+}
+
+const ACCURACY_GLIDE_MS = 260;
 
 // ŷ (LaTeX's \hat{y}) from KaTeX's fonts, as fractions of the font size: the
 // italic y's ink runs 0.019 to 0.496 across, and from 0.442 above to 0.205
@@ -549,6 +583,9 @@ function FoldingSandbox() {
   const [planes, setPlanes] = useState({ 0: 0, 1: 0, "-1": 0 });
   // Bumped while training so the network map redraws with the new weights.
   const [, setTrainingFrame] = useState(0);
+  // Training accuracy: the share of the points (the same ones it trains on)
+  // the network currently puts in the right class. Null before it starts.
+  const [accuracy, setAccuracy] = useState(null);
   const [tip, setTip] = useState(null);
   // Hidden neurons that are off everywhere in the input space, as a
   // comma-joined key so redraws that find the same ones don't re-render.
@@ -647,6 +684,7 @@ function FoldingSandbox() {
   // Fresh model: reset the history and start training.
   useEffect(() => {
     lossHistoryRef.current = [];
+    setAccuracy(null);
     setIsTraining(true);
   }, [model]);
 
@@ -681,10 +719,14 @@ function FoldingSandbox() {
 
       if (status !== "training") {
         setTrainingFrame((count) => count + 1);
+        setAccuracy(getAccuracy(current, data));
         setIsTraining(false);
         return;
       }
-      if (frame % MAP_REFRESH_FRAMES === 0) setTrainingFrame((count) => count + 1);
+      if (frame % MAP_REFRESH_FRAMES === 0) {
+        setTrainingFrame((count) => count + 1);
+        setAccuracy(getAccuracy(current, data));
+      }
       frameId = requestAnimationFrame(tick);
     };
 
@@ -1075,6 +1117,11 @@ function FoldingSandbox() {
           title: "Neurons",
           body: "How many neurons each layer has. Each neuron adds one more crease, so more neurons give the network more ways to fold.",
         };
+      case "accuracy":
+        return {
+          title: "Training accuracy",
+          body: "This is how many of the points the network currently puts in the right class. They're the same points it's learning from, so this is its training accuracy. It climbs as the network trains.",
+        };
       case "map":
         return {
           title: "Network",
@@ -1216,6 +1263,7 @@ function FoldingSandbox() {
             />
             <canvas ref={planeFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
             {/* Axis labels, each with an arrow pointing the way it grows. */}
+            <AccuracyReadout value={accuracy} />
             <span className="fold-sandbox-axis is-x1" aria-hidden="true" data-tip="input:0">
               <MathLabel base="x" sub="1" />
               <svg viewBox="0 0 28 10">
