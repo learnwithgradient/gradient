@@ -511,10 +511,12 @@
   padding: 0.28rem;
 }
 
+/* Spins a full turn backwards each time it's clicked, like a restart. */
 .fold-build-restart svg {
   display: block;
   width: 0.95rem;
   height: 0.95rem;
+  transition: rotate 640ms cubic-bezier(0.3, 1.25, 0.5, 1);
 }
 
 /* ── Control bar, along the bottom ── */

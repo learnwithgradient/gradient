@@ -181,6 +181,8 @@ function BuildSandbox() {
   const [dragging, setDragging] = useState(null);
   // Bumped on changes that swap the whole graph, so it fades in.
   const [fresh, setFresh] = useState(0);
+  // How many times Restart has turned its icon a full turn.
+  const [spins, setSpins] = useState(0);
 
   const viewportRef = useRef(null);
   const graphRef = useRef(null);
@@ -235,7 +237,10 @@ function BuildSandbox() {
     setFresh((count) => count + 1);
     change();
   };
-  const restart = () => swapWith(() => setNet(handNet(widths)));
+  const restart = () => {
+    setSpins((count) => count + 1);
+    swapWith(() => setNet(handNet(widths)));
+  };
   const setDepth = (depth) => swapWith(() => setNet((current) => withDepth(current, depth)));
   // The Neurons stepper sizes the picked neuron's layer (the last hidden one
   // when the output is picked).
@@ -668,7 +673,7 @@ function BuildSandbox() {
               <span className="fold-sandbox-section-label">Restart</span>
               <div className="fold-sandbox-choices">
                 <button type="button" className="fold-sandbox-choice fold-build-restart" aria-label="Restart" onClick={restart}>
-                  <MdReplay aria-hidden="true" />
+                  <MdReplay aria-hidden="true" style={{ rotate: `${-360 * spins}deg` }} />
                 </button>
               </div>
             </div>
