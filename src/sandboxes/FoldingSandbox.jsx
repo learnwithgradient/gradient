@@ -46,14 +46,16 @@ const DATASET_TIPS = {
 
 const RERUN_TIP = "\n\nYou can click it again to start over with new random weights.";
 
+// Each one says what the activation does, then its formula on its own
+// centered line ("In symbols, $$…$$"), like a displayed equation in LaTeX.
 const ACTIVATION_TIPS = {
-  none: "Without an activation function, each neuron is just a flat, tilted sheet. Adding flat sheets together is like stacking ramps: you only ever get another flat ramp, tilted a new way. So however many layers you add, the network can only draw one straight line.",
-  relu: "ReLU flattens everything below zero. It's like pressing a tilted sheet of paper onto a table: the part that would go under the table lies flat on it, and the sheet creases where it meets the table. Later layers fold the already-folded sheet again, so their creases can bend.",
+  none: "Without an activation function, each neuron passes on $z$, the sum of everything feeding into it, unchanged. In symbols, $$f(z) = z.$$ So each neuron is just a flat, tilted sheet. Adding flat sheets together is like stacking ramps. You only ever get another flat ramp, just tilted a new way. So however many layers you add, the network can only draw one straight line.",
+  relu: "ReLU flattens everything below zero. In symbols, $$\\mathrm{ReLU}(z) = \\max(0, z).$$ It's like pressing a tilted sheet of paper onto a table. The part that would go under the table lies flat on it, and the sheet creases where it meets the table. Later layers fold the already-folded sheet again, so their creases can bend.",
   leaky:
-    "Leaky ReLU is like ReLU, but instead of flattening everything below zero, it just makes it much shallower. So there's still a crease, but nothing gets squashed completely flat.",
-  tanh: "Tanh squeezes each neuron's sheet between a floor and a ceiling. Instead of a sharp crease, the sheet bends smoothly, so the dividing line comes out curved with no sharp corners.",
+    "Leaky ReLU is like ReLU, but instead of flattening everything below zero, it just makes it much shallower. In symbols, $$\\mathrm{LeakyReLU}(z) = \\max(0.1z, z).$$ So there's still a crease, but nothing gets squashed completely flat.",
+  tanh: "Tanh squeezes each neuron's sheet between a floor and a ceiling. In symbols, $$\\tanh(z) = \\frac{e^{z} - e^{-z}}{e^{z} + e^{-z}}.$$ Instead of a sharp crease, the sheet bends smoothly, so the dividing line comes out curved with no sharp corners.",
   sigmoid:
-    "Sigmoid bends smoothly like Tanh, but squeezes every value between 0 and 1. That makes the sheets flatter, so the network usually learns more slowly.",
+    "Sigmoid bends smoothly like Tanh, but squeezes every value between 0 and 1. In symbols, $$\\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That makes the sheets flatter, so the network usually learns more slowly.",
 };
 
 function getNeuronLabel(selected, outputLayer) {
@@ -327,6 +329,12 @@ const TOOLTIP_FADE_MS = 160;
 
 const ZERO_PLANE_FADE_MS = 420;
 
+// Press and hold on the sheet: how long before the bird's-eye view, how far
+// the pointer may drift first (more is a drag), and how long the turn takes.
+const HOLD_MS = 320;
+const HOLD_SLOP_PX = 5;
+const VIEW_TURN_MS = 520;
+
 // For the height axis's tooltip: how each activation's name is written in
 // its label, and what it does to z.
 const HEIGHT_LABEL_NAMES = {
@@ -507,6 +515,11 @@ function FoldingSandbox() {
   // Starts nearly square-on so the sheet lines up with the input space.
   const viewRef = useRef({ yaw: -0.22, elevation: 0.62 });
   const dragRef = useRef(null);
+  // Press and hold on the sheet: the pending timer, and (while held) the view
+  // to return to on release.
+  const holdTimerRef = useRef(0);
+  const heldFromRef = useRef(null);
+  const viewAnimationRef = useRef(0);
   const foldAnimationRef = useRef(0);
   const zeroPlaneAnimationRef = useRef(0);
   const lossHistoryRef = useRef([]);
@@ -684,6 +697,8 @@ function FoldingSandbox() {
     () => () => {
       cancelAnimationFrame(foldAnimationRef.current);
       cancelAnimationFrame(zeroPlaneAnimationRef.current);
+      cancelAnimationFrame(viewAnimationRef.current);
+      window.clearTimeout(holdTimerRef.current);
       window.clearTimeout(tipTimerRef.current);
     },
     []
@@ -809,12 +824,43 @@ function FoldingSandbox() {
     return isOnSheet(event) ? "grab" : "";
   };
 
+  // Turns the camera smoothly to a view.
+  const animateViewTo = (target) => {
+    cancelAnimationFrame(viewAnimationRef.current);
+    const from = { ...viewRef.current };
+    const start = performance.now();
+    const step = (now) => {
+      const progress = Math.min(1, (now - start) / VIEW_TURN_MS);
+      const eased = progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2;
+      viewRef.current = {
+        yaw: from.yaw + (target.yaw - from.yaw) * eased,
+        elevation: from.elevation + (target.elevation - from.elevation) * eased,
+      };
+      drawSurface();
+      if (progress < 1) viewAnimationRef.current = requestAnimationFrame(step);
+    };
+    viewAnimationRef.current = requestAnimationFrame(step);
+  };
+
+  // Pressing and holding the sheet (without dragging) turns it to a bird's-eye
+  // view lined up with the square on the right: looking straight down, x₁ to
+  // the right and x₂ up. Letting go turns it back.
+  const showBirdsEye = () => {
+    holdTimerRef.current = 0;
+    heldFromRef.current = { ...viewRef.current };
+    const turns = Math.round(viewRef.current.yaw / (2 * Math.PI));
+    animateViewTo({ yaw: turns * 2 * Math.PI, elevation: Math.PI / 2 });
+  };
+
   const handleSurfacePointerDown = (event) => {
     hideTip();
     if (!isOnSheet(event)) return;
+    cancelAnimationFrame(viewAnimationRef.current);
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.style.cursor = "grabbing";
     dragRef.current = { x: event.clientX, y: event.clientY, ...viewRef.current };
+    window.clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = window.setTimeout(showBirdsEye, HOLD_MS);
   };
 
   const handleSurfacePointerMove = (event) => {
@@ -822,6 +868,14 @@ function FoldingSandbox() {
     if (!drag) {
       event.currentTarget.style.cursor = surfaceCursor(event);
       return;
+    }
+    // While held in the bird's-eye view, the sheet stays put.
+    if (heldFromRef.current) return;
+    // Moving before the hold kicks in makes it a drag instead.
+    if (holdTimerRef.current) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < HOLD_SLOP_PX) return;
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = 0;
     }
     viewRef.current = {
       yaw: drag.yaw + (event.clientX - drag.x) * 0.01,
@@ -832,6 +886,12 @@ function FoldingSandbox() {
 
   const handleSurfacePointerUp = (event) => {
     dragRef.current = null;
+    window.clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = 0;
+    if (heldFromRef.current) {
+      animateViewTo(heldFromRef.current);
+      heldFromRef.current = null;
+    }
     event.currentTarget.style.cursor = surfaceCursor(event);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId);
@@ -871,8 +931,8 @@ function FoldingSandbox() {
           body = `${sheet} ${activation.label} squeezes the sheet between a floor and a ceiling, so instead of a sharp fold, it bends smoothly around the cyan line.`;
         }
         const gestures = canFold
-          ? `\n\nYou can double-click to ${foldT > 0.5 ? "unfold" : "fold"} it, and drag to turn it around.`
-          : "\n\nYou can drag to turn it around.";
+          ? `\n\nYou can double-click to ${foldT > 0.5 ? "unfold" : "fold"} it, drag to turn it around, or press and hold to see it from above, lined up with the square.`
+          : "\n\nYou can drag to turn it around, or press and hold to see it from above, lined up with the square.";
         return { title: neuronLabel, body: `${body}${gestures}` };
       }
       case "height": {
@@ -893,7 +953,7 @@ function FoldingSandbox() {
         if (activation.isLinear) {
           return {
             title: "Height",
-            body: `${z}\n\nWhat you see on the sheet is $z$ itself: without an activation function, nothing changes it.`,
+            body: `${z}\n\nWithout an activation function, nothing changes $z$, so what you see on the sheet is $z$ itself.`,
           };
         }
         const name = HEIGHT_LABEL_NAMES[activationId];
@@ -903,7 +963,7 @@ function FoldingSandbox() {
           // output; unfolded, z itself.
           body:
             foldT > 0.5
-              ? `${z}\n\nWhat you see on the sheet is $${name}(z)$: ${HEIGHT_LABEL_EFFECTS[activationId]}.`
+              ? `${z}\n\nWhat you see on the sheet is $${name}(z)$, which is ${HEIGHT_LABEL_EFFECTS[activationId]}.`
               : `${z}\n\nWhat you see on the sheet is $z$ itself, before ${activation.label}.`,
         };
       }
@@ -954,9 +1014,9 @@ function FoldingSandbox() {
       case "input":
         return {
           title: `Input x${first === "0" ? "₁" : "₂"}`,
-          body: `One of the two numbers that place a point in the square: how far ${
+          body: `One of the two numbers that place a point in the square. It says how far ${
             first === "0" ? "left or right" : "up or down"
-          } it is.`,
+          } the point is.`,
         };
       case "node": {
         const layer = Number(first);
@@ -1021,6 +1081,7 @@ function FoldingSandbox() {
               onPointerMove={handleSurfacePointerMove}
               onPointerUp={handleSurfacePointerUp}
               onPointerCancel={handleSurfacePointerUp}
+              onContextMenu={(event) => event.preventDefault()}
               onMouseDown={(event) => {
                 // Keep a double-click on the sheet or the 0 from also toggling
                 // fullscreen.

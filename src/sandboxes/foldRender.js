@@ -162,7 +162,6 @@ function strokeHalo(ctx, text, x, y, color) {
   ctx.strokeStyle = color;
   ctx.lineWidth = LABEL_HALO_WIDTH;
   ctx.lineJoin = "round";
-  ctx.globalAlpha = 1;
   ctx.strokeText(text, x, y);
   ctx.restore();
 }
@@ -192,6 +191,9 @@ const AXIS_OFFSET = 0.2; // how far outside the sheet's edge, in sheet units
 // The axes meet at the zero plane's corner between the x₁ edge (front) and the
 // x₂ edge (left), like a 3D plot's origin corner: the height axis stands there.
 const AXIS_CORNER = -1;
+// How far (in radians of elevation) before straight-down the height axis
+// starts fading out.
+const HEIGHT_AXIS_FADE = 0.35;
 const LABEL_HALO_WIDTH = 5;
 // "corner" axis style: how far past the zero plane's edges the x₁ and x₂ axes
 // run (in sheet units), and the gap between an arrow's tip and its label.
@@ -484,6 +486,10 @@ export function drawNeuronSurface(
   ctx.clearRect(0, 0, width, height);
 
   const project = makeProjector(yaw, elevation, width, height, unitScale);
+  // Looking straight down, the height axis would point right at you, so it
+  // and its labels (the 0 and the height label) fade out as the view gets
+  // there.
+  const heightAxisAlpha = Math.min(1, Math.max(0, (Math.PI / 2 - elevation) / HEIGHT_AXIS_FADE));
   const isOutput = selected.layer === model.layers.length - 1;
   const layer = model.layers[selected.layer];
   const activation = ACTIVATIONS[model.activation];
@@ -674,6 +680,9 @@ export function drawNeuronSurface(
     items.push({
       depth: axisDepth,
       draw(below) {
+        if (heightAxisAlpha <= 0) return;
+        ctx.save();
+        ctx.globalAlpha = heightAxisAlpha;
         ctx.strokeStyle = AXIS_INK;
         ctx.lineWidth = AXIS_WIDTH;
         ctx.lineCap = "round";
@@ -695,6 +704,7 @@ export function drawNeuronSurface(
           });
         }
         ctx.stroke();
+        ctx.restore();
       },
     });
   }
@@ -861,9 +871,8 @@ export function drawNeuronSurface(
     drawAxis({ base: "x", sub: "2" }, [-outX2, -0.5], [-outX2, -0.32], [-outX2, 0.1]);
   }
 
-  drawSide(false);
-
-  // The 0 stays on top: it's something to double-click.
+  // The 0 is drawn with the zero plane, so the sheet hides it wherever the
+  // sheet is in front of it.
   // 0 marks the zero plane's height, just outside the corner where the
   // height axis stands.
   const [ccx, ccy] = project(0, 0, 0);
@@ -875,9 +884,15 @@ export function drawNeuronSurface(
   const zeroX = clampTo(zx + ((zx - ccx) / zLength) * ZERO_LABEL_GAP, zeroSize.halfWidth, width);
   const zeroY = clampTo(zy + ((zy - ccy) / zLength) * ZERO_LABEL_GAP, zeroSize.halfHeight, height);
   ctx.fillStyle = AXIS_INK;
+  ctx.save();
+  ctx.globalAlpha = heightAxisAlpha;
   const zeroLayout = drawMathLabel(ctx, { base: "0", upright: true }, zeroX, zeroY, MATH_LABEL_SIZE, halo);
+  ctx.restore();
   const zeroHalfWidth = zeroLayout.halfWidth + 6;
   const zeroHalfHeight = zeroLayout.halfHeight + 6;
+
+  drawSide(false);
+
 
   // What the height is, above the height axis: z (everything feeding into the
   // neuron, added up) unfolded, fading into ReLU(z) (or the activation's own
@@ -889,10 +904,10 @@ export function drawNeuronSurface(
   const heightLabelY = clampTo(topY - HEIGHT_LABEL_GAP, 10, height);
   ctx.fillStyle = AXIS_INK;
   ctx.save();
-  ctx.globalAlpha = folded ? 1 - t : 1;
+  ctx.globalAlpha = (folded ? 1 - t : 1) * heightAxisAlpha;
   let heightLabel = drawMathRuns(ctx, unfolded, heightLabelX, heightLabelY, MATH_LABEL_SIZE, halo);
   if (folded) {
-    ctx.globalAlpha = t;
+    ctx.globalAlpha = t * heightAxisAlpha;
     const foldedLabel = drawMathRuns(ctx, folded, heightLabelX, heightLabelY, MATH_LABEL_SIZE, halo);
     if (t > 0.5) heightLabel = foldedLabel;
   }
@@ -902,20 +917,26 @@ export function drawNeuronSurface(
   // is over the drawn sheet itself rather than the empty space around it.
   const scaleX = canvas.width / width;
   const scaleY = canvas.height / height;
+  const isOverSheetAt = (x, y) => {
+    ctx.save();
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    const inside = ctx.isPointInPath(hitPath, x * scaleX, y * scaleY);
+    ctx.restore();
+    return inside;
+  };
   return {
-    // Whether a point is over the "0" label (with a little room around it).
     // Whether a point is over the height axis's label.
     isOverHeightLabel: (x, y) =>
+      heightAxisAlpha > 0.5 &&
       Math.abs(x - heightLabelX) <= heightLabel.halfWidth + 6 &&
       Math.abs(y - heightLabelY) <= heightLabel.halfHeight + 6,
+    // Over the "0" label (with a little room around it), where the sheet
+    // isn't in front of it.
     isOverZeroLabel: (x, y) =>
-      Math.abs(x - zeroX) <= zeroHalfWidth && Math.abs(y - zeroY) <= zeroHalfHeight,
-    isOverSheet: (x, y) => {
-      ctx.save();
-      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-      const inside = ctx.isPointInPath(hitPath, x * scaleX, y * scaleY);
-      ctx.restore();
-      return inside;
-    },
+      heightAxisAlpha > 0.5 &&
+      Math.abs(x - zeroX) <= zeroHalfWidth &&
+      Math.abs(y - zeroY) <= zeroHalfHeight &&
+      !isOverSheetAt(x, y),
+    isOverSheet: isOverSheetAt,
   };
 }
