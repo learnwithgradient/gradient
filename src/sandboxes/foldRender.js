@@ -79,6 +79,13 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(fieldCanvas, left, top, size, size);
 
+  // Everything inside the plot is clipped to it so no line, cap or point
+  // bleeds past the frame, which is drawn last.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, size, size);
+  ctx.clip();
+
   // Light paper grid and axes.
   ctx.lineWidth = 1;
   ctx.strokeStyle = "rgba(31, 28, 24, 0.08)";
@@ -138,6 +145,8 @@ export function drawInputSpace(canvas, { model, points, extent, selected, fieldC
     ctx.strokeStyle = FOLD_COLORS.ink;
     ctx.stroke();
   });
+
+  ctx.restore();
 
   ctx.lineWidth = 2;
   ctx.strokeStyle = FOLD_COLORS.ink;
