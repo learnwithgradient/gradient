@@ -26,7 +26,9 @@ consistent everywhere, and use as few moving parts as possible.
   sandbox's network map) uses `--lesson-card-corner-inset` so it clears it.
 - The projector rope hangs near the top-right corner. On entries with a
   checklist, the checklist's toggle (the plan toggle's mirror) owns the
-  corner itself, clear of the rope; nothing else goes there.
+  corner itself, clear of the rope; nothing else goes there. The one
+  exception is a passing note (a task or module done): it's only up for a
+  moment, so it's drawn over everything, the rope included.
 
 ## Text
 

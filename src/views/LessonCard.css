@@ -939,6 +939,23 @@
    gap), or just left of the checklist when it's open, like the toggle. It
    slides in from past the card's right edge, stays a moment, and slides
    back out. */
+.lesson-card-note {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 14rem;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  border-radius: 0.4rem;
+  text-align: left;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: var(--underlay-shadow-sm);
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+/* The unseen stand-in in the card, which does the sliding. */
 .lesson-card-toast {
   --toast-inset: calc(
     var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) - var(--info-card-padding-resolved) +
@@ -948,23 +965,13 @@
   position: absolute;
   top: var(--toast-inset);
   right: var(--toast-right);
-  z-index: 102;
-  width: max-content;
-  max-width: 14rem;
-  padding: 0.5rem 0.7rem;
-  border: 0;
-  border-radius: 0.4rem;
-  text-align: left;
-  cursor: pointer;
-  background: var(--text);
-  color: var(--surface);
-  box-shadow: var(--underlay-shadow-sm);
-  font-family: var(--font-body);
-  font-size: 0.74rem;
-  line-height: 1.35;
+  visibility: hidden;
   pointer-events: none;
-  /* Off past the card's right edge, until shown. */
-  translate: calc(var(--info-card-extra-x, 0px) + 100% + var(--toast-right) + 1rem)
+  /* Off past the card's right edge (past the content's padding too), until
+     shown. */
+  translate: calc(
+      var(--info-card-extra-x, 0px) + 100% + var(--toast-right) + var(--info-card-padding-resolved, 0px) + 1rem
+    )
     calc(-1 * var(--info-card-extra-y, 0px));
   transition:
     translate 460ms cubic-bezier(0.55, 0, 0.75, 0.2),
@@ -978,6 +985,20 @@
 .lesson-card-toast.is-shown {
   translate: var(--info-card-extra-x, 0px) calc(-1 * var(--info-card-extra-y, 0px));
   transition-timing-function: cubic-bezier(0.22, 1.2, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The note that's seen, over the whole page (the projector rope included),
+   put on the stand-in's place each frame. */
+.lesson-card-toast-seen {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 90;
+  cursor: pointer;
+  pointer-events: none;
+}
+
+.lesson-card-toast-seen.is-shown {
   pointer-events: auto;
 }
 

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { MdChevronLeft } from "react-icons/md";
 import InfoCard from "../components/InfoCard";
 import { getLessonEntries } from "../engine/lessonContent";
@@ -667,8 +668,53 @@ const LessonChecklist = React.forwardRef(function LessonChecklist(
 // near the top-right corner where the checklist lives, stays a moment, and
 // slides back out. Clicking it opens the checklist at that task, and it
 // slides away.
+//
+// It's only up for a moment, so it's drawn over everything, the projector
+// rope included (which the card itself sits under). The note in the card is
+// an unseen stand-in that does the sliding; the one that's seen is drawn over
+// the page and copies the stand-in's place every frame, with the card's tilt
+// and scale, and is cut off where the card's edge would cut it.
 const TASK_TOAST_SLIDE_MS = 460;
 const TASK_TOAST_HOLD_MS = 2600;
+// Room left around the note where no card edge is near, for its shadow.
+const TASK_TOAST_SHADOW_ROOM = 8;
+
+// How an element is turned and scaled on screen, by its own transforms and
+// all of its ancestors'.
+function screenTurnAndScale(element) {
+  let matrix = new DOMMatrix();
+  for (let node = element; node instanceof Element; node = node.parentElement) {
+    const transform = getComputedStyle(node).transform;
+    if (transform && transform !== "none") matrix = new DOMMatrix(transform).multiply(matrix);
+  }
+  return { angle: Math.atan2(matrix.b, matrix.a), scale: Math.hypot(matrix.a, matrix.b) };
+}
+
+// Puts the seen note where its stand-in is, cut off at the card's edge.
+function placeTaskToast(standIn, note) {
+  const { angle, scale } = screenTurnAndScale(standIn);
+  const box = standIn.getBoundingClientRect();
+  const centerX = box.left + box.width / 2;
+  const centerY = box.top + box.height / 2;
+  note.style.transform = `translate(${centerX}px, ${centerY}px) translate(-50%, -50%) rotate(${angle}rad) scale(${scale})`;
+
+  const card = standIn.closest(".info-card-shell");
+  if (!card || !scale) return;
+  // The card's inside edges, in the note's own pixels from its top left (the
+  // two are turned alike, so the card's edges are straight in the note's).
+  const cardBox = card.getBoundingClientRect();
+  const dx = cardBox.left + cardBox.width / 2 - centerX;
+  const dy = cardBox.top + cardBox.height / 2 - centerY;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const ratio = screenTurnAndScale(card).scale / scale;
+  const left = (dx * cos + dy * sin) / scale + (card.clientLeft - card.offsetWidth / 2) * ratio + standIn.offsetWidth / 2;
+  const top = (-dx * sin + dy * cos) / scale + (card.clientTop - card.offsetHeight / 2) * ratio + standIn.offsetHeight / 2;
+  const right = standIn.offsetWidth - (left + card.clientWidth * ratio);
+  const bottom = standIn.offsetHeight - (top + card.clientHeight * ratio);
+  const inset = (value) => `${Math.max(value, -TASK_TOAST_SHADOW_ROOM)}px`;
+  note.style.clipPath = `inset(${inset(top)} ${inset(right)} ${inset(bottom)} ${inset(left)})`;
+}
 
 function TaskToast({ title, text, onOpen, onFinish }) {
   const [isShown, setIsShown] = useState(false);
@@ -676,12 +722,33 @@ function TaskToast({ title, text, onOpen, onFinish }) {
   onFinishRef.current = onFinish;
   const hideTimerRef = useRef(0);
   const finishTimerRef = useRef(0);
+  const standInRef = useRef(null);
+  const noteRef = useRef(null);
+
+  useLayoutEffect(() => {
+    let frameId = 0;
+    const follow = () => {
+      if (standInRef.current && noteRef.current) placeTaskToast(standInRef.current, noteRef.current);
+      frameId = requestAnimationFrame(follow);
+    };
+    follow();
+    return () => cancelAnimationFrame(frameId);
+  }, []);
+
+  // It's gone once it has slid all the way out (or a moment later in any
+  // case, should the slide not run, as in a hidden tab).
+  const hasFinishedRef = useRef(false);
+  const finish = () => {
+    if (hasFinishedRef.current) return;
+    hasFinishedRef.current = true;
+    onFinishRef.current();
+  };
 
   const slideOut = (after) => {
     window.clearTimeout(hideTimerRef.current);
     window.clearTimeout(finishTimerRef.current);
     hideTimerRef.current = window.setTimeout(() => setIsShown(false), after);
-    finishTimerRef.current = window.setTimeout(() => onFinishRef.current(), after + TASK_TOAST_SLIDE_MS);
+    finishTimerRef.current = window.setTimeout(finish, after + TASK_TOAST_SLIDE_MS + 300);
   };
 
   useEffect(() => {
@@ -698,19 +765,42 @@ function TaskToast({ title, text, onOpen, onFinish }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return (
-    <button
-      type="button"
-      className={`lesson-card-toast${isShown ? " is-shown" : ""}`}
-      aria-label={`${title} ${text}. Show it in the checklist`}
-      onClick={() => {
-        slideOut(0);
-        onOpen();
-      }}
-    >
+  const content = (
+    <>
       <span className="lesson-card-toast-label">{title}</span>
       <span className="lesson-card-toast-text">{text}</span>
-    </button>
+    </>
+  );
+  return (
+    <>
+      <button
+        ref={standInRef}
+        type="button"
+        tabIndex={-1}
+        aria-hidden="true"
+        className={`lesson-card-note lesson-card-toast${isShown ? " is-shown" : ""}`}
+        onTransitionEnd={(event) => {
+          if (!isShown && event.propertyName === "translate" && event.target === event.currentTarget) finish();
+        }}
+      >
+        {content}
+      </button>
+      {createPortal(
+        <button
+          ref={noteRef}
+          type="button"
+          className={`lesson-card-note lesson-card-toast-seen${isShown ? " is-shown" : ""}`}
+          aria-label={`${title} ${text}. Show it in the checklist`}
+          onClick={() => {
+            slideOut(0);
+            onOpen();
+          }}
+        >
+          {content}
+        </button>,
+        document.body,
+      )}
+    </>
   );
 }
 

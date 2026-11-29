@@ -63,7 +63,9 @@
   sandboxed with a `<base>` and a small script that reports how far the
   part has been read; a bar along the card's bottom edge shows the
   furthest point (remembered per reading). Check the page's anchors before
-  using them. Readings go right before what they prepare for.
+  using them. Readings go right before what they prepare for, or right
+  after the hands-on they explain (Reading 3, on universal approximation,
+  follows building bumps by hand).
 - A checklist is a list of tasks the learner can't tick: each is
   `{ id, text, test }`, and it ticks itself once its `test` has passed on
   the sandbox's report for half a second straight (`TASK_HOLD_MS` in
@@ -139,7 +141,13 @@ keep them as they are.
   stays a moment and slides back out; several queue up. It sits in the
   top-right corner with equal gaps above and to its right (the corner
   toggle's gap), or just left of the open checklist. Clicking it opens the checklist, scrolls
-  that task to the middle and flashes it in cyan.
+  that task to the middle and flashes it in cyan. Since it's only up for a
+  moment, it draws over everything, the projector rope included (which the
+  card itself sits under): the note in the card is an unseen stand-in that
+  does the sliding, and the seen one, portaled to the page, copies its
+  place every frame with the card's tilt and scale and is cut off at the
+  card's edge (`placeTaskToast` in `LessonCard.jsx`). It's removed when its
+  slide out ends, so it never vanishes partway.
 - When any entry (lecture, reading or hands-on) reaches 100% while the card
   is open, "Module complete!" over "Move on to" the next entry (or the next
   lesson) slides in the same way, and clicking it goes there. An entry

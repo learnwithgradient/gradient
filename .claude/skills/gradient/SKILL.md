@@ -57,7 +57,8 @@ reason is given here so you can apply it to cases nobody has listed yet.
 - **Corners are equal and owned.** A corner-aligned thing sits the same
   distance from both edges, measured from the ink, not the box. The plan
   toggle owns the top-left and the projector rope owns the top-right, so
-  nothing may sit under the rope.
+  nothing may sit under the rope (a passing note, up for a moment, draws
+  over it instead).
 - **Minimal text on screen; explanations in tooltips.** No titles, captions,
   legends, or stats on the page. A tooltip explains what you're looking at, in
   beginner prose (see `references/writing.md`).
