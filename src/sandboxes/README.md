@@ -48,6 +48,11 @@ with as few moving parts as possible.
   Keep only the short labels needed to use the controls.
 - Explanations, live numbers (accuracy, regions, status) and legends go in
   tooltips that appear when you hover over a view or control.
+- Write tooltips for beginners, the way a friendly teacher (think Khan
+  Academy) would point at the picture and explain it: plain everyday words,
+  natural sentences, two or three at most. Say what they're looking at, then
+  what it means, then what they can do with it. Avoid jargon like
+  "pre-activation" or "input space"; say "the square on the right".
 
 ## Direction carries meaning
 

@@ -710,20 +710,33 @@ function FoldingSandbox() {
     const [kind, first, second] = id.split(":");
     switch (kind) {
       case "surface": {
-        let body =
-          "This neuron's input drawn as a sheet over the input space. Its activation folds the part below zero flat along the cyan crease.";
+        // Written for beginners: plain words, a sentence or two, like a
+        // teacher pointing at the picture.
+        const sheet =
+          "Each spot on this sheet matches a spot in the square on the right, and its height is this neuron's value there.";
+        let body;
         if (isOutputSelected) {
           body =
-            "The network's output drawn as a sheet over the input space: amber above zero, plum below. The decision boundary is where it crosses zero.";
+            "This sheet is the network's final answer. Each spot matches a spot in the square on the right: above zero means amber, below zero means plum, and the dark line is where it flips.";
         } else if (activation.isLinear) {
-          body =
-            "With no activation this neuron is a flat plane, and planes stacked on planes stay flat.";
+          body = `${sheet} With no activation nothing bends it, so it stays flat, and flat sheets stacked on flat sheets stay flat.`;
         } else if (isSelectedOff) {
-          body =
-            "This neuron's input drawn as a sheet over the input space. It's below zero everywhere, so its activation folds the whole sheet flat and there's no crease.";
+          body = `${sheet} This neuron is below zero everywhere, so ${
+            activationId === "leaky"
+              ? "Leaky ReLU squashes the whole sheet almost flat"
+              : "ReLU flattens the whole sheet"
+          } and there's nothing to fold.`;
+        } else if (activationId === "relu") {
+          body = `${sheet} ReLU flattens everything below zero, folding the sheet along the cyan line.`;
+        } else if (activationId === "leaky") {
+          body = `${sheet} Leaky ReLU squashes everything below zero almost flat, bending the sheet along the cyan line.`;
+        } else {
+          body = `${sheet} ${activation.label} squeezes the sheet between a floor and a ceiling, so it curves gently instead of folding. The cyan line runs along the middle of the bend.`;
         }
-        const foldHint = canFold ? ` Double-click to ${foldT > 0.5 ? "unfold" : "fold"} it.` : "";
-        return { title: neuronLabel, body: `${body}${foldHint} Drag to rotate.` };
+        const gestures = canFold
+          ? ` Double-click to ${foldT > 0.5 ? "unfold" : "fold"} it, and drag to turn it around.`
+          : " Drag to turn it around.";
+        return { title: neuronLabel, body: `${body}${gestures}` };
       }
       case "arrow":
         return { body: "Each neuron's fold, left, reshapes the input space, right." };
