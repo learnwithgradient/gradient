@@ -68,6 +68,8 @@ function InfoCard({
   const [fullscreenMotion, setFullscreenMotion] = useState(null);
   const [hasEntered, setHasEntered] = useState(false);
   const handledDoubleClickMouseDownRef = useRef(false);
+  const shellRef = useRef(null);
+  const contentRef = useRef(null);
   const screenClassNames = [
     "info-card-screen",
     screenClassName,
@@ -183,9 +185,34 @@ function InfoCard({
     };
   }, [isFullscreen]);
 
+  // Card content is laid out once at the card-mode size and scaled as a whole to
+  // fit the card's current size, so fullscreen shows the same arrangement
+  // (same line breaks, same positions) only bigger, and the transition is a
+  // single smooth zoom.
+  useEffect(() => {
+    const shell = shellRef.current;
+    const content = contentRef.current;
+    if (!shell || !content || typeof ResizeObserver === "undefined") return undefined;
+
+    const observer = new ResizeObserver(() => {
+      const scale = Math.min(
+        shell.clientWidth / Math.max(1, content.offsetWidth),
+        shell.clientHeight / Math.max(1, content.offsetHeight)
+      );
+      content.style.setProperty(
+        "--info-card-content-scale",
+        Math.abs(scale - 1) < 0.002 ? "1" : String(scale)
+      );
+    });
+    observer.observe(shell);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <main className={screenClassNames} aria-live="polite">
       <section
+        ref={shellRef}
         className={cardClassNames}
         role={role}
         aria-label={ariaLabel}
@@ -193,7 +220,9 @@ function InfoCard({
         onMouseDown={handleCardMouseDown}
         onDoubleClick={handleCardDoubleClick}
       >
-        {children}
+        <div ref={contentRef} className="info-card-content">
+          {children}
+        </div>
       </section>
     </main>
   );
