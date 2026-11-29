@@ -184,7 +184,9 @@
   bottom: 0;
   height: 3px;
   background: currentColor;
-  border-radius: 0 999px 999px 0;
+  /* Only its top end is rounded: its bottom edge stays flush on the box's
+     border. */
+  border-radius: 0 999px 0 0;
   pointer-events: none;
   transition:
     width 260ms ease,
@@ -478,6 +480,18 @@
   transition: left 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* A reading runs right up to the frame. Under the card's tilt the page's
+   edge and the frame's edge each blur over a pixel, and the paper behind
+   them would show as a light hairline between the frame and anything dark
+   along it (like the progress bar), so a ring of ink sits behind it. */
+.lesson-card:has(.lesson-card-reading) {
+  box-shadow: var(--underlay-shadow), inset 0 0 0 1.5px var(--line);
+}
+
+.lesson-card.is-card-fullscreen:has(.lesson-card-reading) {
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
 /* With the plan collapsed, out to the card's left edge too. */
 .lesson-card-split.is-plan-collapsed .lesson-card-reading {
   left: calc(-1 * (var(--reading-bleed-x) + 1px));
@@ -519,7 +533,8 @@
 .lesson-card-reading-progress-fill {
   display: block;
   height: 100%;
-  border-radius: 0 999px 999px 0;
+  /* Only its top end is rounded: its bottom edge stays flush on the frame. */
+  border-radius: 0 999px 0 0;
   background: var(--line);
   transition:
     width 240ms ease,
