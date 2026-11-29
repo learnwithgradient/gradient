@@ -642,7 +642,7 @@ function BuildSandbox() {
         <div className="fold-sandbox-controls">
           <div className="fold-sandbox-control-group">
             <ChoiceGroup
-              label="Data"
+              label="Distribution types"
               tipPrefix="data"
               value={datasetId}
               onChange={(id) => swapWith(() => setDatasetId(id))}
@@ -651,7 +651,7 @@ function BuildSandbox() {
             />
             <span className="fold-sandbox-divider" aria-hidden="true" />
             <ChoiceGroup
-              label="Activation"
+              label="Activation functions"
               tipPrefix="activation"
               value={activationId}
               onChange={(id) => swapWith(() => setActivationId(id))}

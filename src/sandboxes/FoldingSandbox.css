@@ -26,7 +26,7 @@
 
 .fold-sandbox {
   /* Control bar height + the gap above it + the bottom padding. */
-  --fold-bar-height: 38px;
+  --fold-bar-height: 44px;
   --fold-bottom-band: calc(var(--fold-bar-height) + 12px + 10px);
   position: absolute;
   left: 50%;
@@ -536,19 +536,27 @@
   gap: var(--fold-bar-gap);
 }
 
-/* Every section is the same height: its label, then a control row of one
-   fixed height with the controls centered in it. So all the labels in the
-   bar share one line, and all the controls another, whatever they are
-   (choices, steppers, a button). */
+/* Every section is the same height: a control row of one fixed height with
+   the controls centered in it, then the section's label underneath. So all
+   the controls in the bar share one line and all the labels another,
+   whatever the controls are (choices, steppers, a button), and each
+   section's controls and label are centered in its own space between the
+   dividers. */
 .fold-sandbox-section {
   flex: none;
   display: grid;
-  grid-template-rows: auto 26px;
-  gap: 0.3rem;
+  grid-template-rows: 26px auto;
+  justify-items: center;
+  row-gap: 0.45rem;
 }
 
 .fold-sandbox-section > .fold-sandbox-choices {
+  grid-row: 1;
   align-self: center;
+}
+
+.fold-sandbox-section > .fold-sandbox-section-label {
+  grid-row: 2;
 }
 
 .fold-sandbox-section-label {
