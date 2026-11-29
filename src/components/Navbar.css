@@ -634,6 +634,7 @@ button, input { font-family: inherit; }
 
 /* Morph runs on individual text nodes; keep them composited during JS updates */
 .projector-topic-morph.is-morphing .projector-topic-layer .projector-topic-heading,
+.projector-topic-morph.is-morphing .projector-topic-layer .projector-topic-empty,
 .projector-topic-morph.is-morphing .projector-topic-layer h2,
 .projector-topic-morph.is-morphing .projector-topic-layer li {
   will-change: filter, opacity;
@@ -674,6 +675,14 @@ button, input { font-family: inherit; }
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.11em;
+  color: var(--text-fade);
+}
+
+.projector-topic-empty {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
   color: var(--text-fade);
 }
 
@@ -1511,7 +1520,8 @@ button, input { font-family: inherit; }
 
   .projector-topic-morph.is-morphing .projector-topic-layer h2,
   .projector-topic-morph.is-morphing .projector-topic-layer li,
-  .projector-topic-morph.is-morphing .projector-topic-layer .projector-topic-heading {
+  .projector-topic-morph.is-morphing .projector-topic-layer .projector-topic-heading,
+  .projector-topic-morph.is-morphing .projector-topic-layer .projector-topic-empty {
     will-change: auto;
     filter: none !important;
   }

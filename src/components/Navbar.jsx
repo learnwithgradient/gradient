@@ -622,7 +622,7 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
     }
 
     return Array.from(
-      layerEl.querySelectorAll(".projector-topic-heading, .projector-topic-card h2, .projector-topic-card li")
+      layerEl.querySelectorAll(".projector-topic-heading, .projector-topic-empty, .projector-topic-card h2, .projector-topic-card li")
     );
   };
 
