@@ -833,10 +833,6 @@ function FoldingSandbox() {
             zeroPlane > 0.5 ? "hide" : "show"
           } the zero level as a flat plane.`,
         };
-      case "arrow":
-        return {
-          body: "Each neuron folds its sheet on the left, and together those folds decide how the network splits the square on the right.",
-        };
       case "input-space": {
         const lines = activation.isLinear
           ? "The dark line is where the network switches from {Class 1} to {Class 2}. Without an activation function, it can only ever be a straight line."
@@ -971,10 +967,6 @@ function FoldingSandbox() {
             <canvas ref={surfaceFadeRef} className="fold-sandbox-canvas is-fade-layer" aria-hidden="true" />
           </div>
         </figure>
-
-        <svg className="fold-sandbox-arrow" viewBox="0 0 40 14" data-tip="arrow" aria-hidden="true">
-          <path d="M16 1.5 L24 7 L16 12.5" />
-        </svg>
 
         <figure className="fold-sandbox-panel">
           <div className="fold-sandbox-canvas-shell">

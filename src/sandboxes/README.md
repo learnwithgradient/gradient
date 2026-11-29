@@ -80,7 +80,8 @@ with as few moving parts as possible.
 - We read left to right, so **causes go on the left and effects on the
   right**. For example, a neuron's fold (the cause) goes left of the input
   space it reshapes (the effect).
-- Connect cause and effect with an arrow.
+- No arrow or other connector between the two; their order already says
+  which way it goes.
 
 ## Color carries meaning
 

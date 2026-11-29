@@ -123,7 +123,6 @@
 /* ── Views, centered: fold → input space ── */
 
 .fold-sandbox-stage {
-  --fold-arrow-width: 2.4rem;
   --fold-stage-gap: 26px;
   /* The input square's size. The sheet on the left is drawn at the same size,
      and its view is bigger than the square so the sheet still fits when it's
@@ -138,7 +137,7 @@
     26rem,
     calc(
       (
-          100cqw - var(--fold-arrow-width) - 2 * var(--fold-stage-gap) - var(--fold-axis-room) -
+          100cqw - var(--fold-stage-gap) - var(--fold-axis-room) -
             2 * var(--fold-surface-margin)
         ) /
         (1 + var(--fold-surface-across))
@@ -242,17 +241,6 @@
 /* The grab cursor is set in JS, and only over the sheet itself. */
 .fold-sandbox-canvas.is-draggable {
   touch-action: none;
-}
-
-.fold-sandbox-arrow {
-  flex: none;
-  width: var(--fold-arrow-width);
-  fill: none;
-  stroke: var(--line);
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.55;
 }
 
 /* ── Control bar, along the bottom ── */
