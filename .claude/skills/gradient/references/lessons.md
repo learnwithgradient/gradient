@@ -66,7 +66,7 @@
   using them. Readings go right before what they prepare for.
 - A checklist is a list of tasks the learner can't tick: each is
   `{ id, text, test }`, and it ticks itself once its `test` has passed on
-  the sandbox's report for 3 seconds straight (`TASK_HOLD_MS` in
+  the sandbox's report for half a second straight (`TASK_HOLD_MS` in
   `src/engine/lessonTasks.js`). A sandbox takes an `onTaskState` prop and
   calls it with its state (dataset, activation, accuracy, layer widths, off
   neurons, picked neuron, and the hand-set weights where there are any)
@@ -135,10 +135,9 @@ keep them as they are.
   until the toggle closes it.
 - When a task ticks, a small ink note ("Item completed: …") slides in from
   the card's right edge by the top-right corner, where the checklist lives,
-  stays a moment and slides back out; several queue up. It lines up with
-  the checklist's toggle (as far from the right edge, or just left of the
-  open checklist) and sits where the checklist's list rests, below the
-  toggle and the projector rope. Clicking it opens the checklist, scrolls
+  stays a moment and slides back out; several queue up. It sits in the
+  top-right corner with equal gaps above and to its right (the corner
+  toggle's gap), or just left of the open checklist. Clicking it opens the checklist, scrolls
   that task to the middle and flashes it in cyan.
 - Done tasks are saved in `localStorage` per lesson entry (by task id),
   with every access wrapped in try/catch. The header shows "Checklist" and

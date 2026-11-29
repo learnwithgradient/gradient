@@ -934,19 +934,19 @@
 }
 
 /* ── A task just got done ──
-   A small ink note by the top-right corner, where the checklist lives: as
-   far from the card's right edge as the checklist's toggle (just left of
-   the checklist when it's open, like the toggle), and down where the
-   checklist's list rests, clear of the toggle and the projector rope. It
+   A small ink note in the top-right corner, where the checklist lives, as
+   far from the card's top edge as from its right edge (the corner toggle's
+   gap), or just left of the checklist when it's open, like the toggle. It
    slides in from past the card's right edge, stays a moment, and slides
    back out. */
 .lesson-card-toast {
-  --toast-right: calc(
+  --toast-inset: calc(
     var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) - var(--info-card-padding-resolved) +
       var(--lesson-card-toggle-bleed-compensation)
   );
+  --toast-right: var(--toast-inset);
   position: absolute;
-  top: calc(var(--lesson-card-rope-clearance) - var(--info-card-padding-resolved));
+  top: var(--toast-inset);
   right: var(--toast-right);
   z-index: 102;
   width: max-content;

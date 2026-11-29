@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 
-export const TASK_HOLD_MS = 3000;
+export const TASK_HOLD_MS = 500;
 const CHECK_EVERY_MS = 200;
 
 // Carries a sandbox's reports to the checklist without re-rendering the
