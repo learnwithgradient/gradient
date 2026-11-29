@@ -1,16 +1,29 @@
 # Sandbox standards
 
-Every interactive sandbox in a lesson follows these rules. Check a new or
-changed sandbox against all of them before calling it done. Above all: keep
-everything simple and consistent everywhere.
+Every interactive sandbox in a lesson follows these rules, on top of the
+site-wide ones in `DESIGN.md` (scaling between card and fullscreen, corners,
+color tokens, motion). Check a new or changed sandbox against all of them
+before calling it done. Above all: keep everything simple and consistent,
+with as few moving parts as possible.
+
+## One fixed layout that scales
+
+- A sandbox has a single fixed layout (Folding Space: 740 x 540) that is
+  scaled as a whole to fit the card. There are no breakpoints and nothing
+  reflows between card mode and fullscreen.
+- Canvases draw in layout units, so lines and dots scale with everything
+  else, and redraw after a resize to stay sharp.
 
 ## Keep the card's corners clear
 
-- **Top right:** the projector rope hangs from the top bar over the top-right
-  of the lesson card, most of all in fullscreen. Nothing may sit there, and
-  nothing may ever be hidden under the rope.
-- **Bottom left:** the lesson plan toggle lives there. Leave it free.
-- The top left is free for an overview map, like a network diagram.
+- **Top right:** the projector rope hangs there. Nothing may sit there or
+  ever be hidden under it.
+- **Top left:** the lesson plan toggle owns the corner. An overview map (like
+  a network diagram) may sit just inside it, the same distance from the top
+  and left edges (`--lesson-card-corner-inset`), and stays in the corner in
+  fullscreen.
+- **Left edge:** a thin strip along the card's left edge opens the plan; keep
+  interactive content off the outermost few pixels.
 
 ## Keep the content centered
 
@@ -23,10 +36,11 @@ everything simple and consistent everywhere.
 - Never along the top, and not in a side rail.
 - One centered bar of multiple-choice sections (for example Data, Activation,
   Layers), each with a short label, separated by thin vertical lines.
-- The primary action (for example Train) sits at the bottom-right end of the
-  bar.
-- A control tied to one view, like a slider for one panel, sits directly
-  below that view.
+- No buttons for things that already happen on their own: changing a setting
+  retrains, and clicking the option that's already selected reruns it.
+- Fold actions into the views themselves (drag to rotate, double-click to
+  fold) and explain them in the view's tooltip, instead of adding a button or
+  slider.
 
 ## Minimal text
 
@@ -44,9 +58,8 @@ everything simple and consistent everywhere.
 
 ## Color carries meaning
 
-- Each color means one thing everywhere in the sandbox: in every view, the
-  map and the controls.
-- In Folding Space: gold is class A, teal is class B, coral is the selected
+- Use the site's color tokens (`DESIGN.md`); never hard-code a data color.
+- In Folding Space: amber is class A, plum is class B, coral is the selected
   neuron, and ink is the decision boundary.
 - Never use a color for decoration if it already means something.
 
@@ -56,8 +69,9 @@ everything simple and consistent everywhere.
   the 2D input square), mark them identically: the same grid lines at the
   same coordinates, the same points, the same frame, the same line styles,
   and the same starting orientation. They should read as one-to-one.
-- Points on a 3D surface are flat dots painted onto it, not discs standing
-  off it.
+- Points are a lighter tint of their class color with a darker border of the
+  same hue, in every view. On a 3D surface they are flat dots painted onto
+  it, not discs standing off it.
 
 ## Size and spacing
 
@@ -70,7 +84,6 @@ everything simple and consistent everywhere.
 
 - Everything drawn stays inside its own frame: clip plot contents to the
   plot, so lines, caps and points never bleed past a border.
-- Text never overlaps, clips or overflows its box at any card size,
-  including fullscreen and with the lesson plan open.
-- Check the sandbox at the normal card size, with the lesson plan open and
-  closed, and in fullscreen.
+- Text never overlaps, clips or overflows its box.
+- Check the sandbox in card mode with the lesson plan open and closed, and in
+  fullscreen.

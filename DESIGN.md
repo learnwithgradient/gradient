@@ -1,0 +1,60 @@
+# Design standards
+
+Site-wide rules for Gradient. Interactive sandboxes have their own, stricter
+list in `src/sandboxes/README.md`. Above everything: keep it simple, keep it
+consistent everywhere, and use as few moving parts as possible.
+
+## Card mode and fullscreen: scale, never reflow
+
+- Every card's content is laid out once, at its card-mode size, and scaled
+  as a whole to fit the card (`InfoCard`). Fullscreen shows the same layout,
+  only bigger: text never re-wraps, nothing changes order or orientation,
+  and the transition is a single smooth zoom.
+- The only thing allowed to change is position along an edge: pieces
+  anchored to an edge (a sidebar, a corner control) translate out to the
+  card's edge by the spare space InfoCard reports (`--info-card-extra-x` /
+  `-y`), and centered content stays centered in the space that's left. A
+  lecture's black screen stretches to the card's edges.
+- Never write fullscreen-only layout rules. If something needs one, anchor
+  it to an edge or let it scale instead.
+
+## Corners
+
+- Anything aligned to a corner sits the same distance from both edges of the
+  card, measured from what's actually drawn, not from empty padding.
+- The lesson plan toggle owns the top-left corner. Corner content (like a
+  sandbox's network map) uses `--lesson-card-corner-inset` so it clears it.
+- The projector rope hangs over the top-right corner; nothing goes there.
+
+## Color
+
+- Colors are site tokens in `:root` (`src/components/Navbar.css`), and code
+  reads the tokens instead of copying hex values:
+  - `--class-a` amber `#d99a1e` and `--class-b` plum `#7a4f9a`: the two
+    classes in any two-class view.
+  - `--highlight` coral `#d1495b`: the currently selected thing.
+  - `--line` ink and `--surface` paper for everything else.
+- Each color means one thing everywhere. Data points are a lighter tint of
+  their class color with a slightly darker border of the same hue.
+
+## Interaction and motion
+
+- Fold features into the thing itself instead of adding controls: a gesture
+  on the object (drag, double-click), explained in its hover tooltip, beats a
+  separate button or slider. Don't add buttons for things that already
+  happen on their own.
+- Selection pills slide between options with a slight rubber-band; hover
+  highlights grow and fade in and out. Nothing just blinks on or off.
+- Text inside pills and buttons is exactly centered (all-caps labels are
+  trimmed to their capital height).
+- Never show the browser's own blue-and-white focus ring. Keyboard focus
+  gets the site's ink ring.
+
+## Lesson plan sidebar
+
+- Picking an entry (other than the intro) collapses the plan once the
+  pointer reaches the main area, not before.
+- With the plan collapsed, resting the pointer right against the card's left
+  edge opens it; it closes again back in the main area. It never opens while
+  a button is held, right after a press or release, or when the pointer only
+  sweeps past.
