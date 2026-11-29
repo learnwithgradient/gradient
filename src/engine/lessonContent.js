@@ -77,6 +77,15 @@ const LESSON_CONTENT = {
       // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
       checklist: FOLD_TASKS["build-line"],
     },
+    // Right after building bumps by hand: why enough of them can make any
+    // curve, and why depth helps.
+    reading(
+      "mit-universal-approximation",
+      "Reading 3",
+      "MIT, Foundations of Computer Vision: Universal approximation",
+      "https://visionbook.mit.edu/neural_nets.html",
+      { from: "sec-neural_nets-universal_approximation", to: "deep-learning-learning-with-neural-nets" },
+    ),
     {
       id: "folding-sandbox",
       kind: "sandbox",
