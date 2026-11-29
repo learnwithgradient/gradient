@@ -1,6 +1,6 @@
 ---
 name: gradient
-description: How to build and change the Gradient learning site (this repo) the way Aryan wants it, without hand-holding. Covers lessons and their lesson cards, hands-on sandboxes and their visualizations, tooltips and explanation copy, colors, motion, the lesson plan and checklist sidebars, card/fullscreen behavior, testing in Chrome, and committing. Use it for any work in the gradient repo, whether building a new lesson or sandbox, changing UI, writing or editing tooltip text, fixing a visual bug, or acting on a screenshot Aryan sends with a terse request like "fix this", "inc size slightly", "its off center". Use it even when the request seems small, and even if he doesn't name the skill.
+description: How to build and change the Gradient learning site (this repo) the way Aryan wants it, without hand-holding. Covers lessons and their lesson cards, hands-on sandboxes and their visualizations, tooltips and explanation copy, colors, motion, the lesson plan and checklist sidebars, card/fullscreen behavior, testing in a headless browser, and committing. Use it for any work in the gradient repo, whether building a new lesson or sandbox, changing UI, writing or editing tooltip text, fixing a visual bug, or acting on a screenshot Aryan sends with a terse request like "fix this", "inc size slightly", "its off center". Use it even when the request seems small, and even if he doesn't name the skill.
 ---
 
 # Gradient
@@ -33,7 +33,7 @@ exists so that he never has to repeat a rule or walk you through the steps.
      `references/sandboxes.md`
    - Tooltip text, explanations, or any words a learner reads:
      `references/writing.md`
-   - Checking your work in Chrome, and testing pitfalls:
+   - Checking your work in a headless browser, and testing pitfalls:
      `references/testing.md`
 
 ## The rules Aryan corrects most
@@ -121,10 +121,11 @@ tokens where possible. Existing examples are `app/dev/palettes`,
   replica of the real thing it's for (the sandbox's card, layout, corner
   map and control bar, using the real components), not floating on its own,
   so he judges it in context.
-- **Open it for him.** As soon as the page builds, open it in a new tab in
-  his Chrome (Claude in Chrome: `tabs_create_mcp`, then `navigate` to
-  `http://localhost:3000/dev/<topic>`), check it works there yourself, and
-  tell him which tab it's in. Never just hand him a URL.
+- **Open it for him.** As soon as the page builds and you've checked it
+  works headless, open it in a new tab in his Chrome (Claude in Chrome:
+  `tabs_create_mcp`, then `navigate` to `http://localhost:3000/dev/<topic>`)
+  and tell him which tab it's in. Never just hand him a URL. This is the
+  only window you open on his Mac; all testing is headless.
 
 Let him pick, then apply the choice and update the docs. Keep the dev page;
 it's a useful record.
@@ -139,9 +140,10 @@ and make it if he agrees, or make it right away if it's clearly what he's after.
 
 ### Verify in the browser, every time
 
-Nothing is done until you've seen it in Chrome at
+Nothing is done until you've seen it in a headless browser at
 `http://localhost:3000` (dev server: `.claude/launch.json`, `npm run dev`).
-Check it:
+Never open windows or tabs on Aryan's Mac to test; drive headless Chromium
+from a script and send him the screenshots worth seeing. Check it:
 
 - in card mode with the lesson plan **open** and **closed**,
 - in **fullscreen** (double-click the card),
@@ -183,7 +185,7 @@ offered once. No recaps of the process.
 - [ ] Matches `DESIGN.md` and `src/sandboxes/README.md`
 - [ ] Every visible change animates; nothing blinks
 - [ ] Looks right in card mode (plan open and closed) and fullscreen,
-      checked in Chrome, with measurements where alignment matters
+      checked headless, with measurements where alignment matters
 - [ ] Words follow `references/writing.md`
 - [ ] No console errors from your change
 - [ ] Any new general rule is written into the docs

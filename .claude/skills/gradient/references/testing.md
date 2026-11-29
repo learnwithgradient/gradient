@@ -1,10 +1,35 @@
-# Checking your work in Chrome
+# Checking your work in a headless browser
 
-Use Claude in Chrome (Aryan's real Chrome, where he's watching) at
-`http://localhost:3000`. If the dev server isn't running, start it with the
+Test in headless Chromium, driven by a Node script, at
+`http://localhost:3000`. Never open windows or tabs on Aryan's Mac to test
+(not Claude in Chrome, not chrome-devtools pages, not the browser pane): he
+asked for headless only. If the dev server isn't running, start it with the
 `gradient-dev` entry in `.claude/launch.json` (`npm run dev`). The Activation
 Functions lesson is at
 `/machine-learning/neural-networks/activation-functions`.
+
+## Running headless
+
+Playwright isn't a dependency of the repo; use the copy in the npx cache
+and the headless shell Playwright already downloaded:
+
+- `ls -d ~/.npm/_npx/*/node_modules/playwright` finds the package; run the
+  script with `NODE_PATH` set to that `node_modules` folder.
+- `ls ~/Library/Caches/ms-playwright` shows the downloaded browsers. If the
+  package wants a newer one than is there, pass `executablePath` to
+  `chromium.launch` pointing at
+  `chromium_headless_shell-<n>/chrome-headless-shell-mac-arm64/chrome-headless-shell`.
+- Use a 1383×800 viewport with `deviceScaleFactor: 2` (his display), write
+  the script to the scratchpad, save screenshots there, and `Read` them.
+- Each run starts with empty storage, so his progress is never touched.
+- `page.frames()` reaches into a reading's iframe (headless Playwright can
+  evaluate across origins), e.g. to scroll it to the end.
+- Ignore the readings' own console errors about `localStorage` in a
+  sandboxed document; those come from the third-party page, not the site.
+- To catch something brief (a note sliding by), install a recorder with
+  `page.evaluate` first (a `requestAnimationFrame` loop or a
+  `MutationObserver` on the element's `style`), trigger it, then read the
+  samples back.
 
 ## Getting the card into each state
 
@@ -69,16 +94,11 @@ const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect
   zero cut off, an x not optically centered.
 - Check card mode with the plan open and closed, fullscreen, and every
   path into the state (the plan, the navbar, a reload).
-- Read the console errors (`read_console_messages`, `onlyErrors`) after
-  exercising the change.
+- Collect console errors (`page.on("console")` and `page.on("pageerror")`)
+  while exercising the change.
 - When the change is visual and Aryan isn't watching, send him a screenshot.
-- Claude in Chrome is Aryan's own browser, so its `localStorage` (checklist
-  ticks, reading and lecture progress) is his. To test from a clean slate,
-  save the `gradient.*` keys first and put them back after, or use the
-  chrome-devtools MCP's `new_page` with an `isolatedContext`.
-- To show him an animation, record it: open the page with the
-  chrome-devtools MCP (`new_page` in an isolated context for clean storage),
-  `screencast_start` with no path (it only writes to its own temp folder),
-  drive the interaction with `evaluate_script` (add a temporary dot that
-  moves to each click so the viewer can follow), `screencast_stop`, then
-  trim and turn it into a GIF with ffmpeg and send it with `SendUserFile`.
+- To show him an animation, record it headless: a browser context with
+  `recordVideo: { dir }` writes a video of the page. Drive the interaction
+  (add a temporary dot that moves to each click so the viewer can follow),
+  close the context to finish the file, then trim it and turn it into a GIF
+  with ffmpeg and send it with `SendUserFile`.
