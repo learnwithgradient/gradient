@@ -21,6 +21,10 @@ const FIT_LOSS = 0.01;
 const STATS_EVERY_FRAMES = 6;
 const FOLD_ANIMATION_MS = 1100;
 const TOOLTIP_DELAY_MS = 280;
+// The sandbox's fixed layout size, in CSS pixels before scaling. Keep in sync
+// with .fold-sandbox in FoldingSandbox.css.
+const SANDBOX_WIDTH = 740;
+const SANDBOX_HEIGHT = 540;
 
 const ACTIVATION_SHORT_LABELS = { leaky: "Leaky" };
 
@@ -265,7 +269,8 @@ function FoldingSandbox() {
   const planeCanvasRef = useRef(null);
   const surfaceCanvasRef = useRef(null);
   const fieldCanvasRef = useRef(null);
-  const stageRef = useRef(null);
+  const viewportRef = useRef(null);
+  const sandboxRef = useRef(null);
   // Starts nearly square-on so the sheet lines up with the input space.
   const viewRef = useRef({ yaw: -0.22, elevation: 0.62 });
   const dragRef = useRef(null);
@@ -389,15 +394,32 @@ function FoldingSandbox() {
     drawSurface();
   }, [isTraining, safeSelected, foldT, model, points, drawPlane, drawSurface]);
 
+  // The sandbox has one fixed layout (SANDBOX_WIDTH x SANDBOX_HEIGHT) that is
+  // scaled as a whole to fit the card, so card and fullscreen show the same
+  // arrangement at different sizes. After a size change the canvases redraw
+  // to stay sharp at the new scale.
   useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage || typeof ResizeObserver === "undefined") return undefined;
+    const viewport = viewportRef.current;
+    const sandbox = sandboxRef.current;
+    if (!viewport || !sandbox || typeof ResizeObserver === "undefined") return undefined;
+    let frameId = 0;
     const observer = new ResizeObserver(() => {
-      drawPlane();
-      drawSurface();
+      const scale = Math.min(
+        viewport.clientWidth / SANDBOX_WIDTH,
+        viewport.clientHeight / SANDBOX_HEIGHT
+      );
+      sandbox.style.setProperty("--fold-scale", String(Math.max(scale, 0.01)));
+      cancelAnimationFrame(frameId);
+      frameId = requestAnimationFrame(() => {
+        drawPlane();
+        drawSurface();
+      });
     });
-    observer.observe(stage);
-    return () => observer.disconnect();
+    observer.observe(viewport);
+    return () => {
+      cancelAnimationFrame(frameId);
+      observer.disconnect();
+    };
   }, [drawPlane, drawSurface]);
 
   useEffect(
@@ -593,7 +615,9 @@ function FoldingSandbox() {
   // right), the cause (one neuron's fold) left of its effect (the input
   // space), and every control in one centered bar along the bottom.
   return (
+    <div className="fold-sandbox-viewport" ref={viewportRef}>
     <div
+      ref={sandboxRef}
       className="fold-sandbox"
       role="group"
       aria-label="Folding space sandbox"
@@ -607,7 +631,7 @@ function FoldingSandbox() {
         <NetworkDiagram model={model} selected={safeSelected} onSelect={setSelected} />
       </div>
 
-      <div className="fold-sandbox-stage" ref={stageRef}>
+      <div className="fold-sandbox-stage">
         <figure className="fold-sandbox-panel">
           <div className="fold-sandbox-canvas-shell">
             <canvas
@@ -697,6 +721,7 @@ function FoldingSandbox() {
       </div>
 
       {tip ? <Tooltip tip={tip} content={getTipContent(tip.id)} /> : null}
+    </div>
     </div>
   );
 }

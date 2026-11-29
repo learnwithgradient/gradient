@@ -41,18 +41,23 @@ function drawPoint(ctx, x, y, label) {
   ctx.stroke();
 }
 
+// Drawing happens in layout units (the canvas's size before the sandbox is
+// scaled), so line widths and dots scale along with everything else. The
+// backing store follows the on-screen size, so it stays sharp at any scale.
 export function prepareCanvas(canvas) {
-  const rect = canvas.getBoundingClientRect();
-  const dpr = window.devicePixelRatio || 1;
-  const width = Math.max(1, Math.round(rect.width * dpr));
-  const height = Math.max(1, Math.round(rect.height * dpr));
+  const layoutWidth = Math.max(1, canvas.offsetWidth);
+  const layoutHeight = Math.max(1, canvas.offsetHeight);
+  const onScreenScale = canvas.getBoundingClientRect().width / layoutWidth || 1;
+  const pixelRatio = onScreenScale * (window.devicePixelRatio || 1);
+  const width = Math.max(1, Math.round(layoutWidth * pixelRatio));
+  const height = Math.max(1, Math.round(layoutHeight * pixelRatio));
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
   }
   const ctx = canvas.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { ctx, width: rect.width, height: rect.height };
+  ctx.setTransform(width / layoutWidth, 0, 0, height / layoutHeight, 0, 0);
+  return { ctx, width: layoutWidth, height: layoutHeight };
 }
 
 function strokeSegments(ctx, segments, toScreen) {
