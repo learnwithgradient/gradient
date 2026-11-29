@@ -188,12 +188,19 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
   const widest = Math.max(...model.sizes);
   const spacing = Math.min(26, 96 / Math.max(1, widest - 1));
   const radius = Math.min(8, spacing * 0.36);
+  // Input squares are a little bigger than the neurons' circles.
+  const inputHalf = radius * 1.2;
   const xOf = (column) => (column * span) / (columns - 1);
   const yOf = (index, count) => (index - (count - 1) / 2) * spacing;
   const pad = 1.5;
-  const nodeExtent = ((widest - 1) / 2) * spacing + radius + pad;
+  const nodeExtent = Math.max(((widest - 1) / 2) * spacing + radius, spacing / 2 + inputHalf) + pad;
   const labelY = nodeExtent + 16;
-  const viewBox = [-radius - pad, -nodeExtent, span + 2 * (radius + pad), nodeExtent + labelY + 3].join(" ");
+  const viewBox = [
+    -inputHalf - pad,
+    -nodeExtent,
+    span + inputHalf + radius + 2 * pad,
+    nodeExtent + labelY + 3,
+  ].join(" ");
 
   const edges = [];
   model.layers.forEach((layer, l) => {
@@ -231,10 +238,10 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
       {[0, 1].map((i) => (
         <rect
           key={`input-${i}`}
-          x={xOf(0) - radius}
-          y={yOf(i, 2) - radius}
-          width={radius * 2}
-          height={radius * 2}
+          x={xOf(0) - inputHalf}
+          y={yOf(i, 2) - inputHalf}
+          width={inputHalf * 2}
+          height={inputHalf * 2}
           rx={2}
           style={{ fill: "var(--surface)", stroke: "var(--line)" }}
           strokeWidth={1.5}
@@ -245,7 +252,7 @@ export function NetworkDiagram({ model, selected, offNeurons, onSelect }) {
           a whole (subscript included) by their ink. */}
       {[0, 1].map((i) => {
         const sub = String(i + 1);
-        const layout = layoutMathLabel({ base: "x", sub }, radius * 1.3);
+        const layout = layoutMathLabel({ base: "x", sub }, inputHalf * 1.3);
         const cx = xOf(0);
         const cy = yOf(i, 2);
         return (
