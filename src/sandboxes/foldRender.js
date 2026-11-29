@@ -174,6 +174,11 @@ const AXIS_INK = "rgba(31, 28, 24, 0.7)";
 const AXIS_WIDTH = 1.2;
 const AXIS_HEAD = 5;
 const AXIS_OFFSET = 0.2; // how far outside the sheet's edge, in sheet units
+// The axes meet at the zero plane's corner between the x₁ edge (front) and the
+// x₂ edge (left), like a 3D plot's origin corner: the height axis stands there.
+const AXIS_CORNER = -1;
+const AXIS_TOP_ABOVE_SHEET = 0.3; // how far the height axis's tip rises past the sheet's highest possible point
+const AXIS_OVERSHOOT = 0.08; // how far the height axis reaches past the sheet's lowest point
 const ZERO_LABEL_GAP = 12; // layout pixels outside the zero plane's corner
 const HEIGHT_LABEL_GAP = 13; // layout pixels above the height axis's tip
 const HEIGHT_LABEL_HALF_WIDTH = 46; // room kept for the widest height label
@@ -614,13 +619,20 @@ export function drawNeuronSurface(
       },
     });
   });
-  // The height axis: a vertical line up through the zero plane at its
-  // back-right corner (where the 0 is), sorted in with the sheet so the sheet
-  // can pass in front of it. The part below zero is drawn under the plane.
+  // The height axis: a vertical line through the zero plane at the corner
+  // where the x₁ and x₂ edges meet (where the 0 is), sorted in with the sheet
+  // so the sheet can pass in front of it. It rises a little past the highest
+  // the sheet can go, so its arrowhead stays clear, and below zero it only
+  // reaches as far as the sheet does right now (just past zero when nothing is
+  // below it), drawn under the plane.
   {
-    const [bx, by] = project(1, 1, -SHEET_MAX_HEIGHT);
-    const [ox, oy, axisDepth] = project(1, 1, 0);
-    const [tx, ty] = project(1, 1, SHEET_MAX_HEIGHT);
+    let lowest = 0;
+    for (let cell = 0; cell < n * n; cell += 1) {
+      lowest = Math.min(lowest, heightOf(valueAt(cell)) * heightScale);
+    }
+    const [bx, by] = project(AXIS_CORNER, AXIS_CORNER, lowest - AXIS_OVERSHOOT);
+    const [ox, oy, axisDepth] = project(AXIS_CORNER, AXIS_CORNER, 0);
+    const [tx, ty] = project(AXIS_CORNER, AXIS_CORNER, SHEET_MAX_HEIGHT + AXIS_TOP_ABOVE_SHEET);
     items.push({
       depth: axisDepth,
       draw(below) {
@@ -766,16 +778,21 @@ export function drawNeuronSurface(
     const [lx, ly] = project(at[0], at[1], 0);
     drawMathLabel(ctx, label, lx, ly);
   };
-  drawAxis({ base: "x", sub: "1" }, [-0.3, -out], [-0.12, -out], [0.3, -out]);
-  drawAxis({ base: "x", sub: "2" }, [-out, -0.3], [-out, -0.12], [-out, 0.3]);
+  // x₁ sits a little past the front edge's middle. x₂'s edge recedes upward
+  // on screen, beside the height axis, so it sits low on its edge, below the
+  // height axis's label.
+  drawAxis({ base: "x", sub: "1" }, [0.12, -out], [0.3, -out], [0.72, -out]);
+  // It also sits further out than x₁, so a raised left edge can't hide it.
+  const outX2 = out + 0.14;
+  drawAxis({ base: "x", sub: "2" }, [-outX2, -0.5], [-outX2, -0.32], [-outX2, 0.1]);
 
   drawSide(false);
 
   // The 0 stays on top: it's something to double-click.
-  // 0 marks the zero plane's height, just outside its back-right corner
-  // (away from the x₁ and x₂ edges, so it isn't read as their origin).
+  // 0 marks the zero plane's height, just outside the corner where the
+  // height axis stands.
   const [ccx, ccy] = project(0, 0, 0);
-  const [zx, zy] = project(1, 1, 0);
+  const [zx, zy] = project(AXIS_CORNER, AXIS_CORNER, 0);
   const zLength = Math.hypot(zx - ccx, zy - ccy) || 1;
   // Kept inside the canvas so it's never cut off.
   const zeroSize = layoutMathLabel({ base: "0" });
@@ -790,7 +807,7 @@ export function drawNeuronSurface(
   // What the height is, above the height axis: z (everything feeding into the
   // neuron, added up) unfolded, fading into ReLU(z) (or the activation's own
   // name) as the sheet folds. The output's height is the network's output.
-  const [topX, topY] = project(1, 1, SHEET_MAX_HEIGHT);
+  const [topX, topY] = project(AXIS_CORNER, AXIS_CORNER, SHEET_MAX_HEIGHT + AXIS_TOP_ABOVE_SHEET);
   const unfolded = isOutput ? [{ text: "output" }] : [{ text: "z", italic: true }];
   const folded = isOutput || activation.isLinear ? null : HEIGHT_LABELS[model.activation];
   const heightLabelX = clampTo(topX, HEIGHT_LABEL_HALF_WIDTH, width);
