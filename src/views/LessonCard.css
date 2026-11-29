@@ -31,13 +31,16 @@
 /* With the plan collapsed, resting the pointer on this invisible strip along
    the card's left edge opens the plan (LessonCard decides when). It runs from
    just below the plan toggle to the card's bottom edge, out to the card's
-   edge in fullscreen too, and stays clear of corner content like the
-   sandbox's network map. */
+   edge in fullscreen too. */
 .lesson-card-edge-zone {
   position: absolute;
   z-index: 100;
-  left: calc(-1 * (var(--info-card-padding-resolved) + var(--info-card-extra-x, 0px)));
-  width: calc(var(--info-card-padding-resolved) + 6px);
+  /* Only right up against the edge: the card's border plus a few pixels
+     inside it, well clear of anything near the edge like the network map. */
+  left: calc(
+    -1 * (var(--info-card-padding-resolved) + var(--info-card-extra-x, 0px) + var(--lesson-card-frame-width))
+  );
+  width: calc(var(--lesson-card-frame-width) + 6px);
   top: calc(
     var(--lesson-card-toggle-edge-gap) + var(--lesson-card-toggle-size) + 8px -
       var(--lesson-card-frame-width) - var(--info-card-padding-resolved) -
