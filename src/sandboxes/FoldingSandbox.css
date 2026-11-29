@@ -209,9 +209,26 @@
   line-height: 1;
   text-transform: uppercase;
   white-space: nowrap;
+  position: relative;
   color: var(--muted);
   cursor: pointer;
-  transition: background-color 140ms ease, color 180ms ease;
+  transition: color 180ms ease;
+}
+
+/* The hover highlight grows and fades in under the label, and shrinks and
+   fades back out, rather than switching on and off. */
+.fold-sandbox-choice::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--surface-alt);
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 200ms ease,
+    transform 260ms cubic-bezier(0.3, 1.45, 0.55, 1);
 }
 
 /* Trim the label to its capital height and baseline so equal padding above
@@ -224,8 +241,12 @@
 }
 
 .fold-sandbox-choice:hover:not(:disabled):not(.is-active) {
-  background: var(--surface-alt);
   color: var(--text);
+}
+
+.fold-sandbox-choice:hover:not(:disabled):not(.is-active)::before {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .fold-sandbox-choice.is-active {
