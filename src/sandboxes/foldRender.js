@@ -187,7 +187,6 @@ export function drawMathLabel(ctx, label, x, y, size = MATH_LABEL_SIZE, halo = n
 const AXIS_INK = "rgba(31, 28, 24, 0.7)";
 const AXIS_WIDTH = 1.2;
 const AXIS_HEAD = 5;
-const AXIS_OFFSET = 0.2; // how far outside the sheet's edge, in sheet units
 // The axes meet at the zero plane's corner between the x₁ edge (front) and the
 // x₂ edge (left), like a 3D plot's origin corner: the height axis stands there.
 const AXIS_CORNER = -1;
@@ -195,6 +194,18 @@ const AXIS_CORNER = -1;
 // starts fading out.
 const HEIGHT_AXIS_FADE = 0.35;
 const LABEL_HALO_WIDTH = 5;
+// The input square's axis labels, in screen pixels (see .fold-sandbox-axis in
+// FoldingSandbox.css), so both views' x₁ and x₂ look and sit the same: the
+// gap from the edge, the gap between label and arrow, and the arrow's box
+// (28 × 10, its line running from 1 to 26 with a head 4.5 back and 3.5 out).
+const EDGE_LABEL_GAP = 9;
+const EDGE_LABEL_ARROW_GAP = 4;
+const EDGE_ARROW_BOX_LENGTH = 28;
+const EDGE_ARROW_BOX_THICKNESS = 10;
+const EDGE_ARROW_INSET = 1;
+const EDGE_ARROW_TIP_INSET = 2;
+const EDGE_ARROW_HEAD = Math.hypot(4.5, 3.5);
+const EDGE_ARROW_HEAD_ANGLE = Math.atan2(3.5, 4.5);
 // "corner" axis style: how far past the zero plane's edges the x₁ and x₂ axes
 // run (in sheet units), and the gap between an arrow's tip and its label.
 const CORNER_AXIS_TIP = 1.2;
@@ -807,26 +818,7 @@ export function drawNeuronSurface(
   ctx.lineWidth = AXIS_WIDTH;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  const out = 1 + AXIS_OFFSET;
   const halo = axisStyle.endsWith("halo") ? colors.paper : null;
-  const drawAxis = (label, at, from, to) => {
-    const [ax, ay] = project(from[0], from[1], 0);
-    const [bx, by] = project(to[0], to[1], 0);
-    const angle = Math.atan2(by - ay, bx - ax);
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(bx, by);
-    [-1, 1].forEach((side) => {
-      ctx.moveTo(bx, by);
-      ctx.lineTo(
-        bx - AXIS_HEAD * Math.cos(angle + side * 0.5),
-        by - AXIS_HEAD * Math.sin(angle + side * 0.5)
-      );
-    });
-    ctx.stroke();
-    const [lx, ly] = project(at[0], at[1], 0);
-    drawMathLabel(ctx, label, lx, ly, MATH_LABEL_SIZE, halo);
-  };
   if (axisStyle.startsWith("corner")) {
     // Like a classic 3D plot: the x₁ and x₂ axes run from the height axis's
     // corner along the zero plane's front and left edges, a little past them,
@@ -862,13 +854,57 @@ export function drawNeuronSurface(
     drawCornerAxis({ base: "x", sub: "1" }, [CORNER_AXIS_TIP, AXIS_CORNER]);
     drawCornerAxis({ base: "x", sub: "2" }, [AXIS_CORNER, CORNER_AXIS_TIP]);
   } else {
-    // x₁ sits a little past the front edge's middle. x₂'s edge recedes upward
-    // on screen, beside the height axis, so it sits low on its edge, below the
-    // height axis's label.
-    drawAxis({ base: "x", sub: "1" }, [0.12, -out], [0.3, -out], [0.72, -out]);
-    // It also sits further out than x₁, so a raised left edge can't hide it.
-    const outX2 = out + 0.14;
-    drawAxis({ base: "x", sub: "2" }, [-outX2, -0.5], [-outX2, -0.32], [-outX2, 0.1]);
+    // Laid out exactly like the input square's labels, on screen: each
+    // label-and-arrow group is centered on its edge's middle, the same
+    // distance outside it, label first and then the same arrow pointing the
+    // way that input grows along the edge. Seen from straight above, the two
+    // views' labels line up one-to-one.
+    const [centerX, centerY] = project(0, 0, 0);
+    const boxWidth = (MATH_GLYPHS.x.width + MATH_GLYPHS[1].width * MATH_SUB_SCALE) * MATH_LABEL_SIZE;
+    const boxHeight = MATH_LABEL_SIZE;
+    const drawEdgeAxis = (label, edgeStart, edgeEnd) => {
+      const [ax, ay] = project(edgeStart[0], edgeStart[1], 0);
+      const [bx, by] = project(edgeEnd[0], edgeEnd[1], 0);
+      const length = Math.hypot(bx - ax, by - ay) || 1;
+      const dx = (bx - ax) / length;
+      const dy = (by - ay) / length;
+      const mx = (ax + bx) / 2;
+      const my = (ay + by) / 2;
+      // Outward: across the edge, away from the square's center.
+      let nx = -dy;
+      let ny = dx;
+      if (nx * (mx - centerX) + ny * (my - centerY) < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const labelAlong = Math.abs(dx) * boxWidth + Math.abs(dy) * boxHeight;
+      const labelAcross = Math.abs(nx) * boxWidth + Math.abs(ny) * boxHeight;
+      const across = EDGE_LABEL_GAP + Math.max(labelAcross, EDGE_ARROW_BOX_THICKNESS) / 2;
+      const groupLength = labelAlong + EDGE_LABEL_ARROW_GAP + EDGE_ARROW_BOX_LENGTH;
+      const gx = mx + nx * across;
+      const gy = my + ny * across;
+      const along = (offset) => [gx + dx * offset, gy + dy * offset];
+      const groupStart = -groupLength / 2;
+      const arrowBox = groupStart + labelAlong + EDGE_LABEL_ARROW_GAP;
+      const [fx, fy] = along(arrowBox + EDGE_ARROW_INSET);
+      const [tx, ty] = along(arrowBox + EDGE_ARROW_BOX_LENGTH - EDGE_ARROW_TIP_INSET);
+      const angle = Math.atan2(dy, dx);
+      ctx.beginPath();
+      ctx.moveTo(fx, fy);
+      ctx.lineTo(tx, ty);
+      [-1, 1].forEach((side) => {
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(
+          tx - EDGE_ARROW_HEAD * Math.cos(angle + side * EDGE_ARROW_HEAD_ANGLE),
+          ty - EDGE_ARROW_HEAD * Math.sin(angle + side * EDGE_ARROW_HEAD_ANGLE)
+        );
+      });
+      ctx.stroke();
+      const [lx, ly] = along(groupStart + labelAlong / 2);
+      drawMathLabel(ctx, label, lx, ly, MATH_LABEL_SIZE, halo);
+    };
+    drawEdgeAxis({ base: "x", sub: "1" }, [-1, -1], [1, -1]);
+    drawEdgeAxis({ base: "x", sub: "2" }, [-1, -1], [-1, 1]);
   }
 
   // The 0 is drawn with the zero plane, so the sheet hides it wherever the
