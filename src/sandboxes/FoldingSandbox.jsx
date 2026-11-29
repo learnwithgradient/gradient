@@ -1097,7 +1097,7 @@ function FoldingSandbox() {
           const instead = activation.isLinear ? "It then" : `Instead of ${activation.label}, it then`;
           return {
             title: "Output",
-            body: `The output neuron adds up what the last layer passes on, the same way the other neurons do. For this network, that's $$z = ${sum},$$ where $h_1$ to $h_{${fanIn}}$ are what Layer ${layer}'s neurons pass on.\n\n${instead} uses sigmoid to squeeze $z$ between 0 and 1, $$\\hat{y} = \\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That's how likely the network thinks the point is {Class 1}. Sigmoid fits because there are two classes. With more, networks use softmax instead, which turns one score per class into chances that add up to 1.\n\n${action}`,
+            body: `The output neuron adds up what the last layer passes on, the same way the other neurons do. For this network, that's $$z = ${sum},$$ where $h_1$ to $h_{${fanIn}}$ are what Layer ${layer}'s neurons pass on.\n\n${instead} uses sigmoid to squeeze $z$ between 0 and 1: $$\\hat{y} = \\sigma(z) = \\frac{1}{1 + e^{-z}}.$$ That's how likely the network thinks the point is {Class 1}. Sigmoid fits because there are two classes. With more, networks use softmax instead, which turns one score per class into chances that add up to 1.\n\n${action}`,
           };
         }
         const inputs =
@@ -1106,8 +1106,8 @@ function FoldingSandbox() {
           ? `$$${sum}.$$`
           : `$$${HEIGHT_LABEL_NAMES[activationId]}(${sum}).$$`;
         const what = activation.isLinear
-          ? "This neuron adds up everything feeding into it, each times its weight, plus a bias. Here's what that looks like,"
-          : `This neuron adds up everything feeding into it, each times its weight, plus a bias, and then passes the total through ${activation.label}. Here's what that looks like,`;
+          ? "This neuron adds up everything feeding into it, each times its weight, plus a bias. Here's what that looks like:"
+          : `This neuron adds up everything feeding into it, each times its weight, plus a bias, and then passes the total through ${activation.label}. Here's what that looks like:`;
         return {
           title: getNeuronLabel({ layer, index }, outputLayer),
           body: `${what} ${formula}${inputs}${offNote}\n\n${action}`,

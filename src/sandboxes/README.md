@@ -64,9 +64,12 @@ with as few moving parts as possible.
   their own colors.
 - One name per view, everywhere: the 3D view is "the sheet" and the 2D view
   is "the grid" (never "the square").
-- No colons or other textbook punctuation in tooltips. Join ideas the way
-  you'd say them out loud ("…is ReLU(z), which is z with everything below
-  zero flattened").
+- Use a colon only where it introduces something, like a displayed equation
+  after a complete sentence ("Here's what that looks like:"). Don't use one
+  to join an explanation onto a sentence; say it the way you'd say it out
+  loud ("…is ReLU(z), which is z with everything below zero flattened").
+  When the equation finishes the sentence ("The formula for sigmoid is …",
+  "that's z = …"), it needs no colon.
 - Where an idea is abstract, add a simple everyday analogy (no activation is
   like stacking ramps; ReLU is like pressing a sheet of paper onto a table).
 - Explain, never coach: don't tell learners what to try ("add layers").
