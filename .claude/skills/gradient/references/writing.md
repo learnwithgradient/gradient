@@ -79,6 +79,12 @@ Each clause leads to the next one, and the cause comes before the effect.
   ask "where did that come from?", answer it in place.
 - **Labels never touch lines.** A number for a line sits just above it, with
   room to spare, and no label overlaps a line, a shape or another label.
+- **Names on top.** In a figure, every shape's name ("gate", "value",
+  "SiLU", "output") sits above it, and a neuron's bias sits under it.
+- **Captions say what happens, in plain words.** The figure already shows
+  the numbers, so a caption explains what's going on qualitatively, the way
+  you'd say it out loud ("the gate is negative this time, so SiLU turns it
+  into almost nothing"), not a list of figures or a recap of the math.
 - Use KaTeX for all math: `$z$` inline, and a displayed equation as
   `$$…$$` on its own centered line, with its closing punctuation inside the
   math.

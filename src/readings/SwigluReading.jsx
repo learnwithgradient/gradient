@@ -41,24 +41,24 @@ import {
 // into view it plays out in order, the way the numbers travel; a click plays
 // it again, and each number explains itself on hover.
 
-const WIRE = { width: 436, height: 224 };
+const WIRE = { width: 448, height: 252 };
 const SQUARE_HALF = 15;
 const NEURON_R = 19;
 const INPUT_NODES = [
-  { x: 44, y: 70, sub: "1" },
-  { x: 44, y: 154, sub: "2" },
+  { x: 44, y: 76, sub: "1" },
+  { x: 44, y: 176, sub: "2" },
 ];
-// Each neuron's name, with its bias in orange beside the neuron, sits on its
-// outer side: above the gate, below the value.
-const GATE = { x: 150, y: 70, weights: [1, 1], bias: -1, side: -1 };
-const VALUE = { x: 150, y: 154, weights: [2, -1], bias: 0, side: 1 };
-const SILU_BOX = { x: 252, y: 70, width: 58, height: 30 };
-const TIMES = { x: 332, y: 112, r: 14 };
-const OUTPUT = { x: 405, y: 112, r: 23 };
+// Every shape's name sits on top of it, and a neuron's bias, in orange,
+// under it.
+const GATE = { x: 160, y: 76, weights: [1, 1], bias: -1 };
+const VALUE = { x: 160, y: 176, weights: [2, -1], bias: 0 };
+const SILU_BOX = { x: 262, y: 76, width: 58, height: 30 };
+const TIMES = { x: 342, y: 126, r: 14 };
+const OUTPUT = { x: 415, y: 126, r: 23 };
 
 // A weight's number sits just above its line, never on it: halfway along a
-// level line, and near the neuron on a slanted one (clear of where the two
-// slanted lines cross), with this much room between the line and the
+// level line, and toward the neuron on a slanted one (clear of where the
+// two slanted lines cross), with this much room between the line and the
 // number's ink.
 const WEIGHT_LABEL_GAP = 4;
 // The number's characters' widths in KaTeX's font, in em (digits are 0.5),
@@ -66,7 +66,7 @@ const WEIGHT_LABEL_GAP = 4;
 const GLYPH_EM = { "−": 0.778, ".": 0.278 };
 
 function aboveLine(line, text, size) {
-  const t = Math.abs(line.y2 - line.y1) < 1 ? 0.5 : 0.8;
+  const t = Math.abs(line.y2 - line.y1) < 1 ? 0.5 : 0.7;
   const length = Math.hypot(line.x2 - line.x1, line.y2 - line.y1) || 1;
   let nx = -(line.y2 - line.y1) / length;
   let ny = (line.x2 - line.x1) / length;
@@ -190,14 +190,14 @@ function ExampleFigure({ inputs, name, children }) {
       };
     }),
   );
-  // A neuron's bias, in words, between the neuron and its name.
+  // A neuron's bias, in words, under it.
   const biasLabel = (neuron, key) => (
     <g data-tip={`bias:${key}`}>
       {shown(
         STEP_MS.weights,
         <InkText
           x={neuron.x}
-          y={neuron.y + neuron.side * (NEURON_R + 11)}
+          y={neuron.y + NEURON_R + 11}
           runs={[{ text: "bias ", body: true }, { text: written(neuron.bias) }]}
           size={11}
           className="reading-ink-bias"
@@ -275,14 +275,14 @@ function ExampleFigure({ inputs, name, children }) {
         <g data-tip="gate">
           <circle cx={GATE.x} cy={GATE.y} r={NEURON_R} className="reading-node" />
           {shown(STEP_MS.sums, <InkText x={GATE.x} y={GATE.y} runs={number(written(gate))} className="reading-ink-number" />)}
-          <InkText x={GATE.x} y={GATE.y - NEURON_R - 26} runs={word("gate")} size={12} className="reading-ink-label" />
+          <InkText x={GATE.x} y={GATE.y - NEURON_R - 11} runs={word("gate")} size={12} className="reading-ink-label" />
         </g>
         {biasLabel(GATE, "gate")}
 
         <g data-tip="value">
           <circle cx={VALUE.x} cy={VALUE.y} r={NEURON_R} className="reading-node" />
           {shown(STEP_MS.sums, <InkText x={VALUE.x} y={VALUE.y} runs={number(written(value))} className="reading-ink-number" />)}
-          <InkText x={VALUE.x} y={VALUE.y + NEURON_R + 26} runs={word("value")} size={12} className="reading-ink-label" />
+          <InkText x={VALUE.x} y={VALUE.y - NEURON_R - 11} runs={word("value")} size={12} className="reading-ink-label" />
         </g>
         {biasLabel(VALUE, "value")}
 
@@ -335,7 +335,7 @@ function ExampleFigure({ inputs, name, children }) {
         <g data-tip="output">
           <circle cx={OUTPUT.x} cy={OUTPUT.y} r={OUTPUT.r} className="reading-node" />
           {shown(STEP_MS.output, <InkText x={OUTPUT.x} y={OUTPUT.y} runs={number(written(out))} className="reading-ink-number" />)}
-          <InkText x={OUTPUT.x} y={OUTPUT.y + OUTPUT.r + 11} runs={word("output")} size={12} className="reading-ink-label" />
+          <InkText x={OUTPUT.x} y={OUTPUT.y - OUTPUT.r - 11} runs={word("output")} size={12} className="reading-ink-label" />
         </g>
       </svg>
       <figcaption>{children}</figcaption>
@@ -514,8 +514,8 @@ function GateMap() {
         </div>
       </div>
       <figcaption>
-        On the left the gate is shut, so only a faint, flipped trace of the value gets through. On the right, the
-        output grows as the gate opens and as the value grows.
+        On the left, the gate is shut, so hardly anything gets through, and what does comes out flipped. On the
+        right, the wider the gate opens and the bigger the value, the bigger the output.
       </figcaption>
     </figure>
   );
@@ -621,9 +621,9 @@ export default function SwigluReading() {
         {String.raw`SwiGLU gives a neuron the same two knobs. One neuron, called the value, works out what to say. A second neuron, called the gate, works out how loudly to say it. The gate's $z$ goes through SiLU, and whatever comes out multiplies the value's $z$. Here's what that looks like:$$\text{output} = \text{SiLU}(z_{\text{gate}}) \times z_{\text{value}}.$$`}
       </P>
       <ExampleFigure inputs={[2, 1]} name="Example 1">
-        Example 1 from below, start to finish. The number above each line is that line&apos;s weight, and each neuron
-        has its bias written in orange beside it. You can hover any number to see how it was worked out, or click
-        to play it again.
+        This is Example 1 from further down. Both inputs go into both neurons. The gate&apos;s total goes through SiLU,
+        and that turns the value&apos;s total up or down. Hover over any number to see where it came from, or click to
+        watch it again.
       </ExampleFigure>
       <P>
         {
@@ -661,8 +661,8 @@ export default function SwigluReading() {
         {String.raw`Now say $x_1 = 0$ and $x_2 = -3$. With the same {weights} and {biases} as before, the value adds up to$$z_{\text{value}} = \htmlClass{tip-weight-positive}{2.0} \times 0 - \htmlClass{tip-weight-negative}{1.0} \times (-3) + \htmlClass{tip-bias}{0.0} = 3,$$the same 3 as before. But the gate adds up to$$z_{\text{gate}} = \htmlClass{tip-weight-positive}{1.0} \times 0 + \htmlClass{tip-weight-positive}{1.0} \times (-3) - \htmlClass{tip-bias}{1.0} = -4.$$For sigmoid of $-4$, the power in the formula becomes $-(-4) = 4$, and $e^{4} \approx 54.6$, so$$\sigma(-4) = \frac{1}{1 + e^{4}} = \frac{1}{1 + 54.6} = \frac{1}{55.6} \approx 0.018,$$and$$\text{SiLU}(-4) = -4 \times 0.018 = -0.072.$$The output is$$-0.072 \times 3 = -0.216 \approx -0.22.$$The value said the same thing both times. This time the gate was nearly shut, so only a faint, flipped trace of it got through.`}
       </P>
       <ExampleFigure inputs={[0, -3]} name="Example 2">
-        Example 2, start to finish. The value still adds up to 3, but the gate adds up to −4, which SiLU turns into
-        −4 × 0.018 = −0.072, so only −0.072 × 3 ≈ −0.22 comes out.
+        The value comes out the same as before, but this time the gate is negative, so SiLU turns it into almost
+        nothing. Multiply the value by almost nothing, and almost nothing comes out.
       </ExampleFigure>
       <P>
         {
