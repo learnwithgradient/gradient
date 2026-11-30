@@ -84,8 +84,9 @@ consistent everywhere, and use as few moving parts as possible.
 - Never show a focus outline on anything, anywhere on the site: not the
   browser's blue-and-white ring and not a ring of our own.
 - Everything comes back where it was left. A lesson card reopens on the
-  entry it was last on, and every reading and problem set at the same
-  scroll, after switching entries, leaving the lesson, or reloading.
+  entry it was last on, every reading and problem set at the same scroll,
+  and every lecture at the second it was left, after switching entries,
+  leaving the lesson, or reloading.
 
 ## Lesson plan sidebar
 

@@ -8,12 +8,15 @@ import BuildSandbox, { BuildSpaceSandbox } from "../sandboxes/BuildSandbox";
 import { createTaskReporter, useTaskProgress } from "../engine/lessonTasks";
 import {
   checklistStorageKey,
+  clearVideoPosition,
   isTrackedEntry,
   loadEntryProgress,
+  loadVideoPosition,
   loadVideoWatch,
   markWatched,
   readingShare,
   readingStorageKey,
+  saveVideoPosition,
   saveVideoWatch,
   videoShare,
 } from "../engine/lessonProgress";
@@ -208,6 +211,16 @@ function YouTubePoster({ videoId }) {
   );
 }
 
+// The embed's start time moved to where the lecture was left (in whole
+// seconds, which is what the player takes).
+function withStartAt(src, at) {
+  if (!at) return src;
+  const seconds = Math.floor(at);
+  return /[?&]start=\d+/.test(src)
+    ? src.replace(/([?&]start=)\d+/, `$1${seconds}`)
+    : `${src}${src.includes("?") ? "&" : "?"}start=${seconds}`;
+}
+
 // enablejsapi lets the embedded player post its state (playing, ended, ...) to this page.
 function withYouTubeJsApi(src) {
   if (src.includes("enablejsapi=")) return src;
@@ -271,8 +284,10 @@ function useYouTubeEnded(frameRef, entryKey, onEnded, onInfo) {
   }, [frameRef, entryKey]);
 }
 
-// How often what's been watched of a lecture is saved while it plays.
+// How often what's been watched of a lecture is saved while it plays, and
+// how often where it's at.
 const VIDEO_SAVE_EVERY_MS = 3000;
+const VIDEO_POSITION_SAVE_EVERY_MS = 1000;
 
 function LessonContent({
   entry,
@@ -303,6 +318,33 @@ function LessonContent({
   const rateRef = useRef(1);
   const isPlayingRef = useRef(false);
   const lastSaveRef = useRef(0);
+  // Where the lecture was left: it opens there (read once, as it opens), and
+  // where it is now is saved as it plays or is moved, and when it closes.
+  const resumeAtRef = useRef(undefined);
+  if (resumeAtRef.current === undefined) resumeAtRef.current = isLectureVideo ? loadVideoPosition(entry) : null;
+  const positionRef = useRef(null);
+  const lastPositionSaveRef = useRef(0);
+  const savePosition = () => {
+    if (isLectureVideo && positionRef.current !== null) {
+      saveVideoPosition(entry, positionRef.current, watchRef.current?.duration);
+    }
+  };
+  const savePositionRef = useRef(savePosition);
+  savePositionRef.current = savePosition;
+  useEffect(() => {
+    if (!isLectureVideo) return undefined;
+    const handlePageHide = () => savePositionRef.current();
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      window.removeEventListener("pagehide", handlePageHide);
+      savePositionRef.current();
+    };
+  }, [isLectureVideo, entry?.id]);
+  const handleLectureEnded = () => {
+    positionRef.current = null;
+    clearVideoPosition(entry);
+    onVideoEnded?.();
+  };
   useEffect(() => {
     watchRef.current = isLectureVideo ? loadVideoWatch(entry) : null;
     lastTimeRef.current = null;
@@ -323,6 +365,14 @@ function LessonContent({
       watch.seconds = seconds;
     }
     if (typeof info.playbackRate === "number" && info.playbackRate > 0) rateRef.current = info.playbackRate;
+    if (typeof info.currentTime === "number" && info.currentTime > 0) {
+      positionRef.current = info.currentTime;
+      const wall = performance.now();
+      if (wall - lastPositionSaveRef.current > VIDEO_POSITION_SAVE_EVERY_MS) {
+        lastPositionSaveRef.current = wall;
+        savePosition();
+      }
+    }
     if (typeof info.playerState === "number") {
       isPlayingRef.current = info.playerState === YOUTUBE_STATE_PLAYING;
       if (!isPlayingRef.current) lastTimeRef.current = null;
@@ -346,7 +396,7 @@ function LessonContent({
   useYouTubeEnded(
     lectureFrameRef,
     isLectureVideo ? `${entry.id}-${entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC}` : null,
-    onVideoEnded,
+    handleLectureEnded,
     handleVideoInfo
   );
 
@@ -466,7 +516,7 @@ function LessonContent({
           key={`${entry.id}-${entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC}`}
           ref={lectureFrameRef}
           className="lesson-card-player"
-          src={withYouTubeJsApi(entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC)}
+          src={withYouTubeJsApi(withStartAt(entry.embedSrc ?? PLACEHOLDER_VIDEO_BASE_SRC, resumeAtRef.current))}
           title={`${selectedVideoTitle} lesson video`}
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
           allowFullScreen

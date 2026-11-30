@@ -139,7 +139,11 @@ its scroll (`gradient.scroll.<entry id>`, `src/engine/rememberedScroll.js`):
 the site's own pages are put back before their first paint (and again
 once fonts load, unless the learner has scrolled), and another site's page
 reports where it's scrolled and is sent back there once it has loaded,
-held there while its images and math settle. Going Back in the browser
+held there while its images and math settle. A lecture opens at the
+second it was left (`gradient.videoAt.<entry id>`, saved each second as it
+plays or is moved, and when it closes; the embed's `start` is set to it),
+unless it was watched to the end or left in its last 5 seconds, when it
+starts over. Going Back in the browser
 shows the earlier card exactly as it was, since it's still in the deck.
 
 **Lesson plan (left).**

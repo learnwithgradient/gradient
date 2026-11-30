@@ -18,6 +18,7 @@ export const checklistStorageKey = (lesson, entry) =>
 export const readingStorageKey = (entry) => `gradient.reading.${entry.id}`;
 export const problemSetStorageKey = (entry) => `gradient.problems.${entry.id}`;
 const videoStorageKey = (entry) => `gradient.video.${entry.id}`;
+const videoPositionKey = (entry) => `gradient.videoAt.${entry.id}`;
 
 export function isTrackedEntry(entry) {
   if (entry?.kind === "video" || entry?.kind === "reading") return true;
@@ -78,6 +79,37 @@ export function saveVideoWatch(entry, watch) {
 export function markWatched(watch, from, to) {
   for (let k = Math.max(0, Math.floor(from)); k <= Math.floor(to) && k < watch.seconds.length; k += 1) {
     watch.seconds[k] = 1;
+  }
+}
+
+// Where a lecture was left, in seconds, so it picks up there again. A lecture
+// left within a few seconds of the end of its part (or watched to the end)
+// starts over instead, and one left at its start just starts there.
+const RESUME_END_MARGIN_S = 5;
+
+export function loadVideoPosition(entry) {
+  try {
+    const saved = JSON.parse(readStorage(videoPositionKey(entry)) ?? "null");
+    const at = Number(saved?.at);
+    const end = entry?.end ?? (Number(saved?.duration) || 0);
+    if (!Number.isFinite(at) || at < (entry?.start ?? 0) + 1) return null;
+    if (end && at >= end - RESUME_END_MARGIN_S) return null;
+    return at;
+  } catch {
+    return null;
+  }
+}
+
+export function saveVideoPosition(entry, at, duration) {
+  if (!Number.isFinite(at)) return;
+  writeStorage(videoPositionKey(entry), JSON.stringify({ at: Math.round(at * 10) / 10, duration: duration || 0 }));
+}
+
+export function clearVideoPosition(entry) {
+  try {
+    window.localStorage.removeItem(videoPositionKey(entry));
+  } catch {
+    // Without storage there's nothing to clear.
   }
 }
 
