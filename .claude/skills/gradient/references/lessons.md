@@ -64,8 +64,10 @@
   part has been read; a bar along the card's bottom edge shows the
   furthest point (remembered per reading). Check the page's anchors before
   using them. Readings go right before what they prepare for, or right
-  after the hands-on they explain (Reading 3, on universal approximation,
-  follows building bumps by hand).
+  after the hands-on they explain (Reading 4, on universal approximation,
+  follows building bumps by hand). Activation Functions opens with one
+  written for the site (Reading 1), before any lecture, on what the topic
+  is, why it matters and where it shows up.
 - When nothing out there fits a beginner, write the reading for the site:
   `article(id, label, title)` in `lessonContent.js`, a component in
   `src/readings/` registered in `ARTICLES` (`src/readings/index.js`), styled

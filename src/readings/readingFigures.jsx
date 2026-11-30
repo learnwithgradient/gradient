@@ -11,8 +11,10 @@ import { renderTipText } from "../sandboxes/sandboxUI";
 
 const KATEX_OPTIONS = { throwOnError: false, trust: (context) => context.command === "\\htmlClass" };
 
-export function Tex({ tex }) {
-  return <span dangerouslySetInnerHTML={{ __html: katex.renderToString(tex, KATEX_OPTIONS) }} />;
+export function Tex({ tex, display = false }) {
+  return (
+    <span dangerouslySetInnerHTML={{ __html: katex.renderToString(tex, { ...KATEX_OPTIONS, displayMode: display }) }} />
+  );
 }
 
 // A paragraph in the tooltips' markup: $…$ and $$…$$ for math, and
@@ -132,7 +134,7 @@ export function written(value) {
   let text;
   if (Math.abs(rounded - Math.round(rounded)) < 1e-9) text = String(Math.abs(Math.round(rounded)));
   else if (Math.abs(value) < 0.1) text = Math.abs(value).toFixed(3);
-  else text = Math.abs(rounded).toFixed(2);
+  else text = Math.abs(rounded).toFixed(2).replace(/(\.\d)0$/, "$1");
   return value < 0 && text !== "0" ? `−${text}` : text;
 }
 
@@ -152,6 +154,36 @@ export function sumTex(neuron, inputs) {
   const terms = neuron.weights.map((w, i) => `${i === 0 ? (w < 0 ? "-" : "") : w < 0 ? " - " : " + "}${weightTex(w)} \\times ${factor(inputs[i])}`);
   return `${terms.join("")} ${neuron.bias < 0 ? "-" : "+"} ${biasTex(neuron.bias)} = ${tex(sumOf(neuron, inputs))}`;
 }
+
+// A weight's number sits just above its line, never on it: halfway along a
+// level line, and toward the neuron on a slanted one (clear of where the
+// two slanted lines cross), with this much room between the line and the
+// number's ink.
+const WEIGHT_LABEL_GAP = 4;
+// The number's characters' widths in KaTeX's font, in em (digits are 0.5),
+// to keep its box clear of the line.
+const GLYPH_EM = { "−": 0.778, ".": 0.278 };
+
+export function aboveLine(line, text, size, along = null) {
+  const t = along ?? (Math.abs(line.y2 - line.y1) < 1 ? 0.5 : 0.7);
+  const length = Math.hypot(line.x2 - line.x1, line.y2 - line.y1) || 1;
+  let nx = -(line.y2 - line.y1) / length;
+  let ny = (line.x2 - line.x1) / length;
+  if (ny > 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const halfWidth = ([...text].reduce((total, ch) => total + (GLYPH_EM[ch] ?? 0.5), 0) * size) / 2;
+  const halfHeight = 0.34 * size;
+  const reach = Math.abs(nx) * halfWidth + Math.abs(ny) * halfHeight + WEIGHT_LABEL_GAP;
+  return {
+    x: line.x1 + (line.x2 - line.x1) * t + nx * reach,
+    y: line.y1 + (line.y2 - line.y1) * t + ny * reach,
+  };
+}
+
+// A weight written with its sign and one decimal, like "−1.0".
+export const signedText = (w) => (w < 0 ? `−${Math.abs(w).toFixed(1)}` : w.toFixed(1));
 
 // A figure that plays out the first time it's mostly in view, and again on a
 // click: everything fades back out first, then it plays from the start.

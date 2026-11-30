@@ -10,6 +10,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { Tooltip, renderTipText, toCanvasLayoutPoint, useSandboxTooltip } from "../sandboxes/sandboxUI";
 import {
   InkText,
+  aboveLine,
+  signedText,
   P,
   Tex,
   Times,
@@ -41,7 +43,8 @@ import {
 // into view it plays out in order, the way the numbers travel; a click plays
 // it again, and each number explains itself on hover.
 
-const WIRE = { width: 448, height: 252 };
+// Framed on what's drawn: from the inputs' left edge to the output's right.
+const WIRE = { minX: 20, width: 428, height: 252 };
 const SQUARE_HALF = 15;
 const NEURON_R = 19;
 const INPUT_NODES = [
@@ -55,33 +58,6 @@ const VALUE = { x: 160, y: 176, weights: [2, -1], bias: 0 };
 const SILU_BOX = { x: 262, y: 76, width: 58, height: 30 };
 const TIMES = { x: 342, y: 126, r: 14 };
 const OUTPUT = { x: 415, y: 126, r: 23 };
-
-// A weight's number sits just above its line, never on it: halfway along a
-// level line, and toward the neuron on a slanted one (clear of where the
-// two slanted lines cross), with this much room between the line and the
-// number's ink.
-const WEIGHT_LABEL_GAP = 4;
-// The number's characters' widths in KaTeX's font, in em (digits are 0.5),
-// to keep its box clear of the line.
-const GLYPH_EM = { "−": 0.778, ".": 0.278 };
-
-function aboveLine(line, text, size) {
-  const t = Math.abs(line.y2 - line.y1) < 1 ? 0.5 : 0.7;
-  const length = Math.hypot(line.x2 - line.x1, line.y2 - line.y1) || 1;
-  let nx = -(line.y2 - line.y1) / length;
-  let ny = (line.x2 - line.x1) / length;
-  if (ny > 0) {
-    nx = -nx;
-    ny = -ny;
-  }
-  const halfWidth = ([...text].reduce((total, ch) => total + (GLYPH_EM[ch] ?? 0.5), 0) * size) / 2;
-  const halfHeight = 0.34 * size;
-  const reach = Math.abs(nx) * halfWidth + Math.abs(ny) * halfHeight + WEIGHT_LABEL_GAP;
-  return {
-    x: line.x1 + (line.x2 - line.x1) * t + nx * reach,
-    y: line.y1 + (line.y2 - line.y1) * t + ny * reach,
-  };
-}
 
 // When each step shows, in ms after it starts playing.
 const STEP_MS = { inputs: 0, weights: 250, sums: 700, toSilu: 950, silu: 1250, toTimes: 1450, toOutput: 1900, output: 2200 };
@@ -99,7 +75,6 @@ function gateMeaning(open) {
   return "That's close to 0, so the gate is nearly shut, and since it's a little below 0, what gets through comes out flipped.";
 }
 
-const signedText = (w) => (w < 0 ? `−${Math.abs(w).toFixed(1)}` : w.toFixed(1));
 
 function ExampleFigure({ inputs, name, children }) {
   const gate = sumOf(GATE, inputs);
@@ -213,7 +188,7 @@ function ExampleFigure({ inputs, name, children }) {
         className="reading-wiring"
         width={WIRE.width}
         height={WIRE.height}
-        viewBox={`0 0 ${WIRE.width} ${WIRE.height}`}
+        viewBox={`${WIRE.minX} 0 ${WIRE.width} ${WIRE.height}`}
         role="img"
         aria-label={`${name} flowing through SwiGLU: inputs ${written(inputs[0])} and ${written(inputs[1])}, the gate's sum ${written(gate)} and the value's sum ${written(value)}, SiLU of the gate ${written(gate)} times ${written(squash)}, which is ${written(open)}, and the output ${written(open)} times ${written(value)}, which is ${written(out)}`}
         data-fullscreen-ignore=""
@@ -263,8 +238,8 @@ function ExampleFigure({ inputs, name, children }) {
               <InkText x={input.x} y={input.y} runs={number(written(inputs[i]))} className="reading-ink-number" />,
             )}
             <InkText
-              x={input.x - SQUARE_HALF - 14}
-              y={input.y}
+              x={input.x}
+              y={input.y - SQUARE_HALF - 11}
               runs={[{ text: "x", italic: true }, { text: input.sub, sub: true }]}
               size={15}
               className="reading-ink-label"
@@ -514,8 +489,8 @@ function GateMap() {
         </div>
       </div>
       <figcaption>
-        On the left, the gate is shut, so hardly anything gets through, and what does comes out flipped. On the
-        right, the wider the gate opens and the bigger the value, the bigger the output.
+        On the left, the gate is shut, so only a small amount of the value gets through, and it comes out with its
+        sign flipped. On the right, the wider the gate opens and the bigger the value, the bigger the output.
       </figcaption>
     </figure>
   );
@@ -627,7 +602,7 @@ export default function SwigluReading() {
       </ExampleFigure>
       <P>
         {
-          "Because the gate goes through SiLU, it behaves like a volume knob. When the gate's $z$ is large, SiLU barely changes it, so the knob is turned up, and it can even make the value bigger than it was. When the gate's $z$ is zero or below, SiLU gives zero or a little less, so the knob is turned down and almost nothing gets through, whatever the value says. What does slip through is faint and flipped, since SiLU dips just below zero there."
+          "Because the gate goes through SiLU, it behaves like a volume knob. When the gate's $z$ is large, SiLU barely changes it, so the knob is turned up, and it can even make the value bigger than it was. When the gate's $z$ is zero or below, SiLU gives zero or a little less, so the knob is turned down and only a small amount gets through, whatever the value says. That small amount comes out with its sign flipped, since SiLU dips just below zero there."
         }
       </P>
 
@@ -658,11 +633,11 @@ export default function SwigluReading() {
 
       <h3>Example 2, the gate is nearly shut</h3>
       <P>
-        {String.raw`Now say $x_1 = 0$ and $x_2 = -3$. With the same {weights} and {biases} as before, the value adds up to$$z_{\text{value}} = \htmlClass{tip-weight-positive}{2.0} \times 0 - \htmlClass{tip-weight-negative}{1.0} \times (-3) + \htmlClass{tip-bias}{0.0} = 3,$$the same 3 as before. But the gate adds up to$$z_{\text{gate}} = \htmlClass{tip-weight-positive}{1.0} \times 0 + \htmlClass{tip-weight-positive}{1.0} \times (-3) - \htmlClass{tip-bias}{1.0} = -4.$$For sigmoid of $-4$, the power in the formula becomes $-(-4) = 4$, and $e^{4} \approx 54.6$, so$$\sigma(-4) = \frac{1}{1 + e^{4}} = \frac{1}{1 + 54.6} = \frac{1}{55.6} \approx 0.018,$$and$$\text{SiLU}(-4) = -4 \times 0.018 = -0.072.$$The output is$$-0.072 \times 3 = -0.216 \approx -0.22.$$The value said the same thing both times. This time the gate was nearly shut, so only a faint, flipped trace of it got through.`}
+        {String.raw`Now say $x_1 = 0$ and $x_2 = -3$. With the same {weights} and {biases} as before, the value adds up to$$z_{\text{value}} = \htmlClass{tip-weight-positive}{2.0} \times 0 - \htmlClass{tip-weight-negative}{1.0} \times (-3) + \htmlClass{tip-bias}{0.0} = 3,$$the same 3 as before. But the gate adds up to$$z_{\text{gate}} = \htmlClass{tip-weight-positive}{1.0} \times 0 + \htmlClass{tip-weight-positive}{1.0} \times (-3) - \htmlClass{tip-bias}{1.0} = -4.$$For sigmoid of $-4$, the power in the formula becomes $-(-4) = 4$, and $e^{4} \approx 54.6$, so$$\sigma(-4) = \frac{1}{1 + e^{4}} = \frac{1}{1 + 54.6} = \frac{1}{55.6} \approx 0.018,$$and$$\text{SiLU}(-4) = -4 \times 0.018 = -0.072.$$The output is$$-0.072 \times 3 = -0.216 \approx -0.22.$$The value said the same thing both times. This time the gate was nearly shut, so only a small amount of it got through, with its sign flipped.`}
       </P>
       <ExampleFigure inputs={[0, -3]} name="Example 2">
-        The value comes out the same as before, but this time the gate is negative, so SiLU turns it into almost
-        nothing. Multiply the value by almost nothing, and almost nothing comes out.
+        The value comes out the same as before, but this time the gate is negative, so SiLU turns it into a small
+        negative number. Multiplying the value by that gives a small negative output.
       </ExampleFigure>
       <P>
         {

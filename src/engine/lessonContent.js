@@ -36,12 +36,15 @@ function reading(id, label, title, page, { from = null, to = null } = {}) {
 const LESSON_CONTENT = {
   "machine-learning/neural-networks/activation-functions": [
     { id: "intro", kind: "intro", label: "Intro" },
+    // Written for the site: what an activation function is, why a network
+    // needs one, where they sit in a model, and why the choice matters.
+    article("activation-basics", "Reading 1", "What's an activation function, and why every network needs one"),
     // Art of the Problem, "How Neural Networks Learn Concepts".
     youtubeLecture("e5xKayCBOeU", "Lecture 1"),
     // Required readings. Stanford CS231n's notes, at the activation functions.
     reading(
       "cs231n-activations",
-      "Reading 1",
+      "Reading 2",
       "CS231n, Neural Networks Part 1: Commonly used activation functions",
       "https://cs231n.github.io/neural-networks-1/",
       { from: "commonly-used-activation-functions", to: "neural-network-architectures" }
@@ -51,7 +54,7 @@ const LESSON_CONTENT = {
     // manifold hypothesis, where it moves past this lesson.
     reading(
       "olah-manifolds",
-      "Reading 2",
+      "Reading 3",
       "Chris Olah, Neural Networks, Manifolds, and Topology",
       "https://colah.github.io/posts/2014-03-NN-Manifolds-Topology/",
       { from: "h1", to: "the-manifold-hypothesis" }
@@ -86,7 +89,7 @@ const LESSON_CONTENT = {
     // curve, and why depth helps.
     reading(
       "mit-universal-approximation",
-      "Reading 3",
+      "Reading 4",
       "MIT, Foundations of Computer Vision: Universal approximation",
       "https://visionbook.mit.edu/neural_nets.html",
       { from: "sec-neural_nets-universal_approximation", to: "deep-learning-learning-with-neural-nets" },
@@ -109,7 +112,7 @@ const LESSON_CONTENT = {
     },
     // Written for the site: the gated activation inside today's language
     // models, building on SiLU, slopes and the folding sheets.
-    article("swiglu", "Reading 4", "SwiGLU, the activation inside today's language models"),
+    article("swiglu", "Reading 5", "SwiGLU, the activation inside today's language models"),
   ],
 };
 

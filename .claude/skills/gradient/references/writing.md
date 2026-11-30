@@ -84,7 +84,14 @@ Each clause leads to the next one, and the cause comes before the effect.
 - **Captions say what happens, in plain words.** The figure already shows
   the numbers, so a caption explains what's going on qualitatively, the way
   you'd say it out loud ("the gate is negative this time, so SiLU turns it
-  into almost nothing"), not a list of figures or a recap of the math.
+  into a small negative number"), not a list of figures or a recap of the
+  math.
+- **Use the right term.** Plain words are good, but not when they blur
+  what a thing is: sigmoid gives a probability between 0 and 1, not a
+  "chance"; softmax gives probabilities that add up to 1.
+- **Qualitative, but specific.** Say what a thing actually is, "a small
+  negative number", "0", "a little less than the value", never a vague
+  "almost nothing" or "hardly anything".
 - Use KaTeX for all math: `$z$` inline, and a displayed equation as
   `$$…$$` on its own centered line, with its closing punctuation inside the
   math.

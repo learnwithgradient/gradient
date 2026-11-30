@@ -322,3 +322,102 @@
   text-transform: uppercase;
   fill: var(--muted);
 }
+
+/* Small curves inside neurons: what each one does to its total. */
+.reading-glyph {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Where activations sit in a model: every connection, faint. */
+.reading-model-edge {
+  stroke: rgba(31, 28, 24, 0.28);
+  stroke-width: 1;
+}
+
+.reading-axis-arrow {
+  fill: none;
+  stroke: rgba(31, 28, 24, 0.7);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The tiny network and its graph, the calculation at the dot under it, and
+   the switch between no activation and ReLU. */
+.reading-tiny {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+}
+
+.reading-tiny-graph {
+  cursor: ew-resize;
+}
+
+.reading-tiny-hit {
+  fill: transparent;
+}
+
+.reading-tiny-readout {
+  margin-top: 12px;
+  min-height: 1.6em;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.reading-tiny-choice {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+/* The common activations, side by side on one scale. */
+.reading-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px 14px;
+  margin: 1.4rem 0 1.8rem;
+}
+
+.reading-gallery-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+.reading-gallery-card svg {
+  display: block;
+  overflow: visible;
+}
+
+.reading-gallery-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.reading-gallery-frame {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.reading-gallery-formula {
+  display: flex;
+  align-items: center;
+  min-height: 2.3em;
+  font-size: 0.88rem;
+}
+
+.reading-gallery-text {
+  font-size: 0.74rem;
+  line-height: 1.42;
+  color: var(--muted);
+}
