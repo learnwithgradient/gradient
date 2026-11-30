@@ -30,6 +30,15 @@ consistent everywhere, and use as few moving parts as possible.
   exception is a passing note (a task or module done): it's only up for a
   moment, so it's drawn over everything, the rope included.
 
+## Graphs
+
+- Nothing plotted leaks past a graph's frame: curves, guide lines and
+  shading are clipped to the inside of it.
+- A dot you drag (or any marker on a graph) is drawn on top of everything,
+  the frame included, and never pokes past the frame: what's drawn reaches a
+  little beyond the range the dot can move through, so even at its limits
+  the dot sits fully inside with a few pixels to spare.
+
 ## Text
 
 - Never use the middle dot ("·") anywhere on the site. Separate with a comma

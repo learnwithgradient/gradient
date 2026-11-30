@@ -254,8 +254,11 @@ const H1 = { x: 126, y: 70, r: 19, weights: [1], bias: 1, name: "1" };
 const H2 = { x: 126, y: 180, r: 19, weights: [1], bias: -1, name: "2" };
 const TINY_Y = { x: 216, y: 125, r: 19, weights: [1, -2], bias: 0 };
 const GRAPH = { x: 276, y: 35, size: 180 };
-const X_RANGE = [-3, 3];
-const Y_RANGE = [-1, 6];
+// What's drawn reaches a little past where the dot can go, so the dot always
+// sits fully inside the frame.
+const X_RANGE = [-3.4, 3.4];
+const X_LIMIT = 3;
+const Y_RANGE = [-1, 6.6];
 const X_STEP = 0.5;
 const MORPH_MS = 600;
 
@@ -309,7 +312,7 @@ function TinyNetFigure() {
     const move = () => {
       const [px] = toCanvasLayoutPoint(wrap, pointer[0], pointer[1]);
       const raw = X_RANGE[0] + ((px + TINY.minX - GRAPH.x) / GRAPH.size) * (X_RANGE[1] - X_RANGE[0]);
-      setX(clamp(Math.round(raw / X_STEP) * X_STEP, X_RANGE[0], X_RANGE[1]));
+      setX(clamp(Math.round(raw / X_STEP) * X_STEP, -X_LIMIT, X_LIMIT));
     };
     move();
     let frameId = requestAnimationFrame(function follow() {
@@ -461,10 +464,13 @@ function TinyNetFigure() {
             <rect x={GRAPH.x} y={GRAPH.y} width={GRAPH.size} height={GRAPH.size} className="reading-tiny-hit" />
             <line x1={GRAPH.x} x2={GRAPH.x + GRAPH.size} y1={gy(0)} y2={gy(0)} className="fold-build-zero" />
             <line x1={gx(0)} x2={gx(0)} y1={GRAPH.y} y2={GRAPH.y + GRAPH.size} className="fold-build-grid" />
-            <path d={curve} className="reading-curve" clipPath="url(#reading-tiny-clip)" />
-            <line x1={gx(x)} x2={gx(x)} y1={gy(0)} y2={gy(now.y)} className="fold-slope-stem" />
-            <circle cx={gx(x)} cy={gy(now.y)} r={5.5} className="reading-dot" />
+            {/* Everything plotted stays inside the frame; the dot goes on top. */}
+            <g clipPath="url(#reading-tiny-clip)">
+              <path d={curve} className="reading-curve" />
+              <line x1={gx(x)} x2={gx(x)} y1={gy(0)} y2={gy(now.y)} className="fold-slope-stem" />
+            </g>
             <rect x={GRAPH.x + 1} y={GRAPH.y + 1} width={GRAPH.size - 2} height={GRAPH.size - 2} className="fold-build-frame" />
+            <circle cx={gx(x)} cy={gy(now.y)} r={5.5} className="reading-dot" />
           </g>
           <defs>
             <clipPath id="reading-tiny-clip">

@@ -17,8 +17,10 @@ import { ACTIVATION_SHORT_LABELS, HEIGHT_LABEL_NAMES, LINE_ACTIVATION_TIPS } fro
 const SANDBOX_WIDTH = 740;
 const SANDBOX_HEIGHT = 540;
 const GRAPH = 220;
-// z runs from −Z to Z.
+// z runs from −Z to Z. The dot stops short of the edges by its radius and a
+// little more, so it always sits fully inside the frame.
 const Z = 5;
+const Z_DOT = Z - (10 * 2 * Z) / GRAPH;
 const SAMPLES = 241;
 const ZS = Array.from({ length: SAMPLES }, (_, k) => -Z + (k / (SAMPLES - 1)) * 2 * Z);
 const GRID = [-4, -2, 0, 2, 4];
@@ -136,7 +138,7 @@ function SlopeSandbox({ onTaskState }) {
     hideTip();
     const place = (e) => {
       const [x] = toCanvasLayoutPoint(svg.parentElement, e.clientX, e.clientY);
-      setZ(clamp(fromX(x), -Z, Z));
+      setZ(clamp(fromX(x), -Z_DOT, Z_DOT));
     };
     place(event);
     const up = () => {
@@ -203,7 +205,7 @@ function SlopeSandbox({ onTaskState }) {
   const valueRange = shape.range;
   const tangentReach = 1.1;
   const dotRadius = 5.5;
-  const dotY = (v, range) => clamp(toY(v, range), dotRadius + 1, GRAPH - dotRadius - 1);
+  const dotY = (v, range) => clamp(toY(v, range), dotRadius + 4, GRAPH - dotRadius - 4);
   const level = (v, range, tex, tipId) => (
     <span
       key={tex}
@@ -219,7 +221,7 @@ function SlopeSandbox({ onTaskState }) {
   // One graph: its frame, grid, flat zones and zero line, the curve and
   // whatever sits on it (all clipped to the frame), with its height label,
   // its levels and its z label around it.
-  const graph = ({ kind, range, heightTex, heightTip, levels, children }) => (
+  const graph = ({ kind, range, heightTex, heightTip, levels, children, onTop }) => (
     <div className={`fold-slope-graph is-${kind}`}>
       <span className="fold-build-label is-height" data-tip={heightTip} aria-hidden="true">
         <Tex tex={heightTex} />
@@ -257,6 +259,7 @@ function SlopeSandbox({ onTaskState }) {
           {children}
         </g>
         <rect x={1} y={1} width={GRAPH - 2} height={GRAPH - 2} className="fold-build-frame" />
+        {onTop}
       </svg>
       <span className="fold-sandbox-axis is-x1" aria-hidden="true" data-tip="input">
         <span className="fold-math">
@@ -295,9 +298,9 @@ function SlopeSandbox({ onTaskState }) {
                   className="fold-slope-tangent"
                   style={{ stroke: signColor(slope) }}
                 />
-                <circle cx={toX(z)} cy={dotY(value, valueRange)} r={dotRadius} className="fold-slope-dot" />
               </>
             ),
+            onTop: <circle cx={toX(z)} cy={dotY(value, valueRange)} r={dotRadius} className="fold-slope-dot" />,
           })}
 
           {/* The effect: how steep it is at each z. */}
@@ -312,12 +315,12 @@ function SlopeSandbox({ onTaskState }) {
                 <line x1={0} x2={GRAPH} y1={toY(1, SLOPE_RANGE)} y2={toY(1, SLOPE_RANGE)} className="fold-slope-one" />
                 <path d={pathOf(shape.g, SLOPE_RANGE)} className="fold-slope-curve is-slope" />
                 <line x1={toX(z)} x2={toX(z)} y1={toY(0, SLOPE_RANGE)} y2={dotY(slope, SLOPE_RANGE)} className="fold-slope-stem" />
-                <circle cx={toX(z)} cy={dotY(slope, SLOPE_RANGE)} r={dotRadius} className="fold-slope-dot" />
                 <text x={readoutX} y={readoutY} className="fold-slope-readout" style={{ fill: signColor(slope) }}>
                   {fmt(slope)}
                 </text>
               </>
             ),
+            onTop: <circle cx={toX(z)} cy={dotY(slope, SLOPE_RANGE)} r={dotRadius} className="fold-slope-dot" />,
           })}
         </div>
 

@@ -327,9 +327,13 @@ function ExampleFigure({ inputs, name, children }) {
 
 const MAP = 240;
 const STRIP = 90;
-const GATE_RANGE = [-5, 5];
-const VALUE_RANGE = [-4, 4];
-const STRIP_RANGE = [-0.6, 5.2];
+// What's drawn reaches a little past where the dot can go, so the dot always
+// sits fully inside the frame.
+const GATE_RANGE = [-5.5, 5.5];
+const VALUE_RANGE = [-4.5, 4.5];
+const GATE_LIMIT = 5;
+const VALUE_LIMIT = 4;
+const STRIP_RANGE = [-1, 5.8];
 const MAP_RESOLUTION = 4;
 
 const gateToX = (g) => ((g - GATE_RANGE[0]) / (GATE_RANGE[1] - GATE_RANGE[0])) * MAP;
@@ -398,8 +402,8 @@ function GateMap() {
     let pointer = [event.clientX, event.clientY];
     const move = () => {
       const [x, y] = toCanvasLayoutPoint(target, pointer[0], pointer[1]);
-      const gate = clamp(xToGate(x), GATE_RANGE[0], GATE_RANGE[1]);
-      const value = clamp(yToValue(y), VALUE_RANGE[0], VALUE_RANGE[1]);
+      const gate = clamp(xToGate(x), -GATE_LIMIT, GATE_LIMIT);
+      const value = clamp(yToValue(y), -VALUE_LIMIT, VALUE_LIMIT);
       setPoint((current) =>
         current.gate === gate && (!onMap || current.value === value)
           ? current
@@ -449,11 +453,19 @@ function GateMap() {
             <Tex tex="0" />
           </span>
           <svg width={MAP} height={STRIP} viewBox={`0 0 ${MAP} ${STRIP}`} role="img" aria-label="SiLU of the gate">
-            <line x1={0} x2={MAP} y1={stripY(0)} y2={stripY(0)} className="fold-build-zero" />
-            <path d={SILU_PATH} className="reading-curve" />
-            <line x1={dotX} x2={dotX} y1={stripY(0)} y2={stripY(open)} className="fold-slope-stem" />
-            <circle cx={dotX} cy={stripY(open)} r={5.5} className="reading-dot" />
+            <defs>
+              <clipPath id="reading-strip-clip">
+                <rect x={1} y={1} width={MAP - 2} height={STRIP - 2} />
+              </clipPath>
+            </defs>
+            {/* Everything plotted stays inside the frame; the dot goes on top. */}
+            <g clipPath="url(#reading-strip-clip)">
+              <line x1={0} x2={MAP} y1={stripY(0)} y2={stripY(0)} className="fold-build-zero" />
+              <path d={SILU_PATH} className="reading-curve" />
+              <line x1={dotX} x2={dotX} y1={stripY(0)} y2={stripY(open)} className="fold-slope-stem" />
+            </g>
             <rect x={1} y={1} width={MAP - 2} height={STRIP - 2} className="fold-build-frame" />
+            <circle cx={dotX} cy={stripY(open)} r={5.5} className="reading-dot" />
           </svg>
         </div>
         <div
@@ -466,8 +478,8 @@ function GateMap() {
           <svg width={MAP} height={MAP} viewBox={`0 0 ${MAP} ${MAP}`} role="img" aria-label="The output for every gate and value">
             <line x1={gateToX(0)} x2={gateToX(0)} y1={0} y2={MAP} className="fold-build-zero" />
             <line x1={0} x2={MAP} y1={valueToY(0)} y2={valueToY(0)} className="fold-build-zero" />
-            <circle cx={dotX} cy={valueToY(point.value)} r={5.5} className="reading-dot" />
             <rect x={1} y={1} width={MAP - 2} height={MAP - 2} className="fold-build-frame" />
+            <circle cx={dotX} cy={valueToY(point.value)} r={5.5} className="reading-dot" />
           </svg>
           <span className="fold-sandbox-axis is-x1" aria-hidden="true">
             <Tex tex="z_{\text{gate}}" />
