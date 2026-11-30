@@ -17,14 +17,19 @@ const SANDBOX = "sandbox allow-scripts allow-popups allow-popups-to-escape-sandb
 // through the part (from one anchor to the next, or the page's start and
 // end), keeps in-page links (#…) in the page, and passes double-clicks on to
 // the card (which can't see them inside the page) so they still toggle
-// fullscreen.
+// fullscreen. It also tells the card where it's scrolled to, and goes back
+// there when the card asks, so a reading opens where it was left.
 function reporterScript(from, to) {
   return `<script>
 (function () {
   var from = ${JSON.stringify(from ?? null)};
   var to = ${JSON.stringify(to ?? null)};
   var last = -1;
+  var lastY = -1;
   var hasMoved = false;
+  // Where the card asked to go back to, held until the reader scrolls
+  // themselves, since images and typeset math can still move things.
+  var restoreY = null;
   // The space above the start: the gap the page leaves above that heading
   // (its top margin, or the margin of what comes before it), at least 24px.
   // An anchor's id, or else a CSS selector (like "h1" for a post's title).
@@ -55,13 +60,18 @@ function reporterScript(from, to) {
     window.scrollTo(0, Math.max(0, element.getBoundingClientRect().top + window.scrollY - gap));
   }
   ["wheel", "touchstart", "keydown", "mousedown"].forEach(function (name) {
-    window.addEventListener(name, function () { hasMoved = true; }, { passive: true, capture: true });
+    window.addEventListener(name, function () { hasMoved = true; restoreY = null; }, { passive: true, capture: true });
   });
   function topOf(where) {
     var element = find(where);
     return element ? element.getBoundingClientRect().top + window.scrollY : null;
   }
   function report() {
+    var y = Math.round(window.scrollY);
+    if (y !== lastY) {
+      lastY = y;
+      window.parent.postMessage({ type: "gradient:reading-scroll", scrollY: y }, "*");
+    }
     var page = document.documentElement.scrollHeight;
     var start = topOf(from);
     var end = topOf(to);
@@ -85,11 +95,24 @@ function reporterScript(from, to) {
     window.requestAnimationFrame(function () { queued = false; report(); });
   }
   window.addEventListener("scroll", queue, { passive: true });
+  // The card asks it to go back to where it was left.
+  window.addEventListener("message", function (event) {
+    if (event.source !== window.parent || !event.data || event.data.type !== "gradient:reading-restore") return;
+    var y = Number(event.data.scrollY);
+    if (!(y > 0)) return;
+    hasMoved = true;
+    restoreY = y;
+    window.scrollTo(0, y);
+  });
   window.addEventListener("resize", queue);
   window.addEventListener("load", function () { openAtStart(); queue(); });
   // Images and typeset math can move things after load.
   var checks = 0;
-  var timer = window.setInterval(function () { queue(); if (++checks > 20) window.clearInterval(timer); }, 500);
+  var timer = window.setInterval(function () {
+    if (restoreY !== null && Math.abs(window.scrollY - restoreY) > 1) window.scrollTo(0, restoreY);
+    queue();
+    if (++checks > 20) window.clearInterval(timer);
+  }, 500);
   document.addEventListener("click", function (event) {
     var link = event.target.closest && event.target.closest('a[href^="#"]');
     if (!link) return;

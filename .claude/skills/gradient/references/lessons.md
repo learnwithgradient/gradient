@@ -128,6 +128,20 @@ Read `DESIGN.md` ("Lesson plan sidebar", "Card mode and fullscreen") first.
 The behaviors below were each tuned through several rounds of feedback, so
 keep them as they are.
 
+**Coming back where you left off.** Each lesson remembers the entry it was
+left on (`gradient.entry.<section>.<topic>.<subtopic>`; never Next Up) and
+the card opens on it again, after leaving the lesson or reloading. Like a
+pick from the plan, the plan then folds away once the pointer reaches the
+main area. The server sends the page on the first entry, so the card's
+contents (`.lesson-card-split`) stay hidden until the right entry is in
+place, then fade in; nothing flashes. Every reading and problem set keeps
+its scroll (`gradient.scroll.<entry id>`, `src/engine/rememberedScroll.js`):
+the site's own pages are put back before their first paint (and again
+once fonts load, unless the learner has scrolled), and another site's page
+reports where it's scrolled and is sent back there once it has loaded,
+held there while its images and math settle. Going Back in the browser
+shows the earlier card exactly as it was, since it's still in the deck.
+
 **Lesson plan (left).**
 - Each entry with something to finish (lectures, readings, hands-ons with a
   checklist) shows its progress as a bar along its box's bottom edge, and a

@@ -21,6 +21,7 @@ import FoldingSandbox, { FoldingLineSandbox } from "../sandboxes/FoldingSandbox"
 import SlopeSandbox from "../sandboxes/SlopeSandbox";
 import { ARTICLES } from "../readings";
 import ProblemSet from "../problemSets/ProblemSet";
+import { createScrollSaver, loadScroll, useRememberedScroll } from "../engine/rememberedScroll";
 
 const SANDBOXES = {
   "activation-slope": SlopeSandbox,
@@ -505,6 +506,29 @@ function LessonReading({ entry, onProgress }) {
   const Article = entry.article ? ARTICLES[entry.article] : null;
   const storageKey = readingStorageKey(entry);
   const [progress, setProgress] = useState(() => readReadingProgress(storageKey));
+  // Where the reading was left, put back when it opens again. The site's own
+  // scroll here; another site's page is told where to go once it has loaded
+  // (read now, before the page's first reports of where it is overwrite it).
+  useRememberedScroll(articleRef, entry);
+  const savedScrollRef = useRef(null);
+  if (savedScrollRef.current === null) savedScrollRef.current = Article ? 0 : loadScroll(entry);
+  const frameScrollSaver = useMemo(() => createScrollSaver(entry), [entry]);
+  useEffect(() => {
+    window.addEventListener("pagehide", frameScrollSaver.flush);
+    return () => {
+      window.removeEventListener("pagehide", frameScrollSaver.flush);
+      frameScrollSaver.flush();
+    };
+  }, [frameScrollSaver]);
+  const handleFrameLoad = () => {
+    setIsLoaded(true);
+    if (savedScrollRef.current > 0) {
+      frameRef.current?.contentWindow?.postMessage(
+        { type: "gradient:reading-restore", scrollY: savedScrollRef.current },
+        "*"
+      );
+    }
+  };
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
   useEffect(() => onProgressRef.current?.(progress), [progress]);
@@ -542,12 +566,17 @@ function LessonReading({ entry, onProgress }) {
         readingRef.current?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
         return;
       }
+      if (event.data?.type === "gradient:reading-scroll") {
+        const scrollY = Number(event.data.scrollY);
+        if (Number.isFinite(scrollY)) frameScrollSaver.save(scrollY);
+        return;
+      }
       if (event.data?.type !== "gradient:reading-progress") return;
       recordProgress(Number(event.data.progress));
     };
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [recordProgress]);
+  }, [recordProgress, frameScrollSaver]);
 
   // A reading of the site's own is read as far as the bottom of the pane has
   // come through it, like a page from another site read from top to end.
@@ -589,7 +618,7 @@ function LessonReading({ entry, onProgress }) {
           title={entry.title}
           sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
           referrerPolicy="strict-origin-when-cross-origin"
-          onLoad={() => setIsLoaded(true)}
+          onLoad={handleFrameLoad}
         />
       )}
       <div
@@ -852,6 +881,26 @@ function TaskToast({ title, text, onOpen, onFinish }) {
   );
 }
 
+// The entry each lesson was left on, remembered in this browser, so the card
+// opens on it again after leaving the lesson or reloading.
+const lastEntryStorageKey = (lesson) => `gradient.entry.${lesson.section}.${lesson.topic}.${lesson.subtopic}`;
+
+function loadLastEntryId(lesson) {
+  try {
+    return window.localStorage.getItem(lastEntryStorageKey(lesson));
+  } catch {
+    return null;
+  }
+}
+
+function saveLastEntryId(lesson, entryId) {
+  try {
+    window.localStorage.setItem(lastEntryStorageKey(lesson), entryId);
+  } catch {
+    // Remembering is a nicety; without storage the card opens on its intro.
+  }
+}
+
 function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   if (!lesson) {
     return null;
@@ -928,9 +977,24 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   const planScrollerRef = useRef(null);
   const planRegionId = useId();
 
-  useEffect(() => {
-    setSelectedVideoId(playlist[0]?.id ?? null);
+  // Opens on the entry this lesson was left on, or its first. Like picking
+  // it from the plan, the plan then folds away once the pointer reaches the
+  // main area. The page arrives from the server on the first entry, before
+  // the browser knows where the lesson was left, so the card's contents stay
+  // hidden until the right entry is in place and then fade in (on a card
+  // dealt later, that's all before its first paint).
+  const hasRestoredEntryRef = useRef(false);
+  const [isRestored, setIsRestored] = useState(false);
+  useLayoutEffect(() => {
+    const lastId = loadLastEntryId(lesson);
+    const last = playlist.find((entry) => entry.id === lastId && entry.kind !== "next-up");
+    const entry = last ?? playlist[0] ?? null;
+    setSelectedVideoId(entry?.id ?? null);
     setIsChecklistOpen(false);
+    if (entry && entry.kind !== "intro") collapseOnMainRef.current = true;
+    hasRestoredEntryRef.current = true;
+    setIsRestored(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playlist]);
 
   useEffect(() => {
@@ -1014,6 +1078,12 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
   playlistRef.current = playlist;
   const selectedEntryIdRef = useRef(selectedEntry?.id);
   selectedEntryIdRef.current = selectedEntry?.id;
+  useEffect(() => {
+    if (hasRestoredEntryRef.current && selectedEntry && selectedEntry.kind !== "next-up") {
+      saveLastEntryId(lesson, selectedEntry.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedEntry?.id]);
 
   // "Module complete!" points to the next entry (or, after the last, the
   // next lesson), and clicking it goes there.
@@ -1264,7 +1334,7 @@ function LessonCard({ lesson, dealIndex = null, onLessonNavigate = null }) {
       <div
         className={`lesson-card-split${isPlanCollapsed ? " is-plan-collapsed" : ""}${
           isChecklistShown ? " is-checklist-open" : ""
-        }`}
+        }${isRestored ? "" : " is-restoring"}`}
       >
         <aside
           ref={planPaneRef}

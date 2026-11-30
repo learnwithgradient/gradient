@@ -13,6 +13,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { renderTipText } from "../sandboxes/sandboxUI";
 import { loadProblemSetState, problemSetShare, saveProblemSetState } from "../engine/lessonProgress";
+import { useRememberedScroll } from "../engine/rememberedScroll";
 import "../readings/Reading.css";
 import "./ProblemSet.css";
 
@@ -133,6 +134,10 @@ export default function ProblemSet({ entry, onProgress }) {
   onProgressRef.current = onProgress;
   useEffect(() => onProgressRef.current?.(progress), [progress]);
 
+  // It opens where it was left.
+  const scrollerRef = useRef(null);
+  useRememberedScroll(scrollerRef, entry);
+
   const handlePick = (question, optionId) => {
     setState((current) => {
       const picks = current.picks[question.id] ?? [];
@@ -144,7 +149,7 @@ export default function ProblemSet({ entry, onProgress }) {
   let number = 0;
   return (
     <div className="lesson-card-reading is-article">
-      <div className="lesson-card-article">
+      <div ref={scrollerRef} className="lesson-card-article">
         <article className="reading-article problem-set">
           <header className="reading-header">
             <h1>{entry.title}</h1>

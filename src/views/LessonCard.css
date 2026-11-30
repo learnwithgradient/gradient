@@ -30,7 +30,13 @@
   min-height: 0;
   transition:
     grid-template-columns 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    column-gap 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    column-gap 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 280ms ease;
+}
+
+/* Until the card is on the entry the lesson was left on (see LessonCard). */
+.lesson-card-split.is-restoring {
+  opacity: 0;
 }
 
 /* With the plan collapsed, resting the pointer on this invisible strip along
