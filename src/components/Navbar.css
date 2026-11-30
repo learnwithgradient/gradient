@@ -75,6 +75,18 @@
   --muted: #4d473f;
   --line: #1f1c18;
   --projector-pull-accent: #ffd85a;
+  /* Data colors, one meaning each, everywhere on the site: the two classes in
+     any two-class view, and the currently selected thing. Sandboxes read these
+     instead of keeping their own copies. */
+  --class-a: #d99a1e; /* amber */
+  --class-b: #7a4f9a; /* plum */
+  --highlight: #1a9bb8; /* cyan */
+  /* Signs, e.g. of a network's weights: green adds, red subtracts. */
+  --positive: #3b8a4a; /* green */
+  --negative: #c4382f; /* red */
+  /* The parts of a neuron's sum, wherever they're named or written out: its
+     weights in green, its bias in orange. */
+  --bias: #e0702a; /* orange */
   --frame: 2px solid var(--line);
   --frame-strong: 3px solid var(--line);
   --shadow-ink: rgba(31, 28, 24, 0.34);
@@ -227,6 +239,11 @@ button, input { font-family: inherit; }
 
 .projector-rope:active {
   cursor: grabbing;
+}
+
+.projector-rope:focus,
+.projector-rope:focus-visible {
+  outline: none;
 }
 
 .projector-pull {
@@ -629,6 +646,7 @@ button, input { font-family: inherit; }
 
 /* Morph runs on individual text nodes; keep them composited during JS updates */
 .projector-topic-morph.is-morphing .projector-topic-layer .projector-topic-heading,
+.projector-topic-morph.is-morphing .projector-topic-layer .projector-topic-empty,
 .projector-topic-morph.is-morphing .projector-topic-layer h2,
 .projector-topic-morph.is-morphing .projector-topic-layer li {
   will-change: filter, opacity;
@@ -669,6 +687,14 @@ button, input { font-family: inherit; }
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.11em;
+  color: var(--text-fade);
+}
+
+.projector-topic-empty {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
   color: var(--text-fade);
 }
 
@@ -1306,7 +1332,12 @@ button, input { font-family: inherit; }
 .resume-card:nth-child(even) { transform: rotate(0.6deg); }
 .resume-card h4 { margin: 0; font-size: 1rem; }
 
-:focus-visible { outline: 3px solid var(--line); outline-offset: 2px; }
+/* No focus outline of any kind, on any element, anywhere on the site: not
+   the browser's blue-and-white ring, not an ink ring, and not the blue tap
+   flash on touch. */
+* { -webkit-tap-highlight-color: transparent; }
+*:focus,
+*:focus-visible { outline: none !important; }
 
 /* ── Keyframes ── */
 
@@ -1506,7 +1537,8 @@ button, input { font-family: inherit; }
 
   .projector-topic-morph.is-morphing .projector-topic-layer h2,
   .projector-topic-morph.is-morphing .projector-topic-layer li,
-  .projector-topic-morph.is-morphing .projector-topic-layer .projector-topic-heading {
+  .projector-topic-morph.is-morphing .projector-topic-layer .projector-topic-heading,
+  .projector-topic-morph.is-morphing .projector-topic-layer .projector-topic-empty {
     will-change: auto;
     filter: none !important;
   }

@@ -1,3 +1,11 @@
+/* Registered so it computes to a fixed length where it's set (on
+   .info-card-content) and inherits as that length. */
+@property --info-card-padding-resolved {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 .info-card-screen {
   --info-card-screen-padding: clamp(1rem, 3vw, 2rem);
   --info-card-fullscreen-duration: 720ms;
@@ -24,14 +32,20 @@
   --info-card-entry-tilt-scale: 1.85;
   --info-card-mid-tilt-scale: 0.45;
   --info-card-fullscreen-bleed: 8px;
-  width: min(calc(var(--info-card-max-height) * 1.3333333), calc(100vw - 2.5rem));
-  height: min(var(--info-card-max-height), calc((100vw - 2.5rem) * 0.75));
+  --info-card-border-width: 3px;
+  /* The card-mode size. Content is always laid out at this size (see
+     .info-card-content), even in fullscreen. */
+  --info-card-width: min(calc(var(--info-card-max-height) * 1.3333333), calc(100vw - 2.5rem));
+  --info-card-height: min(var(--info-card-max-height), calc((100vw - 2.5rem) * 0.75));
+  position: relative;
+  width: var(--info-card-width);
+  height: var(--info-card-height);
   aspect-ratio: 4 / 3;
-  border: var(--frame-strong);
+  border: var(--info-card-border-width) solid var(--line);
   background: var(--surface);
   box-shadow: var(--underlay-shadow);
   border-radius: 0.5rem;
-  padding: var(--info-card-padding, clamp(1.3rem, 3.2vw, 2.25rem));
+  padding: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -52,6 +66,35 @@
 
 .info-card-shell.has-entered {
   animation: none;
+}
+
+/* Card content, laid out at the card-mode size and scaled as a whole (by
+   InfoCard) to fit the card. Fullscreen shows the same layout, only bigger:
+   nothing reflows or rewraps between the two. Pieces anchored to an edge may
+   translate by --info-card-extra-x / -y (the spare space on each side, set by
+   InfoCard) to stay on that edge. It inherits the card's alignment, and it is
+   the container that cq units inside cards refer to. */
+.info-card-content {
+  --info-card-extra-x: 0px;
+  --info-card-extra-y: 0px;
+  /* The padding as one fixed length, so descendants that position against the
+     card's edges use the same value the padding actually has. */
+  --info-card-padding-resolved: var(--info-card-padding, clamp(1.3rem, 3.2vw, 2.25rem));
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: calc(var(--info-card-width) - 2 * var(--info-card-border-width));
+  height: calc(var(--info-card-height) - 2 * var(--info-card-border-width));
+  box-sizing: border-box;
+  padding: var(--info-card-padding-resolved);
+  display: flex;
+  flex-direction: column;
+  align-items: inherit;
+  justify-content: inherit;
+  gap: var(--info-card-gap, clamp(0.375rem, 0.825vw, 0.5rem));
+  container-type: inline-size;
+  transform: scale(var(--info-card-content-scale, 1));
+  transform-origin: center;
 }
 
 .info-card-shell.is-card-fullscreen {

@@ -3,7 +3,6 @@
   --info-card-gap: clamp(0.48rem, 1.55cqw, 1rem);
   --static-page-body-width: 100%;
   --static-page-body-max-width: none;
-  container-type: inline-size;
   align-items: stretch;
   justify-content: flex-start;
   text-align: left;

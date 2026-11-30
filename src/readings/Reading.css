@@ -1,0 +1,423 @@
+/* ── Readings written for the site ──
+   An article in the card's reading pane, on paper instead of a page from
+   another site. One centered column of fixed width, so the text never
+   re-wraps when the plan opens or closes or the card goes fullscreen (it only
+   slides to stay centered, and scales with the card). */
+.lesson-card-reading.is-article {
+  background: var(--surface);
+}
+
+.lesson-card-article {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.lesson-card-article::-webkit-scrollbar {
+  display: none;
+}
+
+.reading-article {
+  /* The colors for {weights} and {bias} and for signed numbers in formulas,
+     on paper (the tooltips use lighter ones on ink). */
+  --tip-positive: var(--positive);
+  --tip-negative: var(--negative);
+  width: 30rem;
+  margin: 0 auto;
+  padding: 2.6rem 0 3.4rem;
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  line-height: 1.62;
+  color: var(--text);
+}
+
+.reading-header {
+  margin-bottom: 1.8rem;
+}
+
+.reading-article h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 3.2rem;
+  font-weight: 400;
+  font-style: italic;
+  line-height: 0.95;
+}
+
+.reading-subtitle {
+  margin: 0.7rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.reading-article h2 {
+  margin: 2.3rem 0 0.6rem;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.reading-article h3 {
+  margin: 1.6rem 0 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.reading-article p {
+  margin: 0 0 1em;
+}
+
+.reading-article ul {
+  margin: 0 0 1em;
+  padding-left: 1.2em;
+}
+
+.reading-article li {
+  margin-bottom: 0.45em;
+}
+
+.reading-article li::marker {
+  color: var(--muted);
+}
+
+/* Math: inline in the text, or an equation on its own centered line. */
+.reading-article .fold-sandbox-tooltip-math .katex {
+  font-size: 1.06em;
+}
+
+.reading-article .fold-sandbox-tooltip-display .katex-display {
+  margin: 0.75em 0;
+}
+
+.reading-article .fold-sandbox-tooltip-display .katex {
+  font-size: 1.12em;
+}
+
+.reading-article .tip-weight-positive,
+.reading-article .reading-positive {
+  color: var(--positive);
+}
+
+.reading-article .tip-weight-negative,
+.reading-article .reading-negative {
+  color: var(--negative);
+}
+
+.reading-article .tip-bias,
+.reading-article .fold-sandbox-tooltip-term.is-bias {
+  color: var(--bias);
+}
+
+/* ── Figures ── */
+.reading-figure {
+  margin: 1.9rem 0 1.7rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.reading-figure figcaption {
+  max-width: 26rem;
+  margin-top: 1rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--muted);
+}
+
+.reading-figure svg {
+  display: block;
+  overflow: visible;
+}
+
+/* Text laid out exactly, not at the zoom it was first drawn at: otherwise
+   Chrome keeps a label's card-size layout after the card zooms to fullscreen,
+   and it's drawn in the wrong place until something restyles it. */
+.reading-figure svg text {
+  text-rendering: geometricPrecision;
+}
+
+.reading-node {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1.6;
+}
+
+.reading-edge {
+  fill: none;
+  stroke: rgba(31, 28, 24, 0.55);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.reading-times {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* The lines from the inputs are their weights: green adds, red subtracts. */
+.reading-weight {
+  fill: none;
+}
+
+.reading-weight.is-positive {
+  stroke: var(--positive);
+}
+
+.reading-weight.is-negative {
+  stroke: var(--negative);
+}
+
+/* A worked example plays out in order when it comes into view: each line
+   draws from where its number comes from to where it goes, and each number
+   fades in once it gets there. Played again, it all fades out first. (Each
+   moving part gets the played class itself, never the figure as a whole:
+   restyling the whole figure makes Chrome redraw only what changed and keep
+   an old drawing of the rest, which in fullscreen sits at the card's old
+   size.) */
+.reading-wiring {
+  cursor: pointer;
+}
+
+/* Over each weight, a wider unseen line to hover. */
+.reading-hit {
+  stroke: transparent;
+  stroke-width: 12;
+  pointer-events: stroke;
+}
+
+/* (Faded by fill-opacity, not opacity: a fading group would get a layer of
+   its own, and Chrome draws such a layer without the card's zoom in
+   fullscreen, so its text lands in the wrong place.) */
+.reading-step {
+  fill-opacity: 0;
+  stroke-opacity: 0;
+  transition:
+    fill-opacity 220ms ease,
+    stroke-opacity 220ms ease;
+}
+
+.reading-step.is-played {
+  fill-opacity: 1;
+  stroke-opacity: 1;
+  transition:
+    fill-opacity 320ms ease var(--step-delay, 0ms),
+    stroke-opacity 320ms ease var(--step-delay, 0ms);
+}
+
+.reading-draw {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 220ms ease;
+}
+
+.reading-draw.is-played {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 450ms cubic-bezier(0.4, 0, 0.2, 1) var(--step-delay, 0ms);
+}
+
+/* Labels centered by their ink (see InkText), faded in once placed. */
+.reading-ink {
+  fill-opacity: 0;
+  transition: fill-opacity 200ms ease;
+}
+
+.reading-ink.is-placed {
+  fill-opacity: 1;
+}
+
+/* Inside a step of a worked example, a placed label fades with its step. */
+.reading-step .reading-ink.is-placed {
+  fill-opacity: inherit;
+  stroke-opacity: inherit;
+  transition: none;
+}
+
+.reading-ink-number {
+  fill: var(--text);
+}
+
+/* A weight's number, in its sign's color. */
+.reading-ink-positive {
+  fill: var(--positive);
+}
+
+.reading-ink-negative {
+  fill: var(--negative);
+}
+
+/* A neuron's bias, in orange. */
+.reading-ink-bias {
+  fill: var(--bias);
+}
+
+.reading-ink-label {
+  fill: rgba(31, 28, 24, 0.7);
+}
+
+
+/* The gate and the value: SiLU of the gate above, and every output below. */
+.reading-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  padding-top: 26px;
+  touch-action: none;
+  user-select: none;
+}
+
+.reading-gate-strip,
+.reading-gate-map {
+  position: relative;
+  cursor: crosshair;
+}
+
+.reading-gate-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.reading-gate-map > svg {
+  position: relative;
+}
+
+.reading-curve {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2.2;
+}
+
+.reading-dot {
+  fill: var(--highlight);
+  stroke: var(--surface);
+  stroke-width: 1.6;
+}
+
+.reading-gate-readout {
+  margin-top: 18px;
+  min-height: 1.6em;
+  font-size: 1.05rem;
+}
+
+/* Where SwiGLU goes: the usual feed-forward part and the SwiGLU one. */
+
+.reading-flow-row {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  fill: var(--muted);
+}
+
+/* Small curves inside neurons: what each one does to its total. */
+.reading-glyph {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Where activations sit in a model: every connection, faint. */
+.reading-model-edge {
+  stroke: rgba(31, 28, 24, 0.28);
+  stroke-width: 1;
+}
+
+.reading-axis-arrow {
+  fill: none;
+  stroke: rgba(31, 28, 24, 0.7);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The tiny network and its graph, the calculation at the dot under it, and
+   the switch between no activation and ReLU. */
+.reading-tiny {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+}
+
+.reading-tiny-graph {
+  cursor: ew-resize;
+}
+
+.reading-tiny-hit {
+  fill: transparent;
+}
+
+.reading-tiny-readout {
+  margin-top: 12px;
+  min-height: 1.6em;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.reading-tiny-choice {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+/* The common activations, side by side on one scale. */
+.reading-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px 14px;
+  margin: 1.4rem 0 1.8rem;
+}
+
+.reading-gallery-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  text-align: center;
+}
+
+.reading-gallery-card svg {
+  display: block;
+  overflow: visible;
+}
+
+.reading-gallery-name {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.reading-gallery-frame {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.reading-gallery-formula {
+  display: flex;
+  align-items: center;
+  min-height: 2.3em;
+  font-size: 0.88rem;
+}
+
+.reading-gallery-text {
+  font-size: 0.74rem;
+  line-height: 1.42;
+  color: var(--muted);
+}

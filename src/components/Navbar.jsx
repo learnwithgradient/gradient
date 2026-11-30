@@ -8,6 +8,7 @@ import {
   stripBasePath,
   withBasePath,
 } from "../engine/lessonRouting";
+import { hasLessonContent } from "../engine/lessonContent";
 import { getDocumentTitle } from "../engine/pageTitles";
 import HomePage from "../views/HomePage";
 import MissionPage from "../views/MissionPage";
@@ -16,6 +17,7 @@ import DonatePage from "../views/DonatePage";
 import PageNotFound from "../views/PageNotFound";
 import LessonCard from "../views/LessonCard";
 import SectionNav from "./SectionNav";
+import { EXIT_FULLSCREEN_EVENT, FULLSCREEN_ANIMATION_MS } from "./InfoCard";
 import TopicLayer from "./TopicLayer";
 
 const OPEN_MS = 900;
@@ -39,6 +41,8 @@ const TOP_ROUTE_STATUSES = {
 const MAX_DEALT_CARDS = 18;
 const CARD_EXIT_MS = 720;
 const HISTORY_STACK_INDEX_KEY = "__gradientStackIndex";
+const WHITEBOARD_INTERACTIVE_SELECTOR =
+  "button, a, input, textarea, select, [role='button'], .projector-topic-card";
 
 function resolveTopicTransitionMode() {
   if (typeof window === "undefined") {
@@ -112,6 +116,11 @@ function resolvePathStatus(pathname) {
     return { status: "not-found", matchedLesson: null };
   }
 
+  // Lessons without written content show the "Coming soon" card.
+  if (!hasLessonContent(matchedLesson)) {
+    return { status: "coming-soon", matchedLesson };
+  }
+
   return { status: "lesson", matchedLesson };
 }
 
@@ -141,6 +150,7 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
   const [screenPhase, setScreenPhase] = useState("closed");
   const [selectedSection, setSelectedSection] = useState(PROJECTOR_SECTIONS[0]);
   const [hoveredSection, setHoveredSection] = useState(null);
+  const isSectionPinnedRef = useRef(false);
   const [displayedSection, setDisplayedSection] = useState(PROJECTOR_SECTIONS[0]);
   const [isMorphingTopics, setIsMorphingTopics] = useState(false);
   const [morphFromSection, setMorphFromSection] = useState(PROJECTOR_SECTIONS[0]);
@@ -174,6 +184,8 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
   const routeTimelineRef = useRef([initialCard]);
   const activeTimelineIndexRef = useRef(0);
   const cardExitTimerRef = useRef(null);
+  // A new card waits for a fullscreen card to finish going back to card mode.
+  const dealAfterFullscreenTimerRef = useRef(null);
 
   const parseCssNumber = (value, fallback = 0) => {
     const parsed = Number.parseFloat(value);
@@ -376,6 +388,7 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
   useEffect(() => () => {
     clearPhaseTimer();
     clearMorphTimer();
+    window.clearTimeout(dealAfterFullscreenTimerRef.current);
     if (morphFrameRef.current) { cancelAnimationFrame(morphFrameRef.current); morphFrameRef.current = null; }
     fromTextNodesRef.current = [];
     toTextNodesRef.current = [];
@@ -479,14 +492,28 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
     const activeCards = getVisibleTimelineCards(nextIndex);
     const outgoingCards = exitingCards.map((card) => ({ ...card, isExiting: true }));
 
-    setDealtCards([...activeCards, ...outgoingCards]);
+    const dealCards = () => {
+      dealAfterFullscreenTimerRef.current = null;
+      setDealtCards([...activeCards, ...outgoingCards]);
 
-    if (outgoingCards.length > 0) {
-      clearCardExitTimer();
-      cardExitTimerRef.current = window.setTimeout(() => {
-        cardExitTimerRef.current = null;
-        setDealtCards(getVisibleTimelineCards(activeTimelineIndexRef.current));
-      }, CARD_EXIT_MS);
+      if (outgoingCards.length > 0) {
+        clearCardExitTimer();
+        cardExitTimerRef.current = window.setTimeout(() => {
+          cardExitTimerRef.current = null;
+          setDealtCards(getVisibleTimelineCards(activeTimelineIndexRef.current));
+        }, CARD_EXIT_MS);
+      }
+    };
+
+    // If a card is fullscreen, it first goes back to card mode, and only then
+    // is the next card dealt (or the current one taken away), so a fullscreen
+    // card never sits behind the new one.
+    window.clearTimeout(dealAfterFullscreenTimerRef.current);
+    if (document.querySelector(".info-card-shell.is-card-fullscreen")) {
+      window.dispatchEvent(new Event(EXIT_FULLSCREEN_EVENT));
+      dealAfterFullscreenTimerRef.current = window.setTimeout(dealCards, FULLSCREEN_ANIMATION_MS);
+    } else {
+      dealCards();
     }
 
     return activeCard.lesson;
@@ -612,7 +639,7 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
     }
 
     return Array.from(
-      layerEl.querySelectorAll(".projector-topic-heading, .projector-topic-card h2, .projector-topic-card li")
+      layerEl.querySelectorAll(".projector-topic-heading, .projector-topic-empty, .projector-topic-card h2, .projector-topic-card li")
     );
   };
 
@@ -779,14 +806,23 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
   }, []);
 
   const handleSectionHover = (section) => {
+    if (isSectionPinnedRef.current) return;
     setHoveredSection(section);
     setSelectedSection(section);
   };
 
+  // Clicking a section pins it so hovering other sections no longer switches.
   const handleSectionClick = (section) => {
+    isSectionPinnedRef.current = true;
     setSelectedSection(section);
     setHoveredSection(section);
     setHoveredTopic(null);
+  };
+
+  // Clicking empty space on the whiteboard unpins, so hovering browses sections again.
+  const handleWhiteboardClick = (event) => {
+    if (event.target.closest(WHITEBOARD_INTERACTIVE_SELECTOR)) return;
+    isSectionPinnedRef.current = false;
   };
 
   const toggleProjectorScreen = () => {
@@ -806,7 +842,7 @@ function Navbar({ initialPathname: initialPathnameProp = null }) {
         <div className="projector-backdrop" onClick={closeProjectorScreen} role="presentation" aria-hidden="true" />
       ) : null}
 
-      <header className={`topbar screen-${screenPhase}`}>
+      <header className={`topbar screen-${screenPhase}`} onClick={handleWhiteboardClick}>
         <div className="topbar-controls" aria-label="Global navigation">
           <button
             type="button"

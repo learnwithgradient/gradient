@@ -1,0 +1,948 @@
+/* Folding Space sandbox. Layout rules live in src/sandboxes/README.md: the
+   network map top left (the projector rope hangs top right), the views
+   centered left to right as cause → effect, and every control in one
+   centered bar along the bottom. Explanations live in hover tooltips. */
+
+/* The viewport fills the lesson card's content area; the sandbox inside it
+   has one fixed layout (740 x 540, matching SANDBOX_WIDTH/HEIGHT in the JSX)
+   that is scaled as a whole to fit. Card and fullscreen show the same
+   arrangement at different sizes, with nothing reflowing between them. */
+.fold-sandbox-viewport {
+  --fold-scale: 1;
+  position: relative;
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
+  /* In fullscreen the sandbox reaches out to the card's edges (by the spare
+     space InfoCard reports), like a lecture's screen. So opening the lesson
+     plan doesn't shrink it: it keeps its size and slides over beside the
+     plan. */
+  margin: calc(-1 * var(--info-card-extra-y, 0px)) calc(-1 * var(--info-card-extra-x, 0px));
+  font-family: var(--font-body);
+  color: var(--text);
+  user-select: none;
+}
+
+.fold-sandbox {
+  /* Control bar height + the gap above it + the bottom padding. */
+  --fold-bar-height: 44px;
+  --fold-bottom-band: calc(var(--fold-bar-height) + 12px + 10px);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 740px;
+  height: 540px;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%) scale(var(--fold-scale));
+  transform-origin: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "stage"
+    "controls";
+  row-gap: 12px;
+  /* The top padding matches the control bar's band at the bottom (bar, gap
+     and padding), so the views sit centered on the card. */
+  padding: var(--fold-bottom-band) 16px 10px;
+  text-align: left;
+}
+
+/* ── Network map, in the card's top-left corner ── */
+
+/* Its drawn edges sit --lesson-card-corner-inset from the card's top and left
+   edges (the formula undoes the card frame, the card padding and the 1px
+   plan divider between them). It scales with the sandbox. */
+.fold-sandbox-map {
+  position: absolute;
+  z-index: 1;
+  left: calc(
+    var(--lesson-card-corner-inset) - var(--lesson-card-frame-width) - var(--info-card-padding-resolved) - 1px
+  );
+  top: calc(var(--lesson-card-corner-inset) - var(--lesson-card-frame-width) - var(--info-card-padding-resolved));
+  width: calc(200px * var(--fold-scale));
+}
+
+.fold-sandbox-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.fold-sandbox-diagram-node {
+  cursor: pointer;
+  /* Selecting another neuron fades the colors over instead of swapping them. */
+  transition:
+    fill 260ms ease,
+    stroke 260ms ease;
+}
+
+.fold-sandbox-diagram-edge {
+  transition: opacity 260ms ease;
+}
+
+/* The lines fed by a neuron that is off everywhere in the input space (the
+   neuron itself fades through its colors, set inline). */
+.fold-sandbox-diagram-edge.is-off {
+  opacity: 0.3;
+}
+
+/* x₁ and x₂ inside the input squares; the squares keep the pointer. */
+.fold-sandbox-diagram-input-label {
+  font-family: KaTeX_Main, serif;
+  fill: var(--line);
+  pointer-events: none;
+  /* In step with the neuron's own fill changing under it. */
+  transition: fill 260ms ease;
+}
+
+/* ŷ on a picked (cyan) output neuron. */
+.fold-sandbox-diagram-input-label.is-on-highlight {
+  fill: var(--surface);
+}
+
+/* Math typeset the way LaTeX sets it, in KaTeX's fonts: an italic math base
+   ("x") and a smaller, lowered, upright subscript. */
+.fold-math {
+  font-family: KaTeX_Main, serif;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.fold-math-base {
+  font-family: KaTeX_Math, serif;
+  font-style: italic;
+}
+
+.fold-math-sub {
+  position: relative;
+  top: 0.15em;
+  font-size: 0.7em;
+}
+
+.fold-sandbox-diagram-label {
+  font-family: var(--font-body);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  fill: var(--text-fade);
+}
+
+/* ── Views, centered: fold → input space ── */
+
+.fold-sandbox-stage {
+  /* The two views sit in two equal halves, each centered in its half, so the
+     sheet and the square are placed symmetrically about the card's center.
+
+     The input square's size. The sheet on the left is drawn at the same size,
+     and its view is bigger than the square so the sheet still fits when it's
+     turned to its widest: √2 across and √(2 + 0.7²) up and down (in square
+     halves), plus a margin all around for the axis labels and the 0. That
+     view may reach past its half (its edges are empty canvas), but never as
+     far as the square or its x₂ label. */
+  --fold-surface-across: 1.4143;
+  --fold-surface-up: 1.5788;
+  --fold-surface-margin: 26px;
+  /* Room left of the input square for its x₂ label. */
+  --fold-axis-room: 22px;
+  --fold-panel-size: min(
+    26rem,
+    calc(
+      (50cqw - var(--fold-surface-margin) - var(--fold-axis-room)) /
+        (var(--fold-surface-across) / 2 + 0.5)
+    ),
+    calc((100cqh - 2 * var(--fold-surface-margin)) / var(--fold-surface-up))
+  );
+  --fold-surface-width: calc(
+    var(--fold-panel-size) * var(--fold-surface-across) + 2 * var(--fold-surface-margin)
+  );
+  grid-area: stage;
+  container-type: size;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  justify-items: center;
+}
+
+.fold-sandbox-panel {
+  width: var(--fold-panel-size);
+  margin: 0;
+}
+
+/* The sheet's view fills its half, and its canvas is centered on the half's
+   center even when it's wider than the half. */
+.fold-sandbox-panel.is-surface {
+  width: 100%;
+}
+
+.fold-sandbox-canvas-shell {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.fold-sandbox-canvas-shell.is-surface {
+  width: var(--fold-surface-width);
+  height: calc(var(--fold-panel-size) * var(--fold-surface-up) + 2 * var(--fold-surface-margin));
+  margin-left: calc(50% - var(--fold-surface-width) / 2);
+  aspect-ratio: auto;
+}
+
+.fold-sandbox-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Training accuracy, in the grid's bottom-right corner, in the site's title
+   font, with a paper halo so it reads over the shading and the points. */
+.fold-sandbox-accuracy {
+  position: absolute;
+  right: 7px;
+  bottom: 4px;
+  z-index: 2;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1;
+  color: var(--line);
+  text-shadow:
+    0 0 3px var(--surface),
+    0 0 6px var(--surface),
+    0 0 10px var(--surface);
+  font-variant-numeric: tabular-nums;
+  transition: opacity 260ms ease;
+}
+
+.fold-sandbox-accuracy.is-waiting {
+  opacity: 0;
+}
+
+/* Axis labels around the input square: x₁ under it pointing right, x₂ to its
+   left pointing up. Same look as the 3D view's axis labels. */
+.fold-sandbox-axis {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  line-height: 1;
+  color: rgba(31, 28, 24, 0.7);
+}
+
+.fold-sandbox-axis svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+.fold-sandbox-axis.is-x1 {
+  top: calc(100% + 9px);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.fold-sandbox-axis.is-x1 svg {
+  width: 28px;
+  height: 10px;
+}
+
+.fold-sandbox-axis.is-x2 {
+  right: calc(100% + 9px);
+  top: 50%;
+  translate: 0 -50%;
+  flex-direction: column;
+}
+
+.fold-sandbox-axis.is-x2 svg {
+  width: 10px;
+  height: 28px;
+}
+
+/* Holds the previous picture for a crossfade; never takes the pointer. */
+.fold-sandbox-canvas.is-fade-layer {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The grab cursor is set in JS, and only over the sheet itself. */
+.fold-sandbox-canvas.is-draggable {
+  touch-action: none;
+}
+
+/* ── The line (one input) ──
+   The graph's plot and the number line are the same width (the panel size),
+   each centered in its half, so they read as one-to-one, and both are
+   centered vertically, so the number line sits level with the graph's zero
+   line. The graph's canvas keeps room around the plot for its labels: the
+   height axis and its label above, x₁ below, and the levels (0, 1, −1) and
+   the widest height label (LeakyReLU(z)) on the left. */
+.fold-sandbox-stage.is-line {
+  --fold-line-room-x: 52px;
+  --fold-line-room-y: 50px;
+  --fold-line-height: 40px;
+  --fold-panel-size: min(
+    16rem,
+    calc(50cqw - 2 * var(--fold-line-room-x)),
+    calc(100cqh - 2 * var(--fold-line-room-y))
+  );
+}
+
+.fold-sandbox-stage.is-line .fold-sandbox-canvas-shell.is-surface {
+  width: calc(var(--fold-panel-size) + 2 * var(--fold-line-room-x));
+  height: calc(var(--fold-panel-size) + 2 * var(--fold-line-room-y));
+  margin-left: calc(50% - var(--fold-panel-size) / 2 - var(--fold-line-room-x));
+}
+
+.fold-sandbox-canvas-shell.is-line {
+  aspect-ratio: auto;
+  height: var(--fold-line-height);
+}
+
+/* The accuracy sits just above the number line's right end, clear of the
+   points. */
+.fold-sandbox-canvas-shell.is-line .fold-sandbox-accuracy {
+  right: 0;
+  bottom: calc(100% + 7px);
+}
+
+/* ── Hands-On 3: building a network by hand ──
+   Three columns, cause to effect: the network (pick a neuron), the picked
+   neuron (its graph and its formula), and the answer on the number line,
+   which is as wide as the graph and sits level with its zero line. */
+/* With no map in the corner, the content can use all the room above the
+   control bar: as much space above it as between it and the bar. The bar
+   sits at the card's bottom edge (sliding down into any room left below
+   the layout, as in fullscreen), so the content is centered between the
+   card's top and the bar. */
+.fold-sandbox.is-build {
+  padding-top: 12px;
+}
+
+.fold-sandbox.is-build .fold-sandbox-controls {
+  translate: 0 var(--fold-spare-y, 0px);
+}
+
+/* Three rows: room for the graph's height label, the row the map, the graph
+   and the number line share (so the number line is level with the graph's
+   zero line), and the formula. The rows are centered as one group. */
+.fold-sandbox-stage.is-build {
+  --fold-panel-size: 184px;
+  --fold-line-height: 40px;
+  grid-template-columns: 0.95fr 1.15fr 0.95fr;
+  grid-template-rows: 34px auto auto;
+  align-content: center;
+  /* The card's padding adds room above the content but none above the
+     bar, so half of it comes back off the top to even out the two gaps.
+     The 4px puts back what the ink leaves over: the formula's box runs a
+     little below its letters, and the bar's pills sit a little below the
+     bar's top. */
+  translate: 0 calc(4px - 0.5 * var(--info-card-padding-resolved, 0px) / var(--fold-scale, 1));
+}
+
+.fold-build-map {
+  grid-column: 1;
+  grid-row: 2;
+  width: 214px;
+}
+
+.fold-build-graph {
+  grid-column: 2;
+  grid-row: 2;
+  position: relative;
+  width: var(--fold-panel-size);
+  height: var(--fold-panel-size);
+}
+
+.fold-build-answer {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+/* Hands-On 5, on the grid: two rows, the map, the picked neuron's sheet and
+   the grid side by side, then the formula. The row is as tall as the grid.
+   The sheet is drawn exactly as big as the grid (so seen from above they
+   line up), and its view is centered on the grid's row, with room all
+   around to turn the sheet to its widest, like Hands-On 4's. That room is
+   empty canvas, so it reaches past the row and its column, under the map,
+   the grid's x₂ label and the formula, which stay on top. */
+.fold-sandbox-stage.is-build.is-plane {
+  grid-template-columns: 0.85fr 1.3fr 0.85fr;
+  grid-template-rows: auto auto;
+}
+
+.fold-sandbox-stage.is-plane > .fold-build-map {
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  width: 200px;
+}
+
+.fold-sandbox-stage.is-plane > .fold-build-answer {
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+}
+
+/* ── An activation and its slope (Hands-On 1) ──
+   Two graphs side by side, cause to effect, sharing z: the activation (the
+   neuron's color), then its slope (ink). A row above each for its height
+   label and one below for its z label, so the graphs sit centered with
+   their labels. */
+.fold-sandbox-stage.is-build.is-slope {
+  --fold-panel-size: 220px;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 34px auto 34px;
+}
+
+.fold-slope-graph {
+  grid-row: 2;
+  position: relative;
+  width: var(--fold-panel-size);
+  height: var(--fold-panel-size);
+}
+
+.fold-slope-graph.is-value {
+  grid-column: 1;
+}
+
+.fold-slope-graph.is-slope {
+  grid-column: 2;
+}
+
+.fold-slope-graph > svg {
+  display: block;
+  overflow: visible;
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+/* The levels (0, and 1 for the slope), left of the frame at their height. */
+.fold-slope-level {
+  right: calc(100% + 9px);
+  top: var(--level-y);
+  translate: 0 -50%;
+}
+
+.fold-slope-curve {
+  fill: none;
+  stroke: var(--highlight);
+  stroke-width: 2.6;
+}
+
+.fold-slope-curve.is-slope {
+  stroke: var(--line);
+  stroke-width: 2.2;
+}
+
+/* The tangent at the dot: green going up, red going down. */
+.fold-slope-tangent {
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.fold-slope-stem {
+  stroke: rgba(31, 28, 24, 0.45);
+  stroke-width: 1.2;
+}
+
+.fold-slope-one {
+  stroke: rgba(31, 28, 24, 0.3);
+  stroke-width: 1;
+}
+
+.fold-slope-dot {
+  fill: var(--line);
+  stroke: var(--surface);
+  stroke-width: 1.6;
+}
+
+/* Where the slope is nearly zero. */
+.fold-slope-flat {
+  fill: rgba(31, 28, 24, 0.07);
+}
+
+.fold-slope-readout {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.fold-build-sheet {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  width: var(--fold-panel-size);
+  height: var(--fold-panel-size);
+}
+
+.fold-build-sheet > .fold-sandbox-canvas {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--fold-panel-size) * var(--fold-surface-across) + 2 * var(--fold-surface-margin));
+  height: calc(var(--fold-panel-size) * var(--fold-surface-up) + 2 * var(--fold-surface-margin));
+  translate: -50% -50%;
+}
+
+.fold-sandbox-stage.is-plane > .fold-build-formula {
+  grid-row: 2;
+  position: relative;
+  z-index: 1;
+}
+
+.fold-build-graph > svg {
+  display: block;
+  overflow: visible;
+  touch-action: none;
+}
+
+/* A new picture (restart, another activation, more neurons) fades in. */
+.fold-build-graph > svg.is-fresh {
+  animation: fold-build-in 280ms ease both;
+}
+
+@keyframes fold-build-in {
+  from {
+    opacity: 0.2;
+  }
+}
+
+.fold-build-grid {
+  stroke: rgba(31, 28, 24, 0.14);
+}
+
+.fold-build-zero {
+  stroke: rgba(31, 28, 24, 0.55);
+}
+
+.fold-build-frame {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+/* Every hidden neuron's bend (dashed), the picked one's in cyan, and where
+   the answer switches (ink), like the number line. */
+.fold-build-bend {
+  stroke: rgba(31, 28, 24, 0.32);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.fold-build-bend.is-picked {
+  stroke: var(--highlight);
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+
+.fold-build-switch {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.fold-build-part {
+  transition: stroke-width 160ms ease;
+}
+
+.fold-build-point {
+  stroke-width: 1.1;
+}
+
+.fold-build-point.is-a {
+  fill: color-mix(in srgb, var(--class-a) 70%, var(--surface));
+  stroke: color-mix(in srgb, var(--class-a) 62%, var(--line));
+}
+
+.fold-build-point.is-b {
+  fill: color-mix(in srgb, var(--class-b) 70%, var(--surface));
+  stroke: color-mix(in srgb, var(--class-b) 62%, var(--line));
+}
+
+.fold-build-dot {
+  cursor: ns-resize;
+}
+
+.fold-build-dot-halo {
+  transition:
+    r 160ms ease,
+    fill-opacity 160ms ease;
+}
+
+.fold-build-bubble {
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--surface);
+}
+
+.fold-build-label {
+  position: absolute;
+  font-size: 15px;
+  line-height: 1;
+  color: rgba(31, 28, 24, 0.7);
+  white-space: nowrap;
+}
+
+.fold-build-label.is-height {
+  left: 0;
+  bottom: calc(100% + 10px);
+  translate: -50% 0;
+}
+
+.fold-build-label.is-zero {
+  right: calc(100% + 9px);
+  top: 50%;
+  translate: 0 -50%;
+}
+
+/* The formula, under the graph's x₁ label: plain LaTeX whose numbers you
+   drag sideways. */
+.fold-build-formula {
+  grid-column: 2;
+  grid-row: 3;
+  margin-top: 44px;
+  font-size: 16px;
+  white-space: nowrap;
+  touch-action: none;
+  user-select: none;
+}
+
+.fold-build-term {
+  cursor: ew-resize;
+  font-weight: 700;
+  transition: color 160ms ease;
+}
+
+.fold-build-term.is-positive {
+  color: var(--positive);
+}
+
+.fold-build-term.is-negative {
+  color: var(--negative);
+}
+
+.fold-build-term.is-bias {
+  color: var(--bias);
+}
+
+.fold-build-term.is-lit {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.fold-build-restart {
+  padding: 0.28rem;
+}
+
+/* Spins a full turn backwards each time it's clicked, like a restart. */
+.fold-build-restart svg {
+  display: block;
+  width: 0.95rem;
+  height: 0.95rem;
+  transition: rotate 640ms cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+/* ── Control bar, along the bottom ── */
+
+.fold-sandbox-controls {
+  --fold-bar-gap: 12px;
+  grid-area: controls;
+  height: var(--fold-bar-height);
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--fold-bar-gap);
+}
+
+.fold-sandbox-control-group {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--fold-bar-gap);
+}
+
+/* Every section is the same height: a control row of one fixed height with
+   the controls centered in it, then the section's label underneath. So all
+   the controls in the bar share one line and all the labels another,
+   whatever the controls are (choices, steppers, a button), and each
+   section's controls and label are centered in its own space between the
+   dividers. */
+.fold-sandbox-section {
+  flex: none;
+  display: grid;
+  grid-template-rows: 26px auto;
+  justify-items: center;
+  row-gap: 0.45rem;
+}
+
+.fold-sandbox-section > .fold-sandbox-choices {
+  grid-row: 1;
+  align-self: center;
+}
+
+.fold-sandbox-section > .fold-sandbox-section-label {
+  grid-row: 2;
+}
+
+.fold-sandbox-section-label {
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-fade);
+}
+
+.fold-sandbox-choices {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+/* The selected option's pill, behind the labels; SlidingPill animates it. */
+.fold-sandbox-choice-pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--text);
+  pointer-events: none;
+}
+
+.fold-sandbox-choice {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.36rem 0.34rem;
+  background: transparent;
+  font: inherit;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+  position: relative;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 180ms ease;
+}
+
+/* The hover highlight grows and fades in under the label, and shrinks and
+   fades back out, rather than switching on and off. */
+.fold-sandbox-choice::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--surface-alt);
+  opacity: 0;
+  transform: scale(0.8);
+  transition:
+    opacity 200ms ease,
+    transform 260ms cubic-bezier(0.3, 1.45, 0.55, 1);
+}
+
+/* Trim the label to its capital height and baseline so equal padding above
+   and below centers the all-caps text exactly. The letter spacing after the
+   last letter is offset so it's centered horizontally too. */
+.fold-sandbox-choice-label {
+  display: block;
+  margin-right: -0.06em;
+  text-box: trim-both cap alphabetic;
+}
+
+.fold-sandbox-choice:hover:not(:disabled):not(.is-active) {
+  color: var(--text);
+}
+
+.fold-sandbox-choice:hover:not(:disabled):not(.is-active)::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.fold-sandbox-choice.is-active {
+  color: var(--surface);
+}
+
+.fold-sandbox-choice:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fold-sandbox-stepper-value {
+  animation: fold-value-in 240ms ease both;
+  min-width: 1.2rem;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.fold-sandbox-divider {
+  flex: none;
+  align-self: stretch;
+  width: 1.5px;
+  background: var(--line);
+  opacity: 0.3;
+}
+
+/* ── Tooltip (rendered into <body>, so it isn't tilted with the card) ── */
+
+.fold-sandbox-tooltip {
+  --fold-tip-offset-x: 14px;
+  --fold-tip-offset-y: 18px;
+  position: fixed;
+  z-index: 1000;
+  max-width: 17rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.4rem;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: var(--underlay-shadow-sm);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  line-height: 1.38;
+  pointer-events: none;
+  transform: translate(var(--fold-tip-offset-x), var(--fold-tip-offset-y));
+  animation: fold-tip-in 140ms ease-out;
+}
+
+.fold-sandbox-tooltip.is-flipped-x {
+  --fold-tip-offset-x: calc(-100% - 14px);
+}
+
+.fold-sandbox-tooltip.is-flipped-y {
+  --fold-tip-offset-y: calc(-100% - 12px);
+}
+
+.fold-sandbox-tooltip-title {
+  display: block;
+  margin-bottom: 0.2rem;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.fold-sandbox-tooltip-paragraph {
+  display: block;
+}
+
+.fold-sandbox-tooltip-paragraph + .fold-sandbox-tooltip-paragraph {
+  margin-top: 0.5em;
+}
+
+/* Class names wear their class's color, lifted toward the paper so they
+   read on the dark tooltip, like the light fill of the points themselves. */
+/* A neuron's weights and bias, named in words or written in a formula, in
+   their colors, lifted toward the paper so they read on the dark tooltip.
+   A weight's number takes its line's color (green adds, red subtracts); the
+   word "weight", which can be either, is split corner to corner, green in the
+   top-left half and red in the bottom-right. */
+.fold-sandbox-tooltip {
+  --tip-positive: color-mix(in srgb, var(--positive) 70%, var(--surface));
+  --tip-negative: color-mix(in srgb, var(--negative) 72%, var(--surface));
+}
+
+.fold-sandbox-tooltip-term {
+  font-weight: 700;
+}
+
+.fold-sandbox-tooltip .tip-weight-positive {
+  color: var(--tip-positive);
+}
+
+.fold-sandbox-tooltip .tip-weight-negative {
+  color: var(--tip-negative);
+}
+
+.fold-sandbox-tooltip-term.is-weight {
+  background-image: linear-gradient(to bottom right, var(--tip-positive) 50%, var(--tip-negative) 50%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.fold-sandbox-tooltip-term.is-bias,
+.fold-sandbox-tooltip .tip-bias {
+  color: color-mix(in srgb, var(--bias) 85%, var(--surface));
+}
+
+/* Math in tooltips, typeset by KaTeX; it takes the tooltip's color and never
+   breaks across lines. */
+.fold-sandbox-tooltip-math {
+  white-space: nowrap;
+}
+
+.fold-sandbox-tooltip-math .katex {
+  font-size: 1.1em;
+}
+
+/* A displayed equation: its own line, centered, like in a LaTeX document. */
+.fold-sandbox-tooltip-display {
+  display: block;
+}
+
+.fold-sandbox-tooltip-display .katex-display {
+  margin: 0.4em 0;
+  text-align: center;
+}
+
+.fold-sandbox-tooltip-display .katex {
+  font-size: 1.1em;
+  white-space: nowrap;
+}
+
+.fold-sandbox-tooltip-class {
+  font-weight: 700;
+}
+
+.fold-sandbox-tooltip-class.is-class-1 {
+  color: color-mix(in srgb, var(--class-a) 85%, var(--surface));
+}
+
+.fold-sandbox-tooltip-class.is-class-2 {
+  color: color-mix(in srgb, var(--class-b) 55%, var(--surface));
+}
+
+.fold-sandbox-tooltip.is-leaving {
+  animation: fold-tip-out 160ms ease both;
+}
+
+@keyframes fold-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fold-tip-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes fold-value-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}

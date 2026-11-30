@@ -3,9 +3,16 @@
   --info-card-gap: clamp(0.38rem, 1cqw, 0.68rem);
   --lesson-card-toggle-size: clamp(1.38rem, 3.05cqw, 1.76rem);
   --lesson-card-toggle-edge-gap: clamp(0.78rem, 1.1vw, 1.05rem);
+  /* Corner-aligned content sits this far from the card's two edges, past the
+     plan toggle that occupies the corner itself. */
+  --lesson-card-corner-inset: calc(var(--lesson-card-toggle-edge-gap) * 2);
   --lesson-card-frame-width: 3px;
   --lesson-card-toggle-bleed-compensation: 0px;
   --lesson-card-divider-y-inset: clamp(0.48rem, 1.15cqw, 0.82rem);
+  /* How far down the projector rope's pull reaches into the card in
+     fullscreen (where the card always scales up by about the same amount);
+     what sits by the top-right corner starts below it. */
+  --lesson-card-rope-clearance: 4.25rem;
   align-items: stretch;
   justify-content: stretch;
   text-align: left;
@@ -13,6 +20,8 @@
 }
 
 .lesson-card-split {
+  --lesson-card-checklist-width: 12.5rem;
+  position: relative;
   display: grid;
   grid-template-columns: minmax(9.5rem, 0.9fr) 1px minmax(0, 5.4fr);
   column-gap: var(--lesson-card-toggle-edge-gap);
@@ -21,7 +30,34 @@
   min-height: 0;
   transition:
     grid-template-columns 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    column-gap 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    column-gap 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 280ms ease;
+}
+
+/* Until the card is on the entry the lesson was left on (see LessonCard). */
+.lesson-card-split.is-restoring {
+  opacity: 0;
+}
+
+/* With the plan collapsed, resting the pointer on this invisible strip along
+   the card's left edge opens the plan (LessonCard decides when). It runs from
+   just below the plan toggle to the card's bottom edge, out to the card's
+   edge in fullscreen too. */
+.lesson-card-edge-zone {
+  position: absolute;
+  z-index: 100;
+  /* Only near the edge: the card's border plus a little inside it, clear of
+     anything near the edge like the network map. */
+  left: calc(
+    -1 * (var(--info-card-padding-resolved) + var(--info-card-extra-x, 0px) + var(--lesson-card-frame-width))
+  );
+  width: calc(var(--lesson-card-frame-width) + 12px);
+  top: calc(
+    var(--lesson-card-toggle-edge-gap) + var(--lesson-card-toggle-size) + 8px -
+      var(--lesson-card-frame-width) - var(--info-card-padding-resolved) -
+      var(--info-card-extra-y, 0px)
+  );
+  bottom: calc(-1 * (var(--info-card-padding-resolved) + var(--info-card-extra-y, 0px)));
 }
 
 .lesson-card-split.is-plan-collapsed {
@@ -29,8 +65,11 @@
   column-gap: 0;
 }
 
+/* It runs past the card's padding to the card's top and bottom edges, so the
+   list scrolls on into the edges instead of stopping short of them. */
 .lesson-card-plan-pane {
-  height: 100%;
+  align-self: stretch;
+  margin-block: calc(-1 * (var(--info-card-padding-resolved) + var(--info-card-extra-y, 0px)));
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -62,7 +101,6 @@
 }
 
 .lesson-card-plan-scroll-shell {
-  --lesson-card-plan-fade-size: clamp(0.85rem, 16cqi, 1.35rem);
   position: relative;
   flex: 1 1 auto;
   height: 100%;
@@ -79,66 +117,24 @@
   display: grid;
   align-content: start;
   gap: clamp(0.12rem, 3.2cqi, 0.22rem);
-  padding: clamp(0.22rem, 5cqi, 0.36rem) 0;
+  /* At the top and bottom, room for the parts of the pane past the card's
+     padding, so the first and last items come to rest where the list used
+     to start and end. */
+  padding: calc(
+      clamp(0.22rem, 5cqi, 0.36rem) + var(--info-card-padding-resolved) +
+        var(--info-card-extra-y, 0px)
+    )
+    0
+    calc(
+      clamp(0.22rem, 5cqi, 0.36rem) + var(--info-card-padding-resolved) +
+        var(--info-card-extra-y, 0px)
+    );
   scrollbar-width: none;
   -ms-overflow-style: none;
-  -webkit-mask-image: linear-gradient(#000, #000);
-  mask-image: linear-gradient(#000, #000);
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
 }
 
 .lesson-card-plan-scroller::-webkit-scrollbar {
   display: none;
-}
-
-.lesson-card-plan-scroll-shell.has-top-fade .lesson-card-plan-scroller {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--lesson-card-plan-fade-size),
-    #000 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--lesson-card-plan-fade-size),
-    #000 100%
-  );
-}
-
-.lesson-card-plan-scroll-shell.has-bottom-fade .lesson-card-plan-scroller {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0,
-    #000 calc(100% - var(--lesson-card-plan-fade-size)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0,
-    #000 calc(100% - var(--lesson-card-plan-fade-size)),
-    transparent 100%
-  );
-}
-
-.lesson-card-plan-scroll-shell.has-top-fade.has-bottom-fade .lesson-card-plan-scroller {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--lesson-card-plan-fade-size),
-    #000 calc(100% - var(--lesson-card-plan-fade-size)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    #000 var(--lesson-card-plan-fade-size),
-    #000 calc(100% - var(--lesson-card-plan-fade-size)),
-    transparent 100%
-  );
 }
 
 .lesson-card-plan-item {
@@ -161,6 +157,49 @@
     color 160ms ease,
     transform 160ms ease;
   overflow: hidden;
+}
+
+/* How far through the entry the learner is: a bar growing along the box's
+   bottom edge, and once it reaches the end, a small check that draws itself
+   in the box's top-right corner (as far from the top as from the right).
+   Both are the box's text color, so they turn paper on the picked one. */
+.lesson-card-plan-item {
+  position: relative;
+}
+
+.lesson-card-plan-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: currentColor;
+  pointer-events: none;
+  transition: width 260ms ease;
+}
+
+.lesson-card-plan-check {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    stroke-dashoffset 320ms ease,
+    opacity 160ms ease;
+}
+
+.lesson-card-plan-check.is-done {
+  stroke-dashoffset: 0;
+  opacity: 1;
 }
 
 .lesson-card-plan-item:hover,
@@ -208,6 +247,14 @@
   text-overflow: ellipsis;
 }
 
+/* In fullscreen the content is scaled, not reflowed, so the plan column and
+   the toggle slide out to the card's left edge by the spare space InfoCard
+   reports (0 in card mode). The lesson content stays centered in what's left. */
+.lesson-card-plan-pane,
+.lesson-card-divider {
+  translate: calc(-1 * var(--info-card-extra-x, 0px)) 0;
+}
+
 .lesson-card-divider {
   width: 1px;
   height: calc(100% - (var(--lesson-card-divider-y-inset) * 2));
@@ -245,7 +292,7 @@
 }
 
 .lesson-card-split.is-plan-collapsed .lesson-card-divider {
-  transform: translateX(calc((var(--info-card-padding) + 1px) * -1));
+  transform: translateX(calc((var(--info-card-padding-resolved) + 1px) * -1));
 }
 
 .lesson-card-split.is-plan-collapsed .lesson-card-divider::before,
@@ -257,9 +304,9 @@
   appearance: none;
   position: absolute;
   left: 0;
-  bottom: calc(
+  top: calc(
     var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) -
-      var(--info-card-padding) + var(--lesson-card-toggle-bleed-compensation)
+      var(--info-card-padding-resolved) + var(--lesson-card-toggle-bleed-compensation)
   );
   width: var(--lesson-card-toggle-size);
   height: var(--lesson-card-toggle-size);
@@ -272,11 +319,37 @@
   overflow: hidden;
   z-index: 101;
   box-shadow: var(--underlay-shadow-sm);
-  transition: background-color 180ms ease;
+  translate: calc(-1 * var(--info-card-extra-x, 0px)) calc(-1 * var(--info-card-extra-y, 0px));
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    opacity 220ms ease;
 }
 
-.lesson-card.is-card-fullscreen {
-  --lesson-card-toggle-bleed-compensation: var(--info-card-fullscreen-bleed);
+/* Hidden until the mouse comes near (LessonCard adds is-revealed) or it has
+   keyboard focus. Touch screens have no hover, so it always shows there. */
+.lesson-card-plan-toggle.is-revealed,
+.lesson-card-plan-toggle:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .lesson-card-plan-toggle {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* With the plan collapsed, sit as far from the card's left edge as from its
+   top edge: undo the card padding and the 1px divider column. */
+.lesson-card-split.is-plan-collapsed .lesson-card-plan-toggle {
+  left: calc(
+    var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) -
+      var(--info-card-padding-resolved) - 1px + var(--lesson-card-toggle-bleed-compensation)
+  );
 }
 
 .lesson-card-plan-toggle-icon {
@@ -307,9 +380,38 @@
   transform: translate(-50%, -50%) rotate(180deg);
 }
 
-.lesson-card-plan-toggle:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 0.16rem;
+/* The checklist's toggle mirrors the plan's in the top-right corner: as far
+   from the card's right edge as from its top when the checklist is closed,
+   and just left of the checklist when it's open. It points left to open and
+   right to close. In fullscreen it slides out to the card's corner. */
+.lesson-card-checklist-toggle {
+  left: auto;
+  right: calc(
+    var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) -
+      var(--info-card-padding-resolved) + var(--lesson-card-toggle-bleed-compensation)
+  );
+  translate: var(--info-card-extra-x, 0px) calc(-1 * var(--info-card-extra-y, 0px));
+  transition:
+    right 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    opacity 220ms ease;
+}
+
+/* (The plan's collapsed position doesn't apply to it.) */
+.lesson-card-split .lesson-card-plan-toggle.lesson-card-checklist-toggle {
+  left: auto;
+}
+
+.lesson-card-split.is-checklist-open .lesson-card-checklist-toggle {
+  right: calc(var(--lesson-card-checklist-width) + var(--lesson-card-toggle-edge-gap));
+}
+
+.lesson-card-checklist-toggle .lesson-card-plan-toggle-icon {
+  transform: translate(-50%, -50%) rotate(180deg);
+}
+
+.lesson-card-checklist-toggle.is-collapsed .lesson-card-plan-toggle-icon {
+  transform: translate(-50%, -50%) rotate(0deg);
 }
 
 .lesson-card-content-pane {
@@ -320,69 +422,140 @@
   justify-content: center;
   container-type: inline-size;
   overflow: visible;
-  transition: padding-left 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    padding-left 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    padding-right 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* With the checklist open, the content keeps clear of it on the right. */
+.lesson-card-split.is-checklist-open .lesson-card-content-pane {
+  padding-right: calc(var(--lesson-card-checklist-width) + var(--lesson-card-toggle-edge-gap));
+}
+
+/* Switching lesson entries fades the new one in rather than swapping it. */
+.lesson-card-content-pane > :not(.lesson-card-plan-toggle) {
+  animation: lesson-entry-in 280ms ease both;
+}
+
+@keyframes lesson-entry-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .lesson-card-split.is-plan-collapsed .lesson-card-content-pane {
   padding-left: 0;
 }
 
-.lesson-card-media-stack {
-  width: min(100%, 56vw, 48rem);
+/* Readings: the page itself, filling the card right out to its edges, past
+   the card's padding to the frame (and over to the plan's divider while the
+   plan is open), with nothing around it. */
+.lesson-card-reading {
+  --reading-bleed-x: calc(var(--info-card-padding-resolved) + var(--info-card-extra-x, 0px));
+  --reading-bleed-y: calc(var(--info-card-padding-resolved) + var(--info-card-extra-y, 0px));
+  position: absolute;
+  top: calc(-1 * var(--reading-bleed-y));
+  right: calc(-1 * var(--reading-bleed-x));
+  bottom: calc(-1 * var(--reading-bleed-y));
+  /* The divider slides out with the plan in fullscreen (by the spare
+     width), so the reading reaches that much further too. */
+  left: calc(-1 * (var(--lesson-card-toggle-edge-gap) + var(--info-card-extra-x, 0px)));
+  background: #fff;
+  transition: left 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* A reading runs right up to the frame. Under the card's tilt the page's
+   edge and the frame's edge each blur over a pixel, and the paper behind
+   them would show as a light hairline between the frame and anything dark
+   along it (like the progress bar), so a ring of ink sits behind it. */
+.lesson-card:has(.lesson-card-reading) {
+  box-shadow: var(--underlay-shadow), inset 0 0 0 1.5px var(--line);
+}
+
+.lesson-card.is-card-fullscreen:has(.lesson-card-reading) {
+  box-shadow: inset 0 0 0 1.5px var(--line);
+}
+
+/* With the plan collapsed, out to the card's left edge too. */
+.lesson-card-split.is-plan-collapsed .lesson-card-reading {
+  left: calc(-1 * (var(--reading-bleed-x) + 1px));
+}
+
+.lesson-card-reading-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+
+.lesson-card-reading-frame.is-loaded {
+  opacity: 1;
+}
+
+/* How much of the part to read has been read: a bar along the card's bottom
+   edge, on a faint track as long as the edge. In fullscreen the card runs a
+   little past the screen's bottom, so it lifts by that much to stay seen. */
+.lesson-card-reading-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--lesson-card-reading-bar-lift, 0px);
+  height: 8px;
+  background: rgba(31, 28, 24, 0.12);
+  pointer-events: none;
+}
+
+.info-card-screen.is-card-fullscreen .lesson-card-reading-progress {
+  --lesson-card-reading-bar-lift: max(
+    0px,
+    calc(var(--info-card-fullscreen-bleed) / var(--info-card-content-scale, 1) - var(--lesson-card-frame-width))
+  );
+}
+
+.lesson-card-reading-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--line);
+  transition: width 240ms ease;
+}
+
+/* Lectures: a black screen that fills the content area. The video takes the
+   full width and is letterboxed, always leaving a bottom bar for the label. */
+.lesson-card-video-screen {
+  --lesson-card-video-bar: clamp(2.5rem, 10cqh, 3.8rem);
+  position: relative;
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-width: 0;
   min-height: 0;
-  align-self: center;
-  justify-self: center;
-  display: grid;
-  justify-items: center;
-  gap: clamp(0.72rem, 1.8cqw, 1.08rem);
-  margin-inline: auto;
-}
-
-.lesson-card-video-meta {
-  width: 100%;
-  min-width: 0;
-  display: grid;
-  gap: clamp(0.18rem, 0.48cqw, 0.28rem);
-  justify-items: center;
-  text-align: center;
-}
-
-.lesson-card-video-title {
-  margin: 0;
-  width: 100%;
-  min-width: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.77rem, 4.05cqw, 2.52rem);
-  line-height: 1.08;
-  letter-spacing: 0.01em;
-  font-weight: 400;
-  color: var(--text);
-}
-
-.lesson-card-video-author {
-  margin: 0;
-  width: fit-content;
-  max-width: 100%;
-  min-width: 0;
-  justify-self: center;
-  display: inline-block;
-  font-family: var(--font-body);
-  font-size: clamp(0.82rem, 1.9vw, 0.98rem);
-  line-height: 1.2;
-  font-weight: 600;
-  letter-spacing: 0.015em;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-decoration: none;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  border-radius: 0.4rem;
+  background: #0b0a09;
   overflow: hidden;
-  text-overflow: ellipsis;
-  transition: color 160ms ease;
+  /* In fullscreen the screen grows out to the card's edges (by the spare
+     space InfoCard reports), so the video uses the whole width. */
+  margin: calc(-1 * var(--info-card-extra-y, 0px)) calc(-1 * var(--info-card-extra-x, 0px));
 }
 
-a.lesson-card-video-author:hover,
-a.lesson-card-video-author:focus-visible {
-  color: var(--text);
+.lesson-card-video-label {
+  position: absolute;
+  right: clamp(0.75rem, 2.2cqw, 1.3rem);
+  bottom: 0;
+  height: var(--lesson-card-video-bar);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 5cqw, 2.75rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  color: var(--surface);
+  pointer-events: none;
 }
 
 .lesson-card-intro {
@@ -395,10 +568,6 @@ a.lesson-card-video-author:focus-visible {
   align-items: center;
   justify-content: center;
   text-align: center;
-}
-
-.lesson-card.is-card-fullscreen .lesson-card-intro {
-  width: min(100%, 56rem);
 }
 
 .lesson-card-next-up {
@@ -414,11 +583,6 @@ a.lesson-card-video-author:focus-visible {
 .lesson-card-next-up:hover .lesson-card-intro-main,
 .lesson-card-next-up:focus-visible .lesson-card-intro-main {
   color: var(--muted);
-}
-
-.lesson-card-next-up:focus-visible {
-  outline: 3px solid var(--line);
-  outline-offset: 0.35rem;
 }
 
 .lesson-card-intro-title {
@@ -476,12 +640,6 @@ a.lesson-card-video-author:focus-visible {
   text-align: left;
 }
 
-.lesson-card.is-card-fullscreen .lesson-card-document {
-  max-width: min(100%, 58rem);
-  margin-top: clamp(1.4rem, 4.5vh, 3rem);
-  padding: clamp(1rem, 3.2vh, 2rem) clamp(2.25rem, 5vw, 5rem) 0;
-}
-
 .lesson-card-split.is-plan-collapsed .lesson-card-document {
   max-width: min(100%, 64rem);
 }
@@ -522,22 +680,29 @@ a.lesson-card-video-author:focus-visible {
 }
 
 .lesson-card-player-shell {
-  width: 100%;
+  width: min(100cqw, calc((100cqh - 2 * var(--lesson-card-video-bar)) * 16 / 9));
   box-sizing: border-box;
-  justify-self: center;
-  min-height: 0;
+  flex: none;
   aspect-ratio: 16 / 9;
-  border: var(--frame-strong);
-  border-radius: 0.45rem;
+  position: relative;
   overflow: hidden;
-  background: #111;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  background: #000;
 }
 
+.lesson-card-player-poster,
 .lesson-card-player {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.lesson-card-player-poster {
+  object-fit: cover;
+}
+
+.lesson-card-player {
   min-height: 0;
   border: 0;
   opacity: 0;
@@ -561,6 +726,310 @@ a.lesson-card-video-author:focus-visible {
   }
 
   .lesson-card-split {
-    column-gap: var(--info-card-padding);
+    column-gap: var(--info-card-padding-resolved);
   }
+}
+
+/* ── The checklist on the right (sandboxes) ──
+   It mirrors the plan: it slides in from the card's right edge (out to the
+   card's edge in fullscreen), behind a divider line, and pushes the content
+   left rather than covering it. */
+.lesson-card-edge-zone.is-right {
+  left: auto;
+  right: calc(
+    -1 * (var(--info-card-padding-resolved) + var(--info-card-extra-x, 0px) + var(--lesson-card-frame-width))
+  );
+}
+
+.lesson-card-checklist-pane {
+  /* How far it reaches past the card's padding, up to the card's top edge
+     and down to its bottom edge (like the plan), so its list scrolls on
+     into both. */
+  --checklist-bleed-y: calc(var(--info-card-padding-resolved) + var(--info-card-extra-y, 0px));
+  position: absolute;
+  top: calc(-1 * var(--checklist-bleed-y));
+  right: 0;
+  bottom: calc(-1 * var(--checklist-bleed-y));
+  z-index: 4;
+  /* Opens like the plan: its width grows in from the card's edge (its
+     contents stay put at full width, revealed as it grows), the divider
+     riding along its inner edge, while it fades and slides in. */
+  width: 0;
+  overflow: hidden;
+  translate: var(--info-card-extra-x, 0px) 0;
+  opacity: 0;
+  transform: translateX(0.55rem);
+  pointer-events: none;
+  transition:
+    width 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 240ms ease,
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lesson-card-split.is-checklist-open .lesson-card-checklist-pane {
+  width: var(--lesson-card-checklist-width);
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+/* The contents, at the pane's full width and anchored to the card's edge.
+   The header sits at the top, level with the corner toggle (as far from the
+   card's top edge as the toggle is), and the list scrolls up under it. */
+.lesson-card-checklist-inner {
+  --checklist-header-top: calc(
+    var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) +
+      var(--lesson-card-toggle-bleed-compensation)
+  );
+  --checklist-header-fade: 1.1rem;
+  /* The toggle's size, as LessonCard copies it over. */
+  --checklist-row: var(--checklist-toggle-size, var(--lesson-card-toggle-size));
+  /* Where the list comes to rest: just under the header, and clear of the
+     projector rope. */
+  --checklist-list-top: max(
+    calc(var(--checklist-header-top) + var(--checklist-row) + 0.75rem),
+    var(--lesson-card-rope-clearance)
+  );
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--lesson-card-checklist-width);
+  display: flex;
+  flex-direction: column;
+  padding-left: calc(var(--lesson-card-toggle-edge-gap) + 1px);
+}
+
+/* Its divider, like the plan's. */
+.lesson-card-checklist-pane::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: calc(var(--lesson-card-divider-y-inset) + var(--checklist-bleed-y));
+  bottom: calc(var(--lesson-card-divider-y-inset) + var(--checklist-bleed-y));
+  width: 2px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+/* Its row is as tall as the toggle, so the labels sit level with it. Once
+   the list is scrolled, paper fades in behind it, down to where the list
+   rests and fading out just above that, so items scrolling up slide under
+   the labels (and clear of the rope) instead of running into them. It
+   starts just right of the divider. */
+.lesson-card-checklist-header {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 2px;
+  right: 0;
+  box-sizing: content-box;
+  height: var(--checklist-row);
+  padding: var(--checklist-header-top) 0 0 calc(var(--lesson-card-toggle-edge-gap) - 1px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.lesson-card-checklist-header::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--checklist-list-top);
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    var(--surface) calc(100% - var(--checklist-header-fade)),
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.lesson-card-checklist-header.is-over-list::before {
+  opacity: 1;
+}
+
+.lesson-card-checklist-progress {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The items scroll when they outrun the pane, without a scrollbar, up
+   under the header at the top and on into the card's edge at the bottom
+   (like the plan). At rest, the first item sits just under the header. The
+   list sits out to the left by the items' padding, so the boxes line up
+   with the label. */
+.lesson-card-checklist {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 0 0 -0.3rem;
+  padding: var(--checklist-list-top) 0 calc(var(--lesson-card-divider-y-inset) + var(--checklist-bleed-y));
+  list-style: none;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.lesson-card-checklist::-webkit-scrollbar {
+  display: none;
+}
+
+
+.lesson-card-checklist-item {
+  appearance: none;
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 0.55rem;
+  padding: 0.45rem 0.5rem 0.45rem 0.3rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  font: inherit;
+  font-family: var(--font-body);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--text);
+  transition: color 220ms ease;
+}
+
+.lesson-card-checklist-item.is-done {
+  color: var(--text-fade);
+}
+
+.lesson-card-checklist-box {
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-top: 0.08rem;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line);
+  border-radius: 0.22rem;
+  background: var(--surface);
+  transition: background-color 220ms ease;
+}
+
+.lesson-card-checklist-box svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 12;
+  stroke-dashoffset: 12;
+  transition: stroke-dashoffset 260ms ease;
+}
+
+.lesson-card-checklist-item.is-done .lesson-card-checklist-box {
+  background: var(--line);
+}
+
+.lesson-card-checklist-item.is-done .lesson-card-checklist-box svg {
+  stroke-dashoffset: 0;
+}
+
+/* ── A task just got done ──
+   A small ink note in the top-right corner, where the checklist lives, as
+   far from the card's top edge as from its right edge (the corner toggle's
+   gap), or just left of the checklist when it's open, like the toggle. It
+   slides in from past the card's right edge, stays a moment, and slides
+   back out. */
+.lesson-card-note {
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 14rem;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  border-radius: 0.4rem;
+  text-align: left;
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: var(--underlay-shadow-sm);
+  font-family: var(--font-body);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+/* The unseen stand-in in the card, which does the sliding. */
+.lesson-card-toast {
+  --toast-inset: calc(
+    var(--lesson-card-toggle-edge-gap) - var(--lesson-card-frame-width) - var(--info-card-padding-resolved) +
+      var(--lesson-card-toggle-bleed-compensation)
+  );
+  --toast-right: var(--toast-inset);
+  position: absolute;
+  top: var(--toast-inset);
+  right: var(--toast-right);
+  visibility: hidden;
+  pointer-events: none;
+  /* Off past the card's right edge (past the content's padding too), until
+     shown. */
+  translate: calc(
+      var(--info-card-extra-x, 0px) + 100% + var(--toast-right) + var(--info-card-padding-resolved, 0px) + 1rem
+    )
+    calc(-1 * var(--info-card-extra-y, 0px));
+  transition:
+    translate 460ms cubic-bezier(0.55, 0, 0.75, 0.2),
+    right 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lesson-card-split.is-checklist-open .lesson-card-toast {
+  --toast-right: calc(var(--lesson-card-checklist-width) + var(--lesson-card-toggle-edge-gap));
+}
+
+.lesson-card-toast.is-shown {
+  translate: var(--info-card-extra-x, 0px) calc(-1 * var(--info-card-extra-y, 0px));
+  transition-timing-function: cubic-bezier(0.22, 1.2, 0.36, 1), cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The note that's seen, over the whole page (the projector rope included),
+   put on the stand-in's place each frame. */
+.lesson-card-toast-seen {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 90;
+  cursor: pointer;
+  pointer-events: none;
+}
+
+.lesson-card-toast-seen.is-shown {
+  pointer-events: auto;
+}
+
+/* A task the checklist was asked to show glows briefly. */
+.lesson-card-checklist-item.is-flashed {
+  animation: lesson-card-checklist-flash 1600ms ease-out;
+}
+
+@keyframes lesson-card-checklist-flash {
+  0%,
+  25% {
+    background-color: color-mix(in srgb, var(--highlight) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+/* A bold title on its own line, then the task. */
+.lesson-card-toast-label {
+  display: block;
+  margin-bottom: 0.15rem;
+  font-weight: 700;
+}
+
+.lesson-card-toast-text {
+  display: block;
 }

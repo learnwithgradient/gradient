@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
+// Double-clicking the card toggles fullscreen, except on these. Content with its
+// own double-click gesture opts out with data-fullscreen-ignore.
 const FULLSCREEN_IGNORE_SELECTOR =
-  "a, button, input, textarea, select, label, iframe, video, audio, [role='button'], [contenteditable='true']";
-const FULLSCREEN_ANIMATION_MS = 720;
+  "a, button, input, textarea, select, label, iframe, video, audio, [role='button'], [contenteditable='true'], [data-fullscreen-ignore]";
+export const FULLSCREEN_ANIMATION_MS = 720;
+// Sent on window to ask any fullscreen card to go back to card mode (the deck
+// does this before dealing a new card on top of it).
+export const EXIT_FULLSCREEN_EVENT = "info-card:exit-fullscreen";
 
 const DEAL_TILT_MIN_DEG = 1.6;
 const DEAL_TILT_MAX_DEG = 3.9;
@@ -66,6 +71,8 @@ function InfoCard({
   const [fullscreenMotion, setFullscreenMotion] = useState(null);
   const [hasEntered, setHasEntered] = useState(false);
   const handledDoubleClickMouseDownRef = useRef(false);
+  const shellRef = useRef(null);
+  const contentRef = useRef(null);
   const screenClassNames = [
     "info-card-screen",
     screenClassName,
@@ -175,15 +182,46 @@ function InfoCard({
     };
 
     window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener(EXIT_FULLSCREEN_EVENT, exitFullscreen);
 
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener(EXIT_FULLSCREEN_EVENT, exitFullscreen);
     };
   }, [isFullscreen]);
+
+  // Card content is laid out once at the card-mode size and scaled as a whole to
+  // fit the card's current size, so fullscreen shows the same arrangement
+  // (same line breaks) only bigger, and the transition is a single smooth zoom.
+  // When the card's shape differs from the layout's (fullscreen is wider), the
+  // spare space on each side, in layout pixels, is exposed as
+  // --info-card-extra-x / -y so edge-anchored pieces (a sidebar, a corner
+  // control) can translate out to the card's edges.
+  useEffect(() => {
+    const shell = shellRef.current;
+    const content = contentRef.current;
+    if (!shell || !content || typeof ResizeObserver === "undefined") return undefined;
+
+    const observer = new ResizeObserver(() => {
+      const baseWidth = Math.max(1, content.offsetWidth);
+      const baseHeight = Math.max(1, content.offsetHeight);
+      let scale = Math.min(shell.clientWidth / baseWidth, shell.clientHeight / baseHeight);
+      if (Math.abs(scale - 1) < 0.002) scale = 1;
+      const extraX = Math.max(0, (shell.clientWidth / scale - baseWidth) / 2);
+      const extraY = Math.max(0, (shell.clientHeight / scale - baseHeight) / 2);
+      content.style.setProperty("--info-card-content-scale", String(scale));
+      content.style.setProperty("--info-card-extra-x", `${extraX < 0.5 ? 0 : extraX}px`);
+      content.style.setProperty("--info-card-extra-y", `${extraY < 0.5 ? 0 : extraY}px`);
+    });
+    observer.observe(shell);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
 
   return (
     <main className={screenClassNames} aria-live="polite">
       <section
+        ref={shellRef}
         className={cardClassNames}
         role={role}
         aria-label={ariaLabel}
@@ -191,7 +229,9 @@ function InfoCard({
         onMouseDown={handleCardMouseDown}
         onDoubleClick={handleCardDoubleClick}
       >
-        {children}
+        <div ref={contentRef} className="info-card-content">
+          {children}
+        </div>
       </section>
     </main>
   );
