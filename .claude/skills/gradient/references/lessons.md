@@ -61,7 +61,11 @@
   `to` (anchors on the page; leave one out for the page's start or end).
   It's served through `app/api/reading`, which passes the page through
   sandboxed with a `<base>` and a small script that reports how far the
-  part has been read; a bar along the card's bottom edge shows the
+  part has been read. It also gives the page a stand-in for browser storage
+  (a sandboxed page can't read its own, and the error stops its scripts
+  partway, which is what broke the MIT book's layout) and Bootstrap's icon
+  font from a copy any page may load (its own site's copy shows as empty
+  boxes). A bar along the card's bottom edge shows the
   furthest point (remembered per reading). Check the page's anchors before
   using them. Readings go right before what they prepare for, or right
   after the hands-on they explain (Reading 4, on universal approximation,

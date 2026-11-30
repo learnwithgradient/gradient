@@ -130,8 +130,38 @@ export async function GET(request) {
     return new Response("The reading couldn't be loaded.", { status: 502 });
   }
 
-  const base = `<base href="${reading.page}">`;
+  // The page is sandboxed, so it has no storage of its own, and just reading
+  // localStorage throws. That stops the page's own scripts partway (a Quarto
+  // book, say, never gets to hide its contents where a margin caption would
+  // overlap them), so before any of them run it gets a stand-in that lasts as
+  // long as the page.
+  const storage = `<script>(function () {
+  function memory() {
+    var data = {};
+    return {
+      getItem: function (k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+      setItem: function (k, v) { data[k] = String(v); },
+      removeItem: function (k) { delete data[k]; },
+      clear: function () { data = {}; },
+      key: function (i) { return Object.keys(data)[i] || null; },
+      get length() { return Object.keys(data).length; }
+    };
+  }
+  ["localStorage", "sessionStorage"].forEach(function (name) {
+    try { window[name].getItem("gradient"); }
+    catch (error) {
+      try { Object.defineProperty(window, name, { value: memory(), configurable: true }); } catch (ignored) {}
+    }
+  });
+})();</script>`;
+  const base = `<base href="${reading.page}">${storage}`;
   html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (head) => `${head}${base}`) : `${base}${html}`;
+  // A sandboxed page can't load fonts from its own site unless that site
+  // allows any origin, and most don't, so their icon fonts show as empty
+  // boxes. Bootstrap's icons (used by Quarto books, like MIT's) come from a
+  // copy that does; this only takes effect on pages that use that font.
+  const iconFont = `<style>@font-face{font-display:block;font-family:"bootstrap-icons";src:url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/fonts/bootstrap-icons.woff2") format("woff2"),url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/fonts/bootstrap-icons.woff") format("woff")}</style>`;
+  html = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${iconFont}</head>`) : html;
   const script = reporterScript(reading.from, reading.to);
   html = /<\/body>/i.test(html) ? html.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${script}</body>`) : `${html}${script}`;
 
