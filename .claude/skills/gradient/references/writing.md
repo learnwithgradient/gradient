@@ -122,6 +122,25 @@ Each clause leads to the next one, and the cause comes before the effect.
 - **Capitalize** neuron titles as "Layer 1, Neuron 1" and the output's as
   "Output".
 
+## Problem sets
+
+- Every question takes thought: no answer can be lifted straight from a
+  sentence in the lesson. Easy sets test the ideas without heavy math;
+  hard sets mix rigorous math research leans on with interview-style
+  scenarios built on real results (a paper, an incident), each checked.
+- Every wrong option is one specific, plausible mistake. A wrong number is
+  what you'd get by slipping at one step and doing the rest right (never
+  just the answer plus or minus one), and a wrong statement is mostly true
+  with one thing wrong.
+- Word options in a question are the same length (within a few
+  characters), and the right one is never the odd one out by length.
+- A wrong option's `why` says what's wrong with it, and its `hint` points
+  toward the right way of thinking, often as a question, without naming
+  the answer. The right option's `explain` walks through why it's right,
+  with every number shown. Options are shuffled, so never refer to one by
+  its letter.
+- Check every number by computing it before it ships.
+
 ## Checklist items
 
 These are short, concrete things to do, one per line, in the same voice:

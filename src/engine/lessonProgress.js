@@ -7,7 +7,8 @@
 //   lecture has a start and end), with VIDEO_DONE_SHARE counting as all of
 //   it, since videos end on credits;
 // - a reading: how far through its part to read it's been scrolled;
-// - a hands-on: the share of its checklist that's done.
+// - a hands-on: the share of its checklist that's done;
+// - a problem set: the share of its questions answered right.
 // The intro and Next Up have nothing to finish.
 
 export const VIDEO_DONE_SHARE = 0.95;
@@ -15,10 +16,12 @@ export const VIDEO_DONE_SHARE = 0.95;
 export const checklistStorageKey = (lesson, entry) =>
   `gradient.checklist.${lesson.section}.${lesson.topic}.${lesson.subtopic}.${entry.id}`;
 export const readingStorageKey = (entry) => `gradient.reading.${entry.id}`;
+export const problemSetStorageKey = (entry) => `gradient.problems.${entry.id}`;
 const videoStorageKey = (entry) => `gradient.video.${entry.id}`;
 
 export function isTrackedEntry(entry) {
   if (entry?.kind === "video" || entry?.kind === "reading") return true;
+  if (entry?.kind === "problem-set") return Boolean(entry.sections?.length);
   return entry?.kind === "sandbox" && Boolean(entry.checklist?.length);
 }
 
@@ -90,12 +93,40 @@ export function videoShare(watch, entry) {
   return clampShare(watched / (to - from) / VIDEO_DONE_SHARE);
 }
 
+// ── Problem sets: the order each learner sees, and what they've picked ──
+// The seed fixes the learner's shuffled order of questions and options; the
+// picks are, per question id, the ids of the options picked so far, in order.
+
+export function loadProblemSetState(entry) {
+  try {
+    const saved = JSON.parse(readStorage(problemSetStorageKey(entry)) ?? "null");
+    if (saved && Number.isFinite(saved.seed) && saved.picks && typeof saved.picks === "object") {
+      return { seed: saved.seed >>> 0, picks: saved.picks };
+    }
+  } catch {
+    // Unreadable: start over.
+  }
+  return { seed: Math.floor(Math.random() * 2 ** 32), picks: {} };
+}
+
+export function saveProblemSetState(entry, state) {
+  writeStorage(problemSetStorageKey(entry), JSON.stringify(state));
+}
+
+// The share of the set's questions answered right (in any number of tries).
+export function problemSetShare(entry, picks) {
+  const questions = entry.sections.flatMap((section) => section.questions);
+  const solved = questions.filter((question) => picks[question.id]?.includes?.(question.answer)).length;
+  return questions.length ? solved / questions.length : 0;
+}
+
 // ── Any entry ──
 
 export function loadEntryProgress(lesson, entry) {
   if (!isTrackedEntry(entry)) return 0;
   if (entry.kind === "video") return videoShare(loadVideoWatch(entry), entry);
   if (entry.kind === "reading") return readingShare(Number(readStorage(readingStorageKey(entry))));
+  if (entry.kind === "problem-set") return problemSetShare(entry, loadProblemSetState(entry).picks);
   try {
     const done = JSON.parse(readStorage(checklistStorageKey(lesson, entry)) ?? "[]");
     const ids = new Set(entry.checklist.map((task) => task.id));

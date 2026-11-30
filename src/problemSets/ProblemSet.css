@@ -1,0 +1,236 @@
+/* ── Problem sets ──
+   Multiple-choice questions on paper, in a reading's fixed-width column.
+   Right and wrong are shown in ink, not color (green and red mean a sign on
+   this site): a right pick's circle fills with ink while a check draws
+   itself in, like a done checklist item; a wrong pick's letter gives way to
+   a cross and its text fades. Notes and explanations open by growing to
+   their height. */
+
+.problem-set .problem {
+  margin-top: 1.7rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(31, 28, 24, 0.14);
+}
+
+.problem-set h2 + .problem {
+  margin-top: 0.4rem;
+  padding-top: 0.6rem;
+  border-top: 0;
+}
+
+.problem-set .problem-prompt {
+  margin: 0 0 0.75rem;
+}
+
+.problem-number {
+  font-weight: 700;
+}
+
+.problem-options {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reading-article .problem-options li {
+  margin: 0;
+}
+
+.problem-option-button {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  column-gap: 0.75rem;
+  align-items: start;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 240ms ease;
+}
+
+.problem-option-button:focus,
+.problem-option-button:focus-visible {
+  outline: none;
+}
+
+/* Hovering an option you can still pick grows a soft paper highlight
+   behind it, which fades away again. */
+.problem-option-button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--surface-soft);
+  opacity: 0;
+  transform: scale(0.97);
+  transition:
+    opacity 200ms ease,
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.problem-option-button:not(:disabled):hover::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.problem-option-button:disabled {
+  cursor: default;
+}
+
+.problem-option-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.02rem;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  box-sizing: border-box;
+  transition:
+    background-color 260ms ease,
+    border-color 260ms ease;
+}
+
+.problem-option-letter {
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  transition: opacity 200ms ease;
+}
+
+.problem-option-mark-art {
+  position: absolute;
+  inset: 0.2rem;
+  width: calc(100% - 0.4rem);
+  height: calc(100% - 0.4rem);
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.problem-option-check,
+.problem-option-cross {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 320ms ease 120ms;
+}
+
+.problem-option-check {
+  stroke: var(--surface);
+}
+
+.problem-option-text {
+  min-width: 0;
+  padding-top: 0.04rem;
+  transition: color 260ms ease;
+}
+
+/* Right: the circle fills with ink and a paper check draws itself in. */
+.problem-option.is-right .problem-option-mark {
+  background: var(--line);
+}
+
+.problem-option.is-right .problem-option-letter,
+.problem-option.is-wrong .problem-option-letter {
+  opacity: 0;
+}
+
+.problem-option.is-right .problem-option-check,
+.problem-option.is-wrong .problem-option-cross {
+  stroke-dashoffset: 0;
+}
+
+/* Wrong: a cross draws itself in and the option's text fades. */
+.problem-option.is-wrong .problem-option-text {
+  color: var(--text-fade);
+}
+
+/* Once solved, the options that weren't picked step back too. */
+.problem.is-solved .problem-option:not(.is-right):not(.is-wrong) .problem-option-text {
+  color: var(--text-fade);
+}
+
+.problem.is-solved .problem-option:not(.is-right):not(.is-wrong) .problem-option-mark {
+  border-color: var(--text-fade);
+}
+
+/* A note or explanation opening: its height grows from 0 to its content's,
+   while the content fades and slides in. */
+.problem-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease;
+}
+
+.problem-reveal.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.problem-reveal-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.problem-reveal-inner > * {
+  transform: translateY(-0.35rem);
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.problem-reveal.is-open .problem-reveal-inner > * {
+  transform: none;
+}
+
+/* Why a wrong option is wrong, and a hint, lined up under its text. */
+.problem-note .problem-reveal-inner {
+  padding-left: 2.95rem;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.reading-article .problem-note p {
+  margin: 0.15rem 0 0.45rem;
+}
+
+.reading-article .problem-note p.problem-hint {
+  margin-bottom: 0.7rem;
+}
+
+.problem-hint-label {
+  margin-right: 0.5em;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
+/* Why the right answer is right. */
+.reading-article .problem-explain p {
+  margin: 0.7rem 0 0;
+  padding: 0.8rem 1rem;
+  border-radius: 0.6rem;
+  background: var(--surface-soft);
+  font-size: 0.88rem;
+  line-height: 1.58;
+}

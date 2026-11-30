@@ -58,6 +58,10 @@ consistent everywhere, and use as few moving parts as possible.
     corner, green top-left and red bottom-right, since a weight can be either.
     A bias is orange (`--bias` `#e0702a`), as a word and as a number.
   - `--line` ink and `--surface` paper for everything else.
+  - Right and wrong (a problem set's answers) are shown in ink, never in
+    green and red, which mean a sign: a right pick's circle fills with ink
+    as a check draws itself in, and a wrong pick gets a drawn cross and
+    fades.
 - Each color means one thing everywhere. Data points are a lighter tint of
   their class color with a slightly darker border of the same hue.
 

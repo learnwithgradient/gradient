@@ -1,3 +1,4 @@
+import { ACTIVATION_PROBLEM_SETS } from "../problemSets/activationFunctions";
 import { FOLD_TASKS } from "../sandboxes/foldTasks";
 import { toKebabCase } from "./lessonRouting";
 
@@ -31,6 +32,12 @@ function article(id, label, title) {
 
 function reading(id, label, title, page, { from = null, to = null } = {}) {
   return { id: `reading-${id}`, kind: "reading", label, title, page, from, to };
+}
+
+// A problem set: multiple-choice questions (src/problemSets), on paper like a
+// reading written for the site. Its progress is the share answered right.
+function problemSet(id, label, set) {
+  return { id: `problems-${id}`, kind: "problem-set", label, ...set };
 }
 
 const LESSON_CONTENT = {
@@ -113,6 +120,10 @@ const LESSON_CONTENT = {
     // Written for the site: the gated activation inside today's language
     // models, building on SiLU, slopes and the folding sheets.
     article("swiglu", "Reading 5", "SwiGLU, the activation inside today's language models"),
+    // Last, to put it all together: the core ideas, then research math and
+    // interview problems built on real results.
+    problemSet("activation-core", "Problem Set 1", ACTIVATION_PROBLEM_SETS.core),
+    problemSet("activation-research", "Problem Set 2", ACTIVATION_PROBLEM_SETS.research),
   ],
 };
 

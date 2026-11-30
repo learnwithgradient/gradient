@@ -88,6 +88,21 @@
   click plays it again), and give every number a tooltip with the exact
   operation that made it. The SwiGLU reading (`SwigluReading.jsx`) is the
   model.
+- A problem set is `problemSet(id, label, set)` ("Problem Set 1", …), with
+  its questions in a data file in `src/problemSets/` (Activation
+  Functions': `activationFunctions.js`), shown by `ProblemSet.jsx` on paper
+  in the reading pane's fixed-width column. Each question is multiple
+  choice: a prompt, options with stable ids, the right one's id, and an
+  `explain`; every wrong option has a `why` (what's wrong with it) and a
+  `hint` that turns the learner toward the right one without giving it
+  away. Each learner sees the questions (within each section) and their
+  options in an order shuffled once and kept (a seed saved with their
+  picks under `gradient.problems.<entry id>`). A wrong pick is crossed out
+  and its note grows open under it, and they can try again; the right
+  one is checked and its explanation grows open. Its progress, in the plan
+  and in the bar along the bottom edge, is the share answered right, so
+  finishing shows "Module complete!". Problem sets go at the end of the
+  lesson. See `writing.md` for how to write them.
 - A checklist is a list of tasks the learner can't tick: each is
   `{ id, text, test }`, and it ticks itself once its `test` has passed on
   the sandbox's report for half a second straight (`TASK_HOLD_MS` in

@@ -20,6 +20,7 @@ import {
 import FoldingSandbox, { FoldingLineSandbox } from "../sandboxes/FoldingSandbox";
 import SlopeSandbox from "../sandboxes/SlopeSandbox";
 import { ARTICLES } from "../readings";
+import ProblemSet from "../problemSets/ProblemSet";
 
 const SANDBOXES = {
   "activation-slope": SlopeSandbox,
@@ -420,6 +421,10 @@ function LessonContent({
         {entry.body ? <p className="lesson-card-document-body">{entry.body}</p> : null}
       </article>
     );
+  }
+
+  if (entry.kind === "problem-set" && entry.sections) {
+    return <ProblemSet key={entry.id} entry={entry} onProgress={(value) => onEntryProgress?.(entry.id, value)} />;
   }
 
   if (entry.kind === "problem-set" || entry.kind === "lab-problem") {
