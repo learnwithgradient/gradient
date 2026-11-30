@@ -200,20 +200,27 @@
   transform: none;
 }
 
-/* Why a wrong option is wrong, and a hint, lined up under its text. */
-.problem-note .problem-reveal-inner {
-  padding-left: 2.95rem;
-  font-size: 0.86rem;
-  line-height: 1.55;
-  color: var(--muted);
+/* Under a wrong option, why it's wrong and a hint; under the right one, the
+   explanation. Both sit on the same soft paper box. */
+.problem-box {
+  margin-top: 0.7rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.6rem;
+  background: var(--surface-soft);
+  font-size: 0.88rem;
+  line-height: 1.58;
 }
 
-.reading-article .problem-note p {
-  margin: 0.15rem 0 0.45rem;
+.problem-note .problem-box {
+  margin: 0.3rem 0 0.6rem;
 }
 
-.reading-article .problem-note p.problem-hint {
-  margin-bottom: 0.7rem;
+.reading-article .problem-box p {
+  margin: 0 0 0.6em;
+}
+
+.reading-article .problem-box p:last-child {
+  margin-bottom: 0;
 }
 
 .problem-hint-label {
@@ -223,14 +230,4 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text);
-}
-
-/* Why the right answer is right. */
-.reading-article .problem-explain p {
-  margin: 0.7rem 0 0;
-  padding: 0.8rem 1rem;
-  border-radius: 0.6rem;
-  background: var(--surface-soft);
-  font-size: 0.88rem;
-  line-height: 1.58;
 }

@@ -102,11 +102,13 @@ function Question({ question, number, picks, onPick }) {
               </button>
               {isRight ? null : (
                 <Reveal isOpen={isPicked} className="problem-note">
-                  <p>{renderTipText(option.why)}</p>
-                  <p className="problem-hint">
-                    <span className="problem-hint-label">Hint</span>
-                    {renderTipText(option.hint)}
-                  </p>
+                  <div className="problem-box">
+                    <p>{renderTipText(option.why)}</p>
+                    <p>
+                      <span className="problem-hint-label">Hint</span>
+                      {renderTipText(option.hint)}
+                    </p>
+                  </div>
                 </Reveal>
               )}
             </li>
@@ -114,7 +116,9 @@ function Question({ question, number, picks, onPick }) {
         })}
       </ol>
       <Reveal isOpen={isSolved} className="problem-explain">
-        <p>{renderTipText(question.explain)}</p>
+        <div className="problem-box">
+          <p>{renderTipText(question.explain)}</p>
+        </div>
       </Reveal>
     </section>
   );
