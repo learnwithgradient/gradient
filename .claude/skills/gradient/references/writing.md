@@ -69,6 +69,16 @@ Each clause leads to the next one, and the cause comes before the effect.
 
 ## Math
 
+- **Every number has a source the learner can see.** Never use a number
+  that isn't on screen or worked out right there. Name each weight and bias
+  when it's used ("adds its bias, −1.0"), show every step of a calculation
+  (sigmoid's formula, then $e^{4} \approx 54.6$, then $1/55.6 \approx 0.018$),
+  and in a figure write each weight beside its line and each bias, in words,
+  beside its neuron ("bias −1"), never as an unexplained badge or symbol.
+  Where something is multiplied, show the two numbers. If a learner could
+  ask "where did that come from?", answer it in place.
+- **Labels never touch lines.** A number for a line sits just above it, with
+  room to spare, and no label overlaps a line, a shape or another label.
 - Use KaTeX for all math: `$z$` inline, and a displayed equation as
   `$$…$$` on its own centered line, with its closing punctuation inside the
   math.

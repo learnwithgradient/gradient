@@ -202,12 +202,18 @@
    fullscreen, so its text lands in the wrong place.) */
 .reading-step {
   fill-opacity: 0;
-  transition: fill-opacity 220ms ease;
+  stroke-opacity: 0;
+  transition:
+    fill-opacity 220ms ease,
+    stroke-opacity 220ms ease;
 }
 
 .reading-step.is-played {
   fill-opacity: 1;
-  transition: fill-opacity 320ms ease var(--step-delay, 0ms);
+  stroke-opacity: 1;
+  transition:
+    fill-opacity 320ms ease var(--step-delay, 0ms),
+    stroke-opacity 320ms ease var(--step-delay, 0ms);
 }
 
 .reading-draw {
@@ -234,11 +240,26 @@
 /* Inside a step of a worked example, a placed label fades with its step. */
 .reading-step .reading-ink.is-placed {
   fill-opacity: inherit;
+  stroke-opacity: inherit;
   transition: none;
 }
 
 .reading-ink-number {
   fill: var(--text);
+}
+
+/* A weight's number, in its sign's color. */
+.reading-ink-positive {
+  fill: var(--positive);
+}
+
+.reading-ink-negative {
+  fill: var(--negative);
+}
+
+/* A neuron's bias, in orange. */
+.reading-ink-bias {
+  fill: var(--bias);
 }
 
 .reading-ink-label {
