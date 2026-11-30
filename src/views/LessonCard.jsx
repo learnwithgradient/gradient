@@ -19,6 +19,7 @@ import {
 } from "../engine/lessonProgress";
 import FoldingSandbox, { FoldingLineSandbox } from "../sandboxes/FoldingSandbox";
 import SlopeSandbox from "../sandboxes/SlopeSandbox";
+import { ARTICLES } from "../readings";
 
 const SANDBOXES = {
   "activation-slope": SlopeSandbox,
@@ -494,6 +495,9 @@ function LessonReading({ entry, onProgress }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const frameRef = useRef(null);
   const readingRef = useRef(null);
+  const articleRef = useRef(null);
+  // A reading written for the site is shown as its own page, right here.
+  const Article = entry.article ? ARTICLES[entry.article] : null;
   const storageKey = readingStorageKey(entry);
   const [progress, setProgress] = useState(() => readReadingProgress(storageKey));
   const onProgressRef = useRef(onProgress);
@@ -505,17 +509,9 @@ function LessonReading({ entry, onProgress }) {
     return () => window.clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    const handleMessage = (event) => {
-      if (event.source !== frameRef.current?.contentWindow) return;
-      // A double-click in the page toggles fullscreen, as anywhere else on
-      // the card.
-      if (event.data?.type === "gradient:reading-dblclick") {
-        readingRef.current?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
-        return;
-      }
-      if (event.data?.type !== "gradient:reading-progress") return;
-      const reported = Number(event.data.progress);
+  // The furthest it has been read, 0 to 1, kept.
+  const recordProgress = useCallback(
+    (reported) => {
       if (!Number.isFinite(reported)) return;
       setProgress((current) => {
         const next = Math.max(current, readingShare(reported));
@@ -528,22 +524,69 @@ function LessonReading({ entry, onProgress }) {
         }
         return next;
       });
+    },
+    [storageKey],
+  );
+
+  useEffect(() => {
+    const handleMessage = (event) => {
+      if (event.source !== frameRef.current?.contentWindow) return;
+      // A double-click in the page toggles fullscreen, as anywhere else on
+      // the card.
+      if (event.data?.type === "gradient:reading-dblclick") {
+        readingRef.current?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true }));
+        return;
+      }
+      if (event.data?.type !== "gradient:reading-progress") return;
+      recordProgress(Number(event.data.progress));
     };
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [storageKey]);
+  }, [recordProgress]);
+
+  // A reading of the site's own is read as far as the bottom of the pane has
+  // come through it, like a page from another site read from top to end.
+  useEffect(() => {
+    const scroller = articleRef.current;
+    if (!scroller) return undefined;
+    let frameId = 0;
+    const report = () => {
+      frameId = 0;
+      const { scrollTop, clientHeight, scrollHeight } = scroller;
+      recordProgress(scrollHeight > 0 ? (scrollTop + clientHeight) / scrollHeight : 1);
+    };
+    const queue = () => {
+      if (!frameId) frameId = requestAnimationFrame(report);
+    };
+    scroller.addEventListener("scroll", queue, { passive: true });
+    const observer = new ResizeObserver(queue);
+    observer.observe(scroller);
+    if (scroller.firstElementChild) observer.observe(scroller.firstElementChild);
+    queue();
+    return () => {
+      cancelAnimationFrame(frameId);
+      scroller.removeEventListener("scroll", queue);
+      observer.disconnect();
+    };
+  }, [recordProgress]);
 
   return (
-    <div ref={readingRef} className="lesson-card-reading">
-      <iframe
-        ref={frameRef}
-        className={`lesson-card-reading-frame${isLoaded ? " is-loaded" : ""}`}
-        src={`/api/reading?id=${encodeURIComponent(entry.id)}`}
-        title={entry.title}
-        sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
-        referrerPolicy="strict-origin-when-cross-origin"
-        onLoad={() => setIsLoaded(true)}
-      />
+    <div ref={readingRef} className={`lesson-card-reading${Article ? " is-article" : ""}`}>
+      {Article ? (
+        <div ref={articleRef} className="lesson-card-article">
+          <Article />
+        </div>
+      ) : (
+        <iframe
+          ref={frameRef}
+          className={`lesson-card-reading-frame${isLoaded ? " is-loaded" : ""}`}
+          src={`/api/reading?id=${encodeURIComponent(entry.id)}`}
+          title={entry.title}
+          sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+          referrerPolicy="strict-origin-when-cross-origin"
+          onLoad={() => setIsLoaded(true)}
+        />
+      )}
       <div
         className={`lesson-card-reading-progress${progress >= 1 ? " is-done" : ""}`}
         role="progressbar"

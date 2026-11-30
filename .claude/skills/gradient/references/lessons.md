@@ -66,6 +66,22 @@
   using them. Readings go right before what they prepare for, or right
   after the hands-on they explain (Reading 3, on universal approximation,
   follows building bumps by hand).
+- When nothing out there fits a beginner, write the reading for the site:
+  `article(id, label, title)` in `lessonContent.js`, a component in
+  `src/readings/` registered in `ARTICLES` (`src/readings/index.js`), styled
+  by `src/readings/Reading.css`. It shows in the same reading pane, on
+  paper, as one centered column of fixed width (so it never re-wraps when
+  the plan opens or the card goes fullscreen), and its bar fills as the
+  pane is scrolled to its end. Write it in the tooltips' voice (see
+  `writing.md`), with paragraphs in their markup (`$…$`, `$$…$$`,
+  `{weights}`, `{bias}`) through `renderTipText`. Use analogies, a section
+  that works the math through an example or two, and figures that show
+  each step with real numbers. In a figure, center labels by their ink
+  (`InkText`), compute every number from the example's inputs so it always
+  matches the text, let it play out in order when it comes into view (a
+  click plays it again), and give every number a tooltip with the exact
+  operation that made it. The SwiGLU reading (`SwigluReading.jsx`) is the
+  model.
 - A checklist is a list of tasks the learner can't tick: each is
   `{ id, text, test }`, and it ticks itself once its `test` has passed on
   the sandbox's report for half a second straight (`TASK_HOLD_MS` in

@@ -30,6 +30,12 @@ and the headless shell Playwright already downloaded:
   `page.evaluate` first (a `requestAnimationFrame` loop or a
   `MutationObserver` on the element's `style`), trigger it, then read the
   samples back.
+- For rendering that has to match real Chrome (text, layers, fullscreen),
+  launch the full Chromium Playwright downloaded, still headless:
+  `chromium-<n>/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`.
+- Capture a part of the page with `page.screenshot({ clip })` around its
+  box, not `elementHandle.screenshot()`: inside the scaled card the latter
+  can draw SVG text in the wrong place.
 
 ## Getting the card into each state
 
@@ -46,6 +52,16 @@ and the headless shell Playwright already downloaded:
 
 ## Traps that cost time before
 
+- **SVG text keeps the zoom it was first laid out at.** Text in an SVG
+  inside the card that isn't restyled after the card goes fullscreen is
+  drawn at its card-size positions (about 0.73 of the way to where it
+  belongs). Give such text `text-rendering: geometricPrecision`, as the
+  readings' figures do. (The sandboxes redraw on every rescale, so theirs
+  are fine.)
+- **Pressing in the card closes the plan,** which slides the content over.
+  Anything dragged must re-map the pointer every frame while held (the
+  SwiGLU reading's map does), and a test's first hover may land before the
+  slide ends, so move the pointer once and wait first.
 - **React ignores a synthetic `pointerenter`.** Dispatch `pointermove`
   (bubbling, with clientX and clientY inside the element) to trigger
   pointer-enter logic.

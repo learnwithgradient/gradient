@@ -24,6 +24,11 @@ function youtubeLecture(id, label, { start = 0, end = null } = {}) {
 // to read. That part runs from `from` to `to` on the page, each an anchor's
 // id or a CSS selector (like "h1" for a post's title); leave either out for
 // the page's start or end.
+// A reading written for the site (src/readings), shown as the site's own page.
+function article(id, label, title) {
+  return { id: `reading-${id}`, kind: "reading", label, title, article: id };
+}
+
 function reading(id, label, title, page, { from = null, to = null } = {}) {
   return { id: `reading-${id}`, kind: "reading", label, title, page, from, to };
 }
@@ -102,6 +107,9 @@ const LESSON_CONTENT = {
       // Tasks that tick themselves once done (src/sandboxes/foldTasks.js).
       checklist: FOLD_TASKS["build-plane"],
     },
+    // Written for the site: the gated activation inside today's language
+    // models, building on SiLU, slopes and the folding sheets.
+    article("swiglu", "Reading 4", "SwiGLU, the activation inside today's language models"),
   ],
 };
 

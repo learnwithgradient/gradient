@@ -113,7 +113,8 @@ function reporterScript(from, to) {
 export async function GET(request) {
   const id = new URL(request.url).searchParams.get("id");
   const reading = id ? findReading(id) : null;
-  if (!reading) {
+  // Readings written for the site are shown directly, not through here.
+  if (!reading?.page) {
     return new Response("No such reading.", { status: 404 });
   }
 
