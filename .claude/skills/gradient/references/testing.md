@@ -103,6 +103,14 @@ const r = (sel) => { const b = document.querySelector(sel).getBoundingClientRect
 - **Frame time:** record `requestAnimationFrame` deltas during the action.
   Frames of about 8 to 17ms are fine; sustained frames over 30ms need work.
 
+## Checking things that need more content
+
+- To check how a list scrolls or fades with more items than it has,
+  temporarily double its items, check, then take them back out.
+- To check the live site after a deploy, run the same kind of headless
+  script against `https://learnwithgradient.app` (read-only: open entries,
+  scroll, reload; never sign in or submit anything).
+
 ## What to look at
 
 - Zoom into the changed area of a screenshot. Most bugs Aryan finds are

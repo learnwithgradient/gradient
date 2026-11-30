@@ -50,8 +50,18 @@
   keyed by it. The
   plan shows them in capitals, and "Next Up" is added at the end
   automatically.
-- Lectures are `youtubeLecture(id, "Lecture N", startSeconds?)`. When Aryan
-  gives video links, order the lectures as he lists them.
+- Lectures are `youtubeLecture(id, "Lecture N", { start, end })` (seconds;
+  only that part plays and counts). When Aryan gives video links, order the
+  lectures as he lists them.
+- Picking lectures and readings: research first (YouTube and the web,
+  with subagents for a wide search), then let him choose. Lectures should
+  be "messy and useful": human-made by reputable creators, with clear
+  visuals, original ideas and a real narrator, never AI-generated or
+  unreviewed. Each one adds something distinct; some overlap is fine, but
+  never two that explain the same thing the same way. Readings come from
+  respected sources (Stanford, MIT, well-known authors) and must suit a
+  beginner; when the good ones are all too hard, write one for the site.
+  Keep each within the lesson's scope.
 - A new sandbox is a component in `src/sandboxes/`, registered in
   `SANDBOXES`, and referenced by `sandbox:`. See `sandboxes.md`.
 - A reading is `reading(id, label, title, page, { from, to })` ("Reading
@@ -101,8 +111,13 @@
   and its note grows open under it, and they can try again; the right
   one is checked and its explanation grows open. Its progress, in the plan
   and in the bar along the bottom edge, is the share answered right, so
-  finishing shows "Module complete!". Problem sets go at the end of the
-  lesson. See `writing.md` for how to write them.
+  finishing shows "Module complete!". A wrong pick's note stays open after
+  the question is solved, as its history (Aryan's call; don't fold them
+  away). The note and the explanation share one soft paper box. Problem
+  sets go at the end of the lesson. For a hard set, research real
+  interview questions (frontier labs, quant firms) and documented results
+  with subagents, and build each problem on one. See `writing.md` for how
+  to write them.
 - A checklist is a list of tasks the learner can't tick: each is
   `{ id, text, test }`, and it ticks itself once its `test` has passed on
   the sandbox's report for half a second straight (`TASK_HOLD_MS` in
@@ -218,9 +233,11 @@ shows the earlier card exactly as it was, since it's still in the deck.
   itself in when the task ticks. Done items fade to `--text-fade`. Items aren't
   buttons: there's nothing to click.
 
-**Scrolling lists (plan and checklist).** They scroll with no scrollbar. The
-top edge fades once scrolled, where items slide under the label or toggle.
-At the bottom there is no fade: the list runs into the card's edge, and at
+**Scrolling lists (plan and checklist).** They scroll with no scrollbar.
+The plan's list has no fade at all (Aryan had its top fade removed); the
+checklist's header gets paper fading in behind it once its list is
+scrolled under it. At the bottom there is no fade: the list runs into the
+card's edge, and at
 the end of the scroll the last item rests where the list used to stop
 (extra bottom padding equal to the card padding plus `--info-card-extra-y`).
 

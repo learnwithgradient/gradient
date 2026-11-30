@@ -1,6 +1,6 @@
 ---
 name: gradient
-description: How to build and change the Gradient learning site (this repo) the way Aryan wants it, without hand-holding. Covers lessons and their lesson cards, hands-on sandboxes and their visualizations, tooltips and explanation copy, colors, motion, the lesson plan and checklist sidebars, card/fullscreen behavior, testing in a headless browser, and committing. Use it for any work in the gradient repo, whether building a new lesson or sandbox, changing UI, writing or editing tooltip text, fixing a visual bug, or acting on a screenshot Aryan sends with a terse request like "fix this", "inc size slightly", "its off center". Use it even when the request seems small, and even if he doesn't name the skill.
+description: How to build and change the Gradient learning site (this repo) the way Aryan wants it, without hand-holding. Covers lessons and their lesson cards, hands-on sandboxes and their visualizations, tooltips and explanation copy, colors, motion, the lesson plan and checklist sidebars, card/fullscreen behavior, readings and problem sets, testing in a headless browser, committing, and pushing and shipping to the live site (learnwithgradient.app). Use it for any work in the gradient repo, whether building a new lesson or sandbox, changing UI, writing or editing tooltip text, fixing a visual bug, or acting on a screenshot Aryan sends with a terse request like "fix this", "inc size slightly", "its off center". Use it even when the request seems small, and even if he doesn't name the skill.
 ---
 
 # Gradient
@@ -80,7 +80,16 @@ reason is given here so you can apply it to cases nobody has listed yet.
   clips. Content stays centered with even spacing.
 - **Stay in the lesson's scope.** Don't add ideas that belong to another
   lesson. For example, learning-rate controls don't go in Activation
-  Functions.
+  Functions, and a reading on weight initialization doesn't either.
+- **Always say why, with every number shown.** In any explanation, each
+  claim comes with its reason, and every number has a visible source.
+  Qualitative words are specific ("a small negative number", never "almost
+  nothing"), and terms are exact ("probability", not "chance").
+- **Everything comes back where it was left.** Each lesson reopens on its
+  last entry, at the same scroll and lecture time. Any new view that
+  scrolls or plays keeps its place the same way.
+- **Right and wrong are ink, not color.** Green and red already mean a
+  sign, so a right answer is a drawn check and a wrong one a drawn cross.
 
 When Aryan states a new general rule ("that should be a general rule",
 "make that the standard", "never ... anywhere"), apply it across the whole
@@ -96,7 +105,19 @@ Aryan writes tersely and often sends a screenshot ("inc inp neu siz sligh",
 what the screenshot shows, find the element in code, and act. Don't ask
 clarifying questions when the intent is recoverable from the screenshot, the
 code, or these rules. Messages often arrive while you're mid-task. Handle
-each one, keep the earlier work going, and don't drop anything.
+each one, keep the earlier work going, and don't drop anything: keep a
+running list of everything he's asked for in the session, since he checks
+("what's everything I asked that you still haven't done?").
+
+When he names a place, a size, a wording or a choice, do exactly that, not
+your own variant. He asked for the task note in the top-right and got it
+bottom-left once; that cost a round trip. When he rewrites a sentence, use
+his version as written and apply its pattern everywhere else. When he says
+he likes something as it is ("leave it as is"), don't change it.
+
+"Do the same for X" means the same change, in full, on the mirror piece:
+the left and right sidebars, Hands-On 2 and 4, the 1D and 2D versions of a
+sandbox all get each other's fixes.
 
 "Fix this" means fixing the root cause wherever it lives, not patching the
 one pixel he circled. For example, the intro sat off-center because the
@@ -173,6 +194,32 @@ multi-file changes), write a small Python script to the scratchpad that
 asserts each old string occurs exactly once, then run it with
 `python3 -I <file>`. Shell heredocs with those characters can trip the
 sandbox's safety checks.
+
+### Ship to the live site when he asks
+
+Commit as you go, but push only when he asks ("push everything", "make
+the live site reflect this"). Then:
+
+1. Merge `origin/dev` into `dev` first (`git fetch`, `git merge --no-edit
+   origin/dev`), since he sometimes edits on GitHub.
+2. Build for production without touching the running dev server's `.next`:
+   `git worktree add --detach <scratchpad>/buildcheck HEAD`, symlink the
+   repo's `node_modules` into it, run `npx next build` there, then remove
+   the worktree. Fix anything that fails before pushing.
+3. `git push origin dev`. Vercel builds a preview of every push to `dev`;
+   wait for its commit status (`gh api repos/learnwithgradient/gradient/commits/<sha>/status`)
+   to turn `success`.
+4. The live site, `https://learnwithgradient.app`, is Vercel's production
+   build of the `prod` branch. Open a pull request from `dev` to `prod`
+   (`gh pr create --base prod --head dev`), and once it's mergeable and the
+   preview passed, merge it with a merge commit (`gh pr merge --merge`).
+5. Wait for the production deployment of the merge commit to succeed, then
+   run a headless check against the live URL (the lesson's entries, the
+   newest feature, an API route, no console errors).
+
+The GitHub Pages workflow (`.github/workflows/deploy-pages.yml`, on
+`main`/`master`) is a leftover and deploys nothing. Never push other
+people's uncommitted changes in the working tree; mention them instead.
 
 ### Report briefly
 

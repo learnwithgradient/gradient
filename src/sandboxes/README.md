@@ -164,7 +164,8 @@ with as few moving parts as possible.
   takes far more neurons than anyone sets by hand.
 - The graph never rescales under the pointer, and the sheet keeps one
   height scale until it reaches past ±2.
-- A Restart button sits after Neurons in the control bar (clicking the
+- A Restart button sits after Neurons in the control bar, and its arrow
+  spins a full turn backwards each time it's clicked (clicking the
   selected dataset again does the same). Delete or Backspace removes the
   picked hidden neuron.
 

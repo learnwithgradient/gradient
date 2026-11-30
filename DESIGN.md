@@ -43,6 +43,17 @@ consistent everywhere, and use as few moving parts as possible.
 
 - Never use the middle dot ("·") anywhere on the site. Separate with a comma
   instead ("Layer 1, Neuron 1").
+- Text on a dark fill (a selected pill, a lecture's black bars, a tooltip,
+  an ink-filled box) is paper-white, so it always reads.
+- Text that sits side by side lines up: every label in a row shares one
+  center line, and every row of controls one baseline.
+
+## Shapes and bars
+
+- Circles stay circles: canvases and SVGs scale the same in both
+  directions, never stretched to fit a box.
+- Progress bars run along an edge (a plan entry's bottom edge, the card's
+  bottom edge) and have square ends, never rounded.
 
 ## Color
 
