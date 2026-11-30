@@ -640,24 +640,24 @@ const GALLERY_GRAPH = { width: 140, height: 86 };
 const GALLERY_Z = [-4, 4];
 const GALLERY_Y = [-1.5, 4];
 const GALLERY = [
-  { id: "relu", formula: "\\max(0,\\ z)", text: "Keeps positives and turns negatives into 0. The default in most image models." },
+  { id: "relu", formula: "\\max(0,\\ z)", text: "Keeps positives and turns negatives into 0. Most image models use it because it's quick to work out, and its slope stays 1 for every positive number, so learning signals pass straight through." },
   {
     id: "leaky",
     formula: "\\max(0.1z,\\ z)",
-    text: "Like ReLU, but lets a tenth of a negative through, so a neuron never goes completely quiet.",
+    text: "Like ReLU, but lets a tenth of a negative through, so a neuron's slope is never 0 and it can always keep learning.",
   },
-  { id: "tanh", formula: "\\tanh(z)", text: "Squeezes everything between −1 and 1. Common in older language models." },
+  { id: "tanh", formula: "\\tanh(z)", text: "Squeezes everything between −1 and 1. Older language models ran their numbers through the same layer again and again, and tanh kept them from growing out of control." },
   {
     id: "sigmoid",
     formula: "\\sigma(z) = \\frac{1}{1 + e^{-z}}",
-    text: "Squeezes everything between 0 and 1. Used for yes-or-no answers.",
+    text: "Squeezes everything between 0 and 1, so what comes out can be read as a probability. That's why it's used for yes-or-no answers.",
   },
   {
     id: "gelu",
     formula: "z\\,\\Phi(z)",
-    text: "A smooth ReLU that dips a little below 0. Φ(z) is the share of a bell curve that lies below z. Used in BERT and GPT-2.",
+    text: "A smooth ReLU that dips a little below 0. Φ(z) is the share of a bell curve that lies below z. BERT and GPT-2 use it because it trained a little better than ReLU in models like them.",
   },
-  { id: "silu", formula: "z\\,\\sigma(z)", text: "Another smooth ReLU, z times sigmoid of z. It's the one inside SwiGLU." },
+  { id: "silu", formula: "z\\,\\sigma(z)", text: "Another smooth ReLU, z times sigmoid of z. It matched or beat ReLU when tested in deep networks, and it's the one inside SwiGLU." },
 ];
 
 function galleryPath(fn) {
@@ -782,12 +782,12 @@ export default function ActivationBasicsReading() {
       <ModelFigure />
       <P>
         {
-          "The last layer is often different, because its job is to give the answer in the right form. For a yes-or-no question, it usually uses sigmoid, which turns any total into a probability between 0 and 1. For picking one of many classes, it uses softmax, which turns a list of totals into probabilities that add up to 1. And for predicting a plain number, like a price, it often uses no activation at all."
+          "The last layer is often different, because its job is to give the answer in the right form. For a yes-or-no question, the answer should be a probability, so the last layer uses sigmoid, which turns any total into a probability between 0 and 1. For picking one of many classes, exactly one class is right, so their probabilities have to add up to 1, and softmax turns a list of totals into probabilities that do. And for predicting a plain number, like a price or a temperature, the last layer uses no activation at all. The answer could be any size, and a temperature could even be negative, so bending the total would only get in the way: sigmoid would squeeze every answer between 0 and 1, and ReLU would rule out anything below 0. Left unbent, the last neuron's total can land anywhere on the answer's scale."
         }
       </P>
       <P>
         {
-          "Bigger models follow the same pattern. Image models put an activation after each of their filtering layers, and the language models behind chatbots put one in the middle of every layer. You'll meet the one most of them use today, SwiGLU, at the end of this lesson."
+          "Bigger models follow the same pattern, for the same reason: without a bend between them, any stack of layers would add up to a single weighted sum. Image models put an activation after each of their filtering layers, and the language models behind chatbots put one in the middle of every layer. You'll meet the one most of them use today, SwiGLU, at the end of this lesson."
         }
       </P>
 

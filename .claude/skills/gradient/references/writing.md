@@ -86,6 +86,10 @@ Each clause leads to the next one, and the cause comes before the effect.
   you'd say it out loud ("the gate is negative this time, so SiLU turns it
   into a small negative number"), not a list of figures or a recap of the
   math.
+- **Always say why.** Every claim comes with its reason, right there: not
+  just that the last layer of a price predictor has no activation, but that
+  the answer could be any size or even negative, so bending it would only
+  get in the way. If a learner could ask "why?", answer it in place.
 - **Use the right term.** Plain words are good, but not when they blur
   what a thing is: sigmoid gives a probability between 0 and 1, not a
   "chance"; softmax gives probabilities that add up to 1.
